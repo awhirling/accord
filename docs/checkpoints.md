@@ -65,6 +65,8 @@ Both commands report `head`, `events`, `revisions`, `reused` and `replayed`. An 
 
 **What gets reused?** Accord skips the transition decisions for the matching events. It still checks the catalog, event records, notes and snapshot dependencies, reconstructs source graphs and rebuilds the history of definition IDs. A damaged object can block a read even if the entire history was verified before. Verification time still grows with the size of the history.
 
+Accord reads the event records and checks their notes in catalog order. It then checks each transition against the events that precede it. A later revision in the same catalog cannot serve as a restore target.
+
 Within a single verification, Accord remembers the membership of up to 16 recently reconstructed snapshots. For a repeated snapshot it looks up the same definition IDs and checks their current status, including retirement. It also remembers the note keys of the last 16 verified events. Both shortcuts require an exact object key. They apply during full replay too. The next command checks those objects again.
 
 The [cache](../src/cache.apace) uses a fresh private directory under `.build` for each installation. A marker names the verified prefix for one store and project. Keep the directory under the same control as the executable, outside stores and tracked projects. Anyone who can rewrite its markers can change which decisions Accord reuses.

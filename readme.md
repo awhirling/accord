@@ -6,7 +6,7 @@ Accord is a local version control system under development for [Apace](https://g
 
 ## Build
 
-All 17 commands run in one Apace program. Use a trusted checkout of [Apace `1a73e11`](https://github.com/awhirling/apace/tree/1a73e119c5344b6ef10308927be26369c0013c23eac1ba83bdc063cf8aaf2732) or a compatible newer version and a native compiler B for [Apple silicon](https://github.com/awhirling/apace/blob/main/compiler/macos/readme.md#first-build-with-docker) or [Linux x86-64](https://github.com/awhirling/apace/blob/main/compiler/readme.md#rebuild-from-source). Apace's [process target](https://github.com/awhirling/apace/blob/main/compiler/process/readme.md) uses Apple's command line tools on macOS, or a native assembler and linker through `cc` with glibc on Linux.
+All 17 commands run in one Apace program. Use a trusted checkout of [Apace `385fab5`](https://github.com/awhirling/apace/tree/385fab5fb9fdfb43290d415e01da5df04576245a03aef5082d4ea8e5aeb7c276) or a compatible newer version and a native compiler B for [Apple silicon](https://github.com/awhirling/apace/blob/main/compiler/macos/readme.md#first-build-with-docker) or [Linux x86-64](https://github.com/awhirling/apace/blob/main/compiler/readme.md#rebuild-from-source). Apace's [process target](https://github.com/awhirling/apace/blob/main/compiler/process/readme.md) uses Apple's command line tools on macOS, or a native assembler and linker through `cc` with glibc on Linux.
 
 If you built `apace-author` in a sibling Apace checkout, you can use its copy of compiler B. Run these commands from the Accord checkout.
 

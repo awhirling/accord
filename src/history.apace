@@ -366,38 +366,72 @@
     (use hist_event @66d654c8cf6bd51983169402815a0891)
     (let offset (if revision (u32 410) (u32 301))
     (let width (if revision (u32 75) (u32 33))
+    (let wanted (at value (u32 32))
+    (let row
       (loop
-        (missing (fill u8 8192 0))
+        (absent (u32 2048))
         (i (range count))
         (let index (sub count (add i (u32 1)))
         (let start (mul index (u32 512))
         (let field_start (add start offset)
-          (if (and revision (eq (at events (add start (u32 486))) 1))
-            (next missing)
+          (if
+            (or
+              (not (eq (at events (add field_start (u32 32))) wanted))
+              (and revision (eq (at events (add start (u32 486))) 1)))
+            (next absent)
             (let found
               (loop
                 (ok true)
                 (j (range width))
                 (if (eq (at events (add field_start j)) (at value j)) (next ok) (stop false))
                 (finish ok))
-              (if found (stop (call hist_event events index)) (next missing)))))))
-        (finish missing))))))
+              (if found (stop index) (next absent)))))))
+        (finish absent))
+      (call hist_event events row)))))))
 
 (fn @432c94d18f86324dcef24ba2f86048d1
-  (label hist_append)
+  (label hist_events)
   (export)
   (contract
-    (in (events (array u8 1048576)) (index u32) (event (array u8 8192)))
-    (out (array u8 1048576))
-    (require (le index (u32 2047)))
-    (ensure true))
+    (in (dir u32) (project (array u8 8192)) (image (array u8 1048576)) (n u32))
+    (out (pair (array u8 1048576) (pair u8 u32)))
+    (require (le n (len image)))
+    (ensure (le (second (second result)) (u32 2048))))
   (body
-    (let start (mul index (u32 512))
+    (use ac_big_key @4d6570345fb11531215898318252311e)
+    (use ac_big_slice @cc7d741841c348e52cc650a73d705cea)
+    (use hist_read_event @9e25568229dc36adde06b16bef13b537)
+    (let checksum (if (eq n (u32 0)) (u32 0) (call ac_big_key image (u32 0) n))
+    (let start (if (eq n (u32 0)) (u32 0) (add checksum (u32 51)))
       (loop
-        (data events)
-        (i (range (u32 512)))
-        (next (put data (add start i) (at event i)))
-        (finish data)))))
+        (s (pair (fill u8 1048576 0) start))
+        (i (range (u32 2049)))
+        (let pos (second s)
+          (if (or (gt checksum (u32 74)) (gt pos n))
+            (stop (pair (first s) (pair 1 (u32 0))))
+          (if (eq pos n)
+            (stop (pair (first s) (pair 0 i)))
+          (if (eq i (u32 2048))
+            (stop (pair (first s) (pair 1 (u32 0))))
+            (let length (call ac_big_key image pos n)
+              (if (gt length (u32 74))
+                (stop (pair (first s) (pair 1 (u32 0))))
+                (let end (add pos length)
+                  (if (or (le n end) (not (eq (at image end) 10)))
+                    (stop (pair (first s) (pair 1 (u32 0))))
+                    (let key (call ac_big_slice image pos length)
+                    (let event (call hist_read_event dir project key length (first s) i)
+                      (if (eq (at event (u32 301)) 0)
+                        (stop (pair (first s) (pair 3 (u32 0))))
+                        (next
+                          (pair
+                            (loop
+                              (data (first s))
+                              (j (range (u32 512)))
+                              (next (put data (add (mul i (u32 512)) j) (at event j)))
+                              (finish data))
+                            (add end (u32 1)))))))))))))))
+        (finish (pair (first s) (pair 1 (u32 0)))))))))
 
 (type @4500acfe21f25682ba8c86ff5371dad3
   (label hist_binding)
@@ -1354,79 +1388,53 @@
     (require (le n (len image)))
     (ensure true))
   (body
-    (use ac_big_key @4d6570345fb11531215898318252311e)
+    (use hist_events @432c94d18f86324dcef24ba2f86048d1)
     (use hist_blank @8270565ce761e8e50dcae93b7c33b1ee)
     (use hist_event @66d654c8cf6bd51983169402815a0891)
-    (use hist_done @8283c5a4f71556633b243d9454d32448)
-    (use ac_big_slice @cc7d741841c348e52cc650a73d705cea)
-    (use hist_read_event @9e25568229dc36adde06b16bef13b537)
     (use hist_transition @04e822acba0ab6606b7a2b793912d663)
-    (use hist_append @432c94d18f86324dcef24ba2f86048d1)
-    (let checksum (if (eq n (u32 0)) (u32 0) (call ac_big_key image (u32 0) n))
-      (if (gt checksum (u32 74))
+    (use hist_done @8283c5a4f71556633b243d9454d32448)
+    (let all_events (call hist_events dir project image n)
+    (let count (second (second all_events))
+    (let events (first all_events)
+      (if (not (eq (first (second all_events)) 0))
+        (pair (first (second all_events)) (fill u8 8192 0))
+      (if (gt reused count)
         (pair 1 (fill u8 8192 0))
-        (let start (if (eq n (u32 0)) (u32 0) (add checksum (u32 51)))
-          (loop
-            (s
+        (loop
+          (s
+            (pair
               (pair
-                (fill u8 1048576 0)
+                (fill @4500acfe21f25682ba8c86ff5371dad3 8193 (call hist_blank 0))
+                (fill u32 16417 (u32 0)))
+              (pair (u32 2048) (u32 0))))
+          (i (range count))
+          (let ids (first s)
+          (let current (first (second s))
+          (let revisions (second (second s))
+          (let head (call hist_event events current)
+          (let event (call hist_event events i)
+          (let checked
+            (call hist_transition dir events i head revisions
+              (first ids)
+              event true
+              (gt reused i)
+              (second ids))
+            (if
+              (or
+                (eq (at (first checked) (u32 301)) 0)
+                (not (eq (field (at (first (second checked)) (u32 8192)) kind) 0)))
+              (stop (pair 3 (fill u8 8192 0)))
+              (next
                 (pair
-                  (pair
-                    (fill @4500acfe21f25682ba8c86ff5371dad3 8193 (call hist_blank 0))
-                    (fill u32 16417 (u32 0)))
-                  (pair start (pair (u32 2048) (u32 0))))))
-            (i (range (u32 2049)))
-            (let events (first s)
-            (let ids (first (second s))
-            (let cursor (second (second s))
-            (let pos (first cursor)
-            (let current (first (second cursor))
-            (let revisions (second (second cursor))
-            (let head (call hist_event events current)
-              (if (eq pos n)
-                (if (gt reused i)
-                  (stop (pair 1 (fill u8 8192 0)))
-                  (stop
-                    (call hist_done dir project image n op events i head revisions
-                      reused
-                      (first ids)
-                      request)))
-              (if (or (eq i (u32 2048)) (gt pos n))
-                (stop (pair 1 (fill u8 8192 0)))
-                (let length (call ac_big_key image pos n)
-                  (if (gt length (u32 74))
-                    (stop (pair 1 (fill u8 8192 0)))
-                    (let end (add pos length)
-                      (if (or (le n end) (not (eq (at image end) 10)))
-                        (stop (pair 1 (fill u8 8192 0)))
-                        (let key (call ac_big_slice image pos length)
-                        (let event (call hist_read_event dir project key length events i)
-                          (if (eq (at event (u32 301)) 0)
-                            (stop (pair 3 (fill u8 8192 0)))
-                            (let checked
-                              (call hist_transition dir events i head revisions
-                                (first ids)
-                                event true
-                                (gt reused i)
-                                (second ids))
-                              (if
-                                (or
-                                  (eq (at (first checked) (u32 301)) 0)
-                                  (not
-                                    (eq (field (at (first (second checked)) (u32 8192)) kind) 0)))
-                                (stop (pair 3 (fill u8 8192 0)))
-                                (let changed (eq (at event (u32 486)) 0)
-                                  (next
-                                    (pair
-                                      (call hist_append events i event)
-                                      (pair
-                                        (second checked)
-                                        (pair
-                                          (add end (u32 1))
-                                          (if changed
-                                            (pair i (add revisions (u32 1)))
-                                            (second cursor)))))))))))))))))))))))))
-            (finish (pair 1 (fill u8 8192 0)))))))))
+                  (second checked)
+                  (if (eq (at event (u32 486)) 0) (pair i (add revisions (u32 1))) (second s)))))))))))
+          (finish
+            (call hist_done dir project image n op events count
+              (call hist_event events (first (second s)))
+              (second (second s))
+              reused
+              (first (first s))
+              request))))))))))
 
 (fn @ee921a2d6c532f236e897d5934a3b335
   (label hist_binding_for)

@@ -82,6 +82,15 @@ submit 2048 > retry
 cmp last retry
 submit 2 > retry
 cmp second retry
+# Match the full event ID even when the prefix and last digit coincide.
+for i in 12 102 1002 2002 2042; do
+    event=$(printf '@%032d' "$i")
+    "$ac" receipt db "$project" "$event" > expected
+    grep -Fq "\"event\":\"$event\"" expected
+    submit "$i" > retry
+    cmp expected retry
+done
+reject "$ac" receipt db "$project" "$(printf '@%032d' 2052)"
 reject submit 2049
 grep -Fq 2048 err
 cmp good "$catalog"
