@@ -28,27 +28,7 @@
           (and
             (call df_header before after)
             (call df_write
-              (put
-                (put
-                  (put
-                    (put
-                      (put
-                        (put
-                          (put
-                            (put
-                              (put
-                                (put
-                                  (put (put (put (put (fill u8 8192 0) 0 93) 1 44) 2 34) 3 102)
-                                  4 105)
-                                5 108)
-                              6 101)
-                            7 115)
-                          8 34)
-                        9 58)
-                      10 91)
-                    11 93)
-                  12 125)
-                13 10))))
+              (bytes 8192 "],\"files\":[]}\n"))))
         (let right_pack (call sn_read dir after an)
           (call df_verified dir before bn after an json left_pack right_pack)))))))
 
@@ -242,75 +222,7 @@
     (let graph_steps (call merge data left left_def_count right right_def_count)
       (if (not (eq (first graph_steps) 0))
         (call ac_error
-          (put
-            (put
-              (put
-                (put
-                  (put
-                    (put
-                      (put
-                        (put
-                          (put
-                            (put
-                              (put
-                                (put
-                                  (put
-                                    (put
-                                      (put
-                                        (put
-                                          (put
-                                            (put
-                                              (put
-                                                (put
-                                                  (put
-                                                    (put
-                                                      (put
-                                                        (put
-                                                          (put
-                                                            (put
-                                                            (put
-                                                            (put
-                                                            (put
-                                                            (put
-                                                            (put
-                                                            (put
-                                                            (put
-                                                            (put
-                                                            (put (fill u8 8192 0) 0 68)
-                                                            1 101)
-                                                            2 102)
-                                                            3 105)
-                                                            4 110)
-                                                            5 105)
-                                                            6 116)
-                                                            7 105)
-                                                            8 111)
-                                                            9 110)
-                                                            10 32)
-                                                          11 73)
-                                                        12 68)
-                                                      13 32)
-                                                    14 104)
-                                                  15 97)
-                                                16 115)
-                                              17 32)
-                                            18 100)
-                                          19 105)
-                                        20 102)
-                                      21 102)
-                                    22 101)
-                                  23 114)
-                                24 101)
-                              25 110)
-                            26 116)
-                          27 32)
-                        28 107)
-                      29 105)
-                    30 110)
-                  31 100)
-                32 115)
-              33 46)
-            34 10))
+          (bytes 8192 "Definition ID has different kinds.\n"))
         (let graph (second graph_steps)
           (if
             (not
@@ -352,23 +264,7 @@
                     (or
                       (not json)
                       (call df_write
-                        (put
-                          (put
-                            (put
-                              (put
-                                (put
-                                  (put
-                                    (put
-                                      (put
-                                        (put (put (put (fill u8 8192 0) 0 93) 1 44) 2 34)
-                                        3 102)
-                                      4 105)
-                                    5 108)
-                                  6 101)
-                                7 115)
-                              8 34)
-                            9 58)
-                          10 91)))
+                        (bytes 8192 "],\"files\":[")))
                   (and
                     (call df_render data
                       (first left_files)
@@ -378,7 +274,7 @@
                       false json)
                     (or
                       (not json)
-                      (call df_write (put (put (put (fill u8 8192 0) 0 93) 1 125) 2 10))))))))))))))))))))))))
+                      (call df_write (bytes 8192 "]}\n"))))))))))))))))))))))))
 
 (fn @641c2982501ebcbfca8e57e162efef10
   (label df_graph)

@@ -10,84 +10,26 @@
     (use ev_parent @90b31803c505fcea58954c4b51f50f51)
     (use ev_decimal @405676a94971a09bf21207ec9f2fc61a)
     (if (eq step 0)
-      (put
-        (put
-          (put
-            (put (put (put (put (put (put (fill u8 80 0) 0 123) 1 34) 2 104) 3 101) 4 97) 5 100)
-            6 34)
-          7 58)
-        8 34)
+      (bytes 80 "{\"head\":\"")
     (if (eq step 1)
       (call ev_parent head)
     (if (eq step 2)
-      (put
-        (put
-          (put
-            (put
-              (put
-                (put
-                  (put (put (put (put (put (fill u8 80 0) 0 34) 1 44) 2 34) 3 101) 4 118)
-                  5 101)
-                6 110)
-              7 116)
-            8 115)
-          9 34)
-        10 58)
+      (bytes 80 "\",\"events\":")
     (if (eq step 3)
       (call ev_decimal count)
     (if (eq step 4)
-      (put
-        (put
-          (put
-            (put
-              (put
-                (put
-                  (put
-                    (put
-                      (put (put (put (put (put (fill u8 80 0) 0 44) 1 34) 2 114) 3 101) 4 118)
-                      5 105)
-                    6 115)
-                  7 105)
-                8 111)
-              9 110)
-            10 115)
-          11 34)
-        12 58)
+      (bytes 80 ",\"revisions\":")
     (if (eq step 5)
       (call ev_decimal revisions)
     (if (eq step 6)
-      (put
-        (put
-          (put
-            (put
-              (put
-                (put (put (put (put (put (fill u8 80 0) 0 44) 1 34) 2 114) 3 101) 4 117)
-                5 115)
-              6 101)
-            7 100)
-          8 34)
-        9 58)
+      (bytes 80 ",\"reused\":")
     (if (eq step 7)
       (call ev_decimal reused)
     (if (eq step 8)
-      (put
-        (put
-          (put
-            (put
-              (put
-                (put
-                  (put
-                    (put (put (put (put (put (fill u8 80 0) 0 44) 1 34) 2 114) 3 101) 4 112)
-                    5 108)
-                  6 97)
-                7 121)
-              8 101)
-            9 100)
-          10 34)
-        11 58)
+      (bytes 80 ",\"replayed\":")
     (if (eq step 9)
       (call ev_decimal (sub count reused))
-    (if (eq step 10) (put (put (fill u8 80 0) 0 125) 1 10) (fill u8 80 0))))))))))))))
+    (if (eq step 10) (bytes 80 "}\n") (fill u8 80 0))))))))))))))
 
 (fn @030dc0081064a50aa62922cdf9915061
   (label ev_key_at)
@@ -125,7 +67,7 @@
     (use ev_emit @970154a42a4e290fe37763ef89dcd381)
     (use ev_format @e16ed462e35b13e4851310629db3762d)
     (and
-      (call ev_emit (put (fill u8 8192 0) 0 91) (u32 1))
+      (call ev_emit (bytes 8192 "[") (u32 1))
     (and
       (loop
         (comma false)
@@ -142,12 +84,12 @@
             (let line (call ev_format 2 event event (u32 0) (u32 0) (u32 0))
               (if
                 (and
-                  (or (not comma) (call ev_emit (put (put (fill u8 8192 0) 0 44) 1 10) (u32 2)))
+                  (or (not comma) (call ev_emit (bytes 8192 ",\n") (u32 2)))
                   (call ev_emit (first line) (second line)))
                 (next true)
                 (stop false))))))
         (finish true))
-      (call ev_emit (put (put (fill u8 8192 0) 0 93) 1 10) (u32 2))))))
+      (call ev_emit (bytes 8192 "]\n") (u32 2))))))
 
 (fn @1eb4b25872bd706279df6ad434e5b6ed
   (label hr_encode)
@@ -202,152 +144,40 @@
     (use ev_parent @90b31803c505fcea58954c4b51f50f51)
     (use ev_action @59f9c4c677e32d66b5aeffcc0c17c216)
     (if (eq step 0)
-      (put
-        (put
-          (put
-            (put
-              (put
-                (put
-                  (put
-                    (put
-                      (put (put (put (put (put (fill u8 80 0) 0 123) 1 34) 2 114) 3 101) 4 118)
-                      5 105)
-                    6 115)
-                  7 105)
-                8 111)
-              9 110)
-            10 34)
-          11 58)
-        12 34)
+      (bytes 80 "{\"revision\":\"")
     (if (eq step 1)
       (call ev_slot event (u32 410))
     (if (eq step 2)
-      (put
-        (put
-          (put
-            (put
-              (put
-                (put
-                  (put
-                    (put (put (put (put (put (fill u8 80 0) 0 34) 1 44) 2 34) 3 112) 4 97)
-                    5 114)
-                  6 101)
-                7 110)
-              8 116)
-            9 34)
-          10 58)
-        11 34)
+      (bytes 80 "\",\"parent\":\"")
     (if (eq step 3)
       (call ev_parent event)
     (if (eq step 4)
-      (put
-        (put
-          (put
-            (put
-              (put
-                (put
-                  (put
-                    (put
-                      (put
-                        (put (put (put (put (put (fill u8 80 0) 0 34) 1 44) 2 34) 3 115) 4 110)
-                        5 97)
-                      6 112)
-                    7 115)
-                  8 104)
-                9 111)
-              10 116)
-            11 34)
-          12 58)
-        13 34)
+      (bytes 80 "\",\"snapshot\":\"")
     (if (eq step 5)
       (call ev_slot event (u32 335))
     (if (eq step 6)
-      (put
-        (put
-          (put
-            (put
-              (put
-                (put
-                  (put
-                    (put (put (put (put (put (fill u8 80 0) 0 34) 1 44) 2 34) 3 97) 4 99)
-                    5 116)
-                  6 105)
-                7 111)
-              8 110)
-            9 34)
-          10 58)
-        11 34)
+      (bytes 80 "\",\"action\":\"")
     (if (eq step 7)
       (call ev_action event)
     (if (eq step 8)
-      (put
-        (put
-          (put
-            (put
-              (put
-                (put
-                  (put (put (put (put (put (fill u8 80 0) 0 34) 1 44) 2 34) 3 101) 4 118)
-                  5 101)
-                6 110)
-              7 116)
-            8 34)
-          9 58)
-        10 34)
+      (bytes 80 "\",\"event\":\"")
     (if (eq step 9)
       (call ev_slot event (u32 301))
     (if (eq step 10)
-      (put
-        (put
-          (put
-            (put
-              (put
-                (put
-                  (put
-                    (put (put (put (put (put (fill u8 80 0) 0 34) 1 44) 2 34) 3 97) 4 117)
-                    5 116)
-                  6 104)
-                7 111)
-              8 114)
-            9 34)
-          10 58)
-        11 34)
+      (bytes 80 "\",\"author\":\"")
     (if (eq step 11)
       (call ev_slot event (u32 150))
     (if (eq step 12)
-      (put
-        (put
-          (put
-            (put
-              (put
-                (put (put (put (put (put (fill u8 80 0) 0 34) 1 44) 2 34) 3 110) 4 111)
-                5 116)
-              6 101)
-            7 34)
-          8 58)
-        9 34)
+      (bytes 80 "\",\"note\":\"")
     (if (eq step 13)
       (call ev_slot event (u32 225))
     (if (eq step 14)
       (if (eq (at event (u32 300)) 1)
-        (put
-          (put
-            (put
-              (put
-                (put
-                  (put
-                    (put
-                      (put (put (put (put (put (fill u8 80 0) 0 34) 1 44) 2 34) 3 116) 4 97)
-                      5 114)
-                    6 103)
-                  7 101)
-                8 116)
-              9 34)
-            10 58)
-          11 34)
+        (bytes 80 "\",\"target\":\"")
         (fill u8 80 0))
     (if (eq step 15)
       (if (eq (at event (u32 300)) 1) (call ev_slot event (u32 75)) (fill u8 80 0))
-    (if (eq step 16) (put (put (fill u8 80 0) 0 34) 1 125) (fill u8 80 0))))))))))))))))))))
+    (if (eq step 16) (bytes 80 "\"}") (fill u8 80 0))))))))))))))))))))
 
 (fn @405676a94971a09bf21207ec9f2fc61a
   (label ev_decimal)
@@ -384,114 +214,30 @@
     (use ev_slot @a2a83442659d881c1049029b4b775d00)
     (use ev_parent @90b31803c505fcea58954c4b51f50f51)
     (if (eq step 0)
-      (put
-        (put
-          (put
-            (put
-              (put
-                (put (put (put (put (put (fill u8 80 0) 0 123) 1 34) 2 101) 3 118) 4 101)
-                5 110)
-              6 116)
-            7 34)
-          8 58)
-        9 34)
+      (bytes 80 "{\"event\":\"")
     (if (eq step 1)
       (call ev_slot event (u32 301))
     (if (eq step 2)
-      (put
-        (put
-          (put
-            (put
-              (put
-                (put
-                  (put
-                    (put (put (put (put (put (fill u8 80 0) 0 34) 1 44) 2 34) 3 115) 4 116)
-                    5 97)
-                  6 116)
-                7 117)
-              8 115)
-            9 34)
-          10 58)
-        11 34)
+      (bytes 80 "\",\"status\":\"")
     (if (eq step 3)
       (if (eq (at event (u32 486)) 1)
-        (put
-          (put
-            (put
-              (put
-                (put (put (put (put (put (fill u8 80 0) 0 117) 1 110) 2 99) 3 104) 4 97)
-                5 110)
-              6 103)
-            7 101)
-          8 100)
-        (put
-          (put
-            (put
-              (put
-                (put (put (put (put (put (fill u8 80 0) 0 99) 1 111) 2 109) 3 109) 4 105)
-                5 116)
-              6 116)
-            7 101)
-          8 100))
+        (bytes 80 "unchanged")
+        (bytes 80 "committed"))
     (if (eq step 4)
-      (put
-        (put
-          (put
-            (put
-              (put
-                (put
-                  (put
-                    (put
-                      (put
-                        (put (put (put (put (put (fill u8 80 0) 0 34) 1 44) 2 34) 3 114) 4 101)
-                        5 118)
-                      6 105)
-                    7 115)
-                  8 105)
-                9 111)
-              10 110)
-            11 34)
-          12 58)
-        13 34)
+      (bytes 80 "\",\"revision\":\"")
     (if (eq step 5)
       (if (eq (at event (u32 486)) 1)
         (call ev_slot event (u32 0))
         (call ev_slot event (u32 410)))
     (if (eq step 6)
-      (put
-        (put
-          (put
-            (put
-              (put
-                (put
-                  (put
-                    (put
-                      (put
-                        (put (put (put (put (put (fill u8 80 0) 0 34) 1 44) 2 34) 3 115) 4 110)
-                        5 97)
-                      6 112)
-                    7 115)
-                  8 104)
-                9 111)
-              10 116)
-            11 34)
-          12 58)
-        13 34)
+      (bytes 80 "\",\"snapshot\":\"")
     (if (eq step 7)
       (call ev_slot event (u32 335))
     (if (eq step 8)
-      (put
-        (put
-          (put
-            (put
-              (put (put (put (put (put (put (fill u8 80 0) 0 34) 1 44) 2 34) 3 104) 4 101) 5 97)
-              6 100)
-            7 34)
-          8 58)
-        9 34)
+      (bytes 80 "\",\"head\":\"")
     (if (eq step 9)
       (call ev_parent head)
-    (if (eq step 10) (put (put (put (fill u8 80 0) 0 34) 1 125) 2 10) (fill u8 80 0))))))))))))))
+    (if (eq step 10) (bytes 80 "\"}\n") (fill u8 80 0))))))))))))))
 
 (fn @4ab4fef145797d38d0b348a67bf11921
   (label hr_decode)
@@ -575,12 +321,10 @@
   (contract (in (event (array u8 8192))) (out (array u8 80)) (require true) (ensure true))
   (body
     (if (eq (at event (u32 485)) 1)
-      (put (put (put (put (put (fill u8 80 0) 0 115) 1 116) 2 97) 3 114) 4 116)
+      (bytes 80 "start")
     (if (eq (at event (u32 485)) 2)
-      (put (put (put (put (fill u8 80 0) 0 101) 1 100) 2 105) 3 116)
-      (put
-        (put (put (put (put (put (put (fill u8 80 0) 0 114) 1 101) 2 115) 3 116) 4 111) 5 114)
-        6 101)))))
+      (bytes 80 "edit")
+      (bytes 80 "restore")))))
 
 (fn @7fe85f44b79c8ada4d07f7b57bc61ef4
   (label ev_copy)
@@ -611,167 +355,39 @@
     (use ev_action @59f9c4c677e32d66b5aeffcc0c17c216)
     (if (eq step 0)
       (if (eq (at event (u32 486)) 1)
-        (put
-          (put
-            (put
-              (put
-                (put
-                  (put
-                    (put
-                      (put
-                        (put
-                          (put
-                            (put
-                              (put
-                                (put
-                                  (put
-                                    (put
-                                      (put
-                                        (put
-                                          (put
-                                            (put
-                                              (put (put (put (fill u8 80 0) 0 40) 1 117) 2 110)
-                                              3 99)
-                                            4 104)
-                                          5 97)
-                                        6 110)
-                                      7 103)
-                                    8 101)
-                                  9 100)
-                                10 32)
-                              11 48)
-                            12 32)
-                          13 40)
-                        14 112)
-                      15 114)
-                    16 111)
-                  17 106)
-                18 101)
-              19 99)
-            20 116)
-          21 32)
-        (put
-          (put
-            (put
-              (put
-                (put
-                  (put
-                    (put
-                      (put
-                        (put
-                          (put
-                            (put
-                              (put
-                                (put
-                                  (put
-                                    (put
-                                      (put
-                                        (put
-                                          (put
-                                            (put (put (put (fill u8 80 0) 0 40) 1 114) 2 101)
-                                            3 118)
-                                          4 105)
-                                        5 115)
-                                      6 105)
-                                    7 111)
-                                  8 110)
-                                9 32)
-                              10 48)
-                            11 32)
-                          12 40)
-                        13 112)
-                      14 114)
-                    15 111)
-                  16 106)
-                17 101)
-              18 99)
-            19 116)
-          20 32))
+        (bytes 80 "(unchanged 0 (project ")
+        (bytes 80 "(revision 0 (project "))
     (if (eq step 1)
       (call ev_slot project (u32 0))
     (if (eq step 2)
-      (put
-        (put
-          (put
-            (put (put (put (put (put (put (fill u8 80 0) 0 41) 1 32) 2 40) 3 101) 4 118) 5 101)
-            6 110)
-          7 116)
-        8 32)
+      (bytes 80 ") (event ")
     (if (eq step 3)
       (call ev_slot event (u32 301))
     (if (eq step 4)
-      (put
-        (put
-          (put
-            (put
-              (put (put (put (put (put (put (fill u8 80 0) 0 41) 1 32) 2 40) 3 112) 4 97) 5 114)
-              6 101)
-            7 110)
-          8 116)
-        9 32)
+      (bytes 80 ") (parent ")
     (if (eq step 5)
       (call ev_parent event)
     (if (eq step 6)
-      (put
-        (put
-          (put
-            (put
-              (put
-                (put
-                  (put
-                    (put (put (put (put (put (fill u8 80 0) 0 41) 1 32) 2 40) 3 115) 4 110)
-                    5 97)
-                  6 112)
-                7 115)
-              8 104)
-            9 111)
-          10 116)
-        11 32)
+      (bytes 80 ") (snapshot ")
     (if (eq step 7)
       (call ev_slot event (u32 335))
     (if (eq step 8)
-      (put
-        (put
-          (put
-            (put
-              (put (put (put (put (put (put (fill u8 80 0) 0 41) 1 32) 2 40) 3 97) 4 117) 5 116)
-              6 104)
-            7 111)
-          8 114)
-        9 32)
+      (bytes 80 ") (author ")
     (if (eq step 9)
       (call ev_slot event (u32 150))
     (if (eq step 10)
-      (put (put (put (fill u8 80 0) 0 41) 1 32) 2 40)
+      (bytes 80 ") (")
     (if (eq step 11)
       (call ev_action event)
     (if (eq step 12)
-      (if (eq (at event (u32 300)) 1) (put (fill u8 80 0) 0 32) (fill u8 80 0))
+      (if (eq (at event (u32 300)) 1) (bytes 80 " ") (fill u8 80 0))
     (if (eq step 13)
       (if (eq (at event (u32 300)) 1) (call ev_slot event (u32 75)) (fill u8 80 0))
     (if (eq step 14)
-      (put
-        (put
-          (put
-            (put
-              (put
-                (put
-                  (put
-                    (put
-                      (put
-                        (put (put (put (put (put (fill u8 80 0) 0 41) 1 32) 2 40) 3 99) 4 104)
-                        5 101)
-                      6 99)
-                    7 107)
-                  8 112)
-                9 111)
-              10 105)
-            11 110)
-          12 116)
-        13 32)
+      (bytes 80 ") (checkpoint ")
     (if (eq step 15)
       (call ev_slot event (u32 225))
-    (if (eq step 16) (put (put (put (fill u8 80 0) 0 41) 1 41) 2 10) (fill u8 80 0))))))))))))))))))))
+    (if (eq step 16) (bytes 80 "))\n") (fill u8 80 0))))))))))))))))))))
 
 (fn @90b31803c505fcea58954c4b51f50f51
   (label ev_parent)
@@ -780,7 +396,7 @@
   (body
     (use ev_slot @a2a83442659d881c1049029b4b775d00)
     (if (eq (at event 0) 0)
-      (put (put (put (put (fill u8 80 0) 0 110) 1 111) 2 110) 3 101)
+      (bytes 80 "none")
       (call ev_slot event (u32 0)))))
 
 (fn @970154a42a4e290fe37763ef89dcd381

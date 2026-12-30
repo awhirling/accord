@@ -44,12 +44,12 @@
         (i (range n))
         (if
           (and
-            (if (gt i (u32 0)) (call df_write (put (fill u8 8192 0) 0 44)) true)
+            (if (gt i (u32 0)) (call df_write (bytes 8192 ",")) true)
           (and
-            (call df_write (put (fill u8 8192 0) 0 34))
+            (call df_write (bytes 8192 "\""))
           (and
             (call df_span data (add start (mul i (u32 33))) (u32 33))
-            (call df_write (put (fill u8 8192 0) 0 34)))))
+            (call df_write (bytes 8192 "\"")))))
           (next ok)
           (stop false))
         (finish ok))))))
@@ -84,7 +84,7 @@
       (let ok
         (if (not (eq code 0))
           (and
-            (if (and (first s) json) (call df_write (put (fill u8 8192 0) 0 44)) true)
+            (if (and (first s) json) (call df_write (bytes 8192 ",")) true)
             (if graph
               (call df_def_line data a b code json)
               (call df_file_line data a b code json)))
@@ -108,7 +108,7 @@
     (use df_escape @94ac3c3c68108f574f4b1ca4230daafb)
     (let end (call boundary data pos (len data))
       (and
-        (call df_write (put (fill u8 8192 0) 0 34))
+        (call df_write (bytes 8192 "\""))
       (and
         (loop
           (start pos)
@@ -121,7 +121,7 @@
                 (stop false))
               (next start))))
           (finish (call df_span data start (sub end start))))
-        (call df_write (put (fill u8 8192 0) 0 34)))))))
+        (call df_write (bytes 8192 "\"")))))))
 
 (fn @60116e9632c2ec8c58ade7bd149c18ac
   (label df_changes)
@@ -132,58 +132,36 @@
     (and
       (if (not (eq (band code 1) 0))
         (and
-          (if (not (eq (band code 0) 0)) (call df_write (put (fill u8 8192 0) 0 44)) true)
+          (if (not (eq (band code 0) 0)) (call df_write (bytes 8192 ",")) true)
           (call df_write
-            (put
-              (put (put (put (put (put (fill u8 8192 0) 0 34) 1 114) 2 111) 3 108) 4 101)
-              5 34)))
+            (bytes 8192 "\"role\"")))
         true)
     (and
       (if (not (eq (band code 2) 0))
         (and
-          (if (not (eq (band code 1) 0)) (call df_write (put (fill u8 8192 0) 0 44)) true)
+          (if (not (eq (band code 1) 0)) (call df_write (bytes 8192 ",")) true)
           (call df_write
-            (put
-              (put (put (put (put (put (fill u8 8192 0) 0 34) 1 109) 2 111) 3 100) 4 101)
-              5 34)))
+            (bytes 8192 "\"mode\"")))
         true)
     (and
       (if (not (eq (band code 4) 0))
         (and
-          (if (not (eq (band code 3) 0)) (call df_write (put (fill u8 8192 0) 0 44)) true)
+          (if (not (eq (band code 3) 0)) (call df_write (bytes 8192 ",")) true)
           (call df_write
-            (put
-              (put
-                (put
-                  (put
-                    (put (put (put (put (put (fill u8 8192 0) 0 34) 1 109) 2 101) 3 109) 4 98)
-                    5 101)
-                  6 114)
-                7 115)
-              8 34)))
+            (bytes 8192 "\"members\"")))
         true)
     (and
       (if (not (eq (band code 8) 0))
         (and
-          (if (not (eq (band code 7) 0)) (call df_write (put (fill u8 8192 0) 0 44)) true)
+          (if (not (eq (band code 7) 0)) (call df_write (bytes 8192 ",")) true)
           (call df_write
-            (put
-              (put
-                (put
-                  (put (put (put (put (put (fill u8 8192 0) 0 34) 1 108) 2 97) 3 121) 4 111)
-                  5 117)
-                6 116)
-              7 34)))
+            (bytes 8192 "\"layout\"")))
         true)
       (if (not (eq (band code 16) 0))
         (and
-          (if (not (eq (band code 15) 0)) (call df_write (put (fill u8 8192 0) 0 44)) true)
+          (if (not (eq (band code 15) 0)) (call df_write (bytes 8192 ",")) true)
           (call df_write
-            (put
-              (put
-                (put (put (put (put (put (fill u8 8192 0) 0 34) 1 98) 2 121) 3 116) 4 101)
-                5 115)
-              6 34)))
+            (bytes 8192 "\"bytes\"")))
         true)))))))
 
 (fn @72b76e9a20d1d6369b7b9bb1505ee192
@@ -209,19 +187,9 @@
     (use df_write @c5c4236e8fe1311a378c5583fe9cfa4a)
     (if (eq kind 4)
       (call df_write
-        (put
-          (put
-            (put
-              (put
-                (put
-                  (put (put (put (put (put (fill u8 8192 0) 0 101) 1 120) 2 101) 3 99) 4 117)
-                  5 116)
-                6 97)
-              7 98)
-            8 108)
-          9 101))
+        (bytes 8192 "executable"))
       (call df_write
-        (put (put (put (put (put (fill u8 8192 0) 0 112) 1 108) 2 97) 3 105) 4 110)))))
+        (bytes 8192 "plain")))))
 
 (fn @94ac3c3c68108f574f4b1ca4230daafb
   (label df_escape)
@@ -269,84 +237,28 @@
       (if json
         (and
           (call df_write
-            (put
-              (put
-                (put
-                  (put
-                    (put
-                      (put
-                        (put
-                          (put (put (put (put (fill u8 8192 0) 0 123) 1 34) 2 99) 3 104)
-                          4 97)
-                        5 110)
-                      6 103)
-                    7 101)
-                  8 34)
-                9 58)
-              10 34))
+            (bytes 8192 "{\"change\":\""))
         (and
           (call df_change code true)
         (and
           (call df_write
-            (put
-              (put
-                (put
-                  (put
-                    (put (put (put (put (put (fill u8 8192 0) 0 34) 1 44) 2 34) 3 112) 4 97)
-                    5 116)
-                  6 104)
-                7 34)
-              8 58))
+            (bytes 8192 "\",\"path\":"))
         (and
           (call df_quote data (field e name))
         (and
           (call df_write
-            (put
-              (put
-                (put
-                  (put
-                    (put
-                      (put (put (put (put (put (fill u8 8192 0) 0 44) 1 34) 2 98) 3 101) 4 102)
-                      5 111)
-                    6 114)
-                  7 101)
-                8 34)
-              9 58))
+            (bytes 8192 ",\"before\":"))
         (and
           (call df_file_info data a (not (eq code 128)))
         (and
           (call df_write
-            (put
-              (put
-                (put
-                  (put
-                    (put (put (put (put (put (fill u8 8192 0) 0 44) 1 34) 2 97) 3 102) 4 116)
-                    5 101)
-                  6 114)
-                7 34)
-              8 58))
+            (bytes 8192 ",\"after\":"))
         (and
           (call df_file_info data b (not (eq code 64)))
         (and
           (call df_write
-            (put
-              (put
-                (put
-                  (put
-                    (put
-                      (put
-                        (put
-                          (put
-                            (put (put (put (put (fill u8 8192 0) 0 44) 1 34) 2 99) 3 104)
-                            4 97)
-                          5 110)
-                        6 103)
-                      7 101)
-                    8 115)
-                  9 34)
-                10 58)
-              11 91))
-        (and (call df_changes code) (call df_write (put (put (fill u8 8192 0) 0 93) 1 125))))))))))))
+            (bytes 8192 ",\"changes\":["))
+        (and (call df_changes code) (call df_write (bytes 8192 "]}"))))))))))))
         (let left (field a kind)
         (let right (field b kind)
           (and
@@ -354,108 +266,62 @@
           (and
             (call df_role (field e kind))
           (and
-            (call df_write (put (fill u8 8192 0) 0 32))
+            (call df_write (bytes 8192 " "))
           (and
             (call df_quote data (field e name))
           (and
             (if (gt code 31)
               (if (eq (field e kind) 4)
                 (call df_write
-                  (put
-                    (put
-                      (put
-                        (put
-                          (put
-                            (put
-                              (put
-                                (put (put (put (put (fill u8 8192 0) 0 32) 1 101) 2 120) 3 101)
-                                4 99)
-                              5 117)
-                            6 116)
-                          7 97)
-                        8 98)
-                      9 108)
-                    10 101))
+                  (bytes 8192 " executable"))
                 true)
               (and
                 (if (not (eq (band code 1) 0))
                   (and
                     (call df_write
-                      (put
-                        (put
-                          (put (put (put (put (fill u8 8192 0) 0 32) 1 114) 2 111) 3 108)
-                          4 101)
-                        5 32))
+                      (bytes 8192 " role "))
                   (and
                     (call df_role left)
                   (and
-                    (call df_write (put (put (put (put (fill u8 8192 0) 0 32) 1 45) 2 62) 3 32))
+                    (call df_write (bytes 8192 " -> "))
                     (call df_role right))))
                   true)
               (and
                 (if (not (eq (band code 2) 0))
                   (and
                     (call df_write
-                      (put
-                        (put
-                          (put (put (put (put (fill u8 8192 0) 0 32) 1 109) 2 111) 3 100)
-                          4 101)
-                        5 32))
+                      (bytes 8192 " mode "))
                   (and
                     (call df_mode left)
                   (and
-                    (call df_write (put (put (put (put (fill u8 8192 0) 0 32) 1 45) 2 62) 3 32))
+                    (call df_write (bytes 8192 " -> "))
                     (call df_mode right))))
                   true)
               (and
                 (if (not (eq (band code 4) 0))
                   (call df_write
-                    (put
-                      (put
-                        (put
-                          (put
-                            (put (put (put (put (fill u8 8192 0) 0 32) 1 109) 2 101) 3 109)
-                            4 98)
-                          5 101)
-                        6 114)
-                      7 115))
+                    (bytes 8192 " members"))
                   true)
               (and
                 (if (not (eq (band code 8) 0))
                   (if (eq (eq left 6) (eq right 6))
                     (call df_write
-                      (put
-                        (put
-                          (put
-                            (put (put (put (put (fill u8 8192 0) 0 32) 1 108) 2 97) 3 121)
-                            4 111)
-                          5 117)
-                        6 116))
+                      (bytes 8192 " layout"))
                     (and
                       (call df_write
-                        (put
-                          (put
-                            (put
-                              (put
-                                (put (put (put (put (fill u8 8192 0) 0 32) 1 108) 2 97) 3 121)
-                                4 111)
-                              5 117)
-                            6 116)
-                          7 32))
+                        (bytes 8192 " layout "))
                     (and
                       (call df_layout left)
                     (and
                       (call df_write
-                        (put (put (put (put (fill u8 8192 0) 0 32) 1 45) 2 62) 3 32))
+                        (bytes 8192 " -> "))
                       (call df_layout right)))))
                   true)
                 (if (not (eq (band code 16) 0))
                   (call df_write
-                    (put
-                      (put (put (put (put (put (fill u8 8192 0) 0 32) 1 98) 2 121) 3 116) 4 101)
-                      5 115))
+                    (bytes 8192 " bytes"))
                   true))))))
-            (call df_write (put (fill u8 8192 0) 0 10)))))))))))))
+            (call df_write (bytes 8192 "\n")))))))))))))
 
 (fn @a5ab10e8977d72264f27f92bc504b3c6
   (label df_layout)
@@ -465,23 +331,9 @@
     (use df_write @c5c4236e8fe1311a378c5583fe9cfa4a)
     (if (eq kind 6)
       (call df_write
-        (put
-          (put
-            (put
-              (put (put (put (put (put (fill u8 8192 0) 0 118) 1 101) 2 114) 3 98) 4 97)
-              5 116)
-            6 105)
-          7 109))
+        (bytes 8192 "verbatim"))
       (call df_write
-        (put
-          (put
-            (put
-              (put
-                (put (put (put (put (put (fill u8 8192 0) 0 99) 1 97) 2 110) 3 111) 4 110)
-                5 105)
-              6 99)
-            7 97)
-          8 108)))))
+        (bytes 8192 "canonical")))))
 
 (fn @b051ee9376871d3116c919f7a6f602bf
   (label df_def_line)
@@ -510,109 +362,41 @@
         (and
           (call df_kind (field d kind))
         (and
-          (call df_write (put (fill u8 8192 0) 0 32))
+          (call df_write (bytes 8192 " "))
         (and
           (call df_string data (add (field d name) (u32 409)))
         (and
-          (call df_write (put (fill u8 8192 0) 0 32))
-        (and (call df_string data (field d name)) (call df_write (put (fill u8 8192 0) 0 10))))))))
+          (call df_write (bytes 8192 " "))
+        (and (call df_string data (field d name)) (call df_write (bytes 8192 "\n"))))))))
         (and
           (if json
             (and
               (call df_write
-                (put
-                  (put
-                    (put
-                      (put
-                        (put
-                          (put
-                            (put
-                              (put (put (put (put (fill u8 8192 0) 0 123) 1 34) 2 99) 3 104)
-                              4 97)
-                            5 110)
-                          6 103)
-                        7 101)
-                      8 34)
-                    9 58)
-                  10 34))
+                (bytes 8192 "{\"change\":\""))
             (and
               (call df_change code true)
             (and
               (call df_write
-                (put
-                  (put
-                    (put
-                      (put (put (put (put (put (fill u8 8192 0) 0 34) 1 44) 2 34) 3 105) 4 100)
-                      5 34)
-                    6 58)
-                  7 34))
+                (bytes 8192 "\",\"id\":\""))
             (and
               (call df_string data (field d name))
             (and
               (call df_write
-                (put
-                  (put
-                    (put
-                      (put
-                        (put
-                          (put
-                            (put (put (put (put (fill u8 8192 0) 0 34) 1 44) 2 34) 3 107)
-                            4 105)
-                          5 110)
-                        6 100)
-                      7 34)
-                    8 58)
-                  9 34))
+                (bytes 8192 "\",\"kind\":\""))
             (and
               (call df_kind (field d kind))
             (and
               (call df_write
-                (put
-                  (put
-                    (put
-                      (put
-                        (put
-                          (put
-                            (put
-                              (put (put (put (put (fill u8 8192 0) 0 34) 1 44) 2 34) 3 98)
-                              4 101)
-                            5 102)
-                          6 111)
-                        7 114)
-                      8 101)
-                    9 34)
-                  10 58))
+                (bytes 8192 "\",\"before\":"))
             (and
               (call df_def_info data a (not (eq code 128)))
             (and
               (call df_write
-                (put
-                  (put
-                    (put
-                      (put
-                        (put
-                          (put (put (put (put (fill u8 8192 0) 0 44) 1 34) 2 97) 3 102)
-                          4 116)
-                        5 101)
-                      6 114)
-                    7 34)
-                  8 58))
+                (bytes 8192 ",\"after\":"))
             (and
               (call df_def_info data b (not (eq code 64)))
               (call df_write
-                (put
-                  (put
-                    (put
-                      (put
-                        (put
-                          (put
-                            (put (put (put (put (fill u8 8192 0) 0 44) 1 34) 2 112) 3 97)
-                            4 114)
-                          5 116)
-                        6 115)
-                      7 34)
-                    8 58)
-                  9 123))))))))))))
+                (bytes 8192 ",\"parts\":{"))))))))))))
             true)
         (and
           (loop
@@ -622,7 +406,7 @@
               (next comma)
             (if (call df_part_change data a b i comma json) (next true) (stop false)))
             (finish true))
-          (if json (call df_write (put (put (fill u8 8192 0) 0 125) 1 125)) true)))))))
+          (if json (call df_write (bytes 8192 "}}")) true)))))))
 
 (fn @b92507e6c05c330fd987dd8cf13f21c7
   (label df_part_change)
@@ -646,84 +430,42 @@
     (use df_string @3a1e95ae393da371c263d620a97c38b9)
     (if json
       (and
-        (if comma (call df_write (put (fill u8 8192 0) 0 44)) true)
+        (if comma (call df_write (bytes 8192 ",")) true)
       (and
-        (call df_write (put (fill u8 8192 0) 0 34))
+        (call df_write (bytes 8192 "\""))
       (and
         (call df_part_name (field a kind) i)
       (and
         (call df_write
-          (put
-            (put
-              (put
-                (put
-                  (put
-                    (put
-                      (put
-                        (put
-                          (put
-                            (put (put (put (put (fill u8 8192 0) 0 34) 1 58) 2 123) 3 34)
-                            4 98)
-                          5 101)
-                        6 102)
-                      7 111)
-                    8 114)
-                  9 101)
-                10 34)
-              11 58)
-            12 34))
+          (bytes 8192 "\":{\"before\":\""))
       (and
         (call df_part_key data a i)
       (and
         (call df_write
-          (put
-            (put
-              (put
-                (put
-                  (put
-                    (put
-                      (put (put (put (put (put (fill u8 8192 0) 0 34) 1 44) 2 34) 3 97) 4 102)
-                      5 116)
-                    6 101)
-                  7 114)
-                8 34)
-              9 58)
-            10 34))
-      (and (call df_part_key data b i) (call df_write (put (put (fill u8 8192 0) 0 34) 1 125)))))))))
+          (bytes 8192 "\",\"after\":\""))
+      (and (call df_part_key data b i) (call df_write (bytes 8192 "\"}")))))))))
       (and
-        (call df_write (put (put (fill u8 8192 0) 0 126) 1 32))
+        (call df_write (bytes 8192 "~ "))
       (and
         (call df_kind (field a kind))
       (and
-        (call df_write (put (fill u8 8192 0) 0 32))
+        (call df_write (bytes 8192 " "))
       (and
         (if (eq i (u32 0))
           (and
             (call df_string data (add (field a name) (u32 409)))
             (call df_write
-              (put
-                (put
-                  (put
-                    (put
-                      (put
-                        (put
-                          (put (put (put (put (fill u8 8192 0) 0 46) 1 108) 2 97) 3 98)
-                          4 101)
-                        5 108)
-                      6 32)
-                    7 45)
-                  8 62)
-                9 32)))
+              (bytes 8192 ".label -> ")))
           true)
       (and
         (call df_string data (add (field b name) (u32 409)))
       (and
         (if (gt i (u32 0))
-          (and (call df_write (put (fill u8 8192 0) 0 46)) (call df_part_name (field a kind) i))
+          (and (call df_write (bytes 8192 ".")) (call df_part_name (field a kind) i))
           true)
       (and
-        (call df_write (put (fill u8 8192 0) 0 32))
-      (and (call df_string data (field a name)) (call df_write (put (fill u8 8192 0) 0 10)))))))))))))
+        (call df_write (bytes 8192 " "))
+      (and (call df_string data (field a name)) (call df_write (bytes 8192 "\n")))))))))))))
 
 (fn @c5c4236e8fe1311a378c5583fe9cfa4a
   (label df_write)
@@ -746,66 +488,16 @@
     (use df_write @c5c4236e8fe1311a378c5583fe9cfa4a)
     (and
       (call df_write
-        (put
-          (put
-            (put
-              (put
-                (put
-                  (put
-                    (put (put (put (put (put (fill u8 8192 0) 0 123) 1 34) 2 98) 3 101) 4 102)
-                    5 111)
-                  6 114)
-                7 101)
-              8 34)
-            9 58)
-          10 34))
+        (bytes 8192 "{\"before\":\""))
     (and
       (call df_write before)
     (and
       (call df_write
-        (put
-          (put
-            (put
-              (put
-                (put
-                  (put
-                    (put (put (put (put (put (fill u8 8192 0) 0 34) 1 44) 2 34) 3 97) 4 102)
-                    5 116)
-                  6 101)
-                7 114)
-              8 34)
-            9 58)
-          10 34))
+        (bytes 8192 "\",\"after\":\""))
     (and
       (call df_write after)
       (call df_write
-        (put
-          (put
-            (put
-              (put
-                (put
-                  (put
-                    (put
-                      (put
-                        (put
-                          (put
-                            (put
-                              (put
-                                (put
-                                  (put (put (put (put (fill u8 8192 0) 0 34) 1 44) 2 34) 3 100)
-                                  4 101)
-                                5 102)
-                              6 105)
-                            7 110)
-                          8 105)
-                        9 116)
-                      10 105)
-                    11 111)
-                  12 110)
-                13 115)
-              14 34)
-            15 58)
-          16 91))))))))
+        (bytes 8192 "\",\"definitions\":["))))))))
 
 (fn @d0677f6f3aa1d2c0bcae4c4dcc0beed8
   (label df_part_name)
@@ -814,25 +506,17 @@
   (body
     (use df_write @c5c4236e8fe1311a378c5583fe9cfa4a)
     (if (eq i (u32 0))
-      (call df_write (put (put (put (put (put (fill u8 8192 0) 0 108) 1 97) 2 98) 3 101) 4 108))
+      (call df_write (bytes 8192 "label"))
     (if (eq i (u32 1))
       (if (eq kind 1)
         (call df_write
-          (put
-            (put (put (put (put (put (fill u8 8192 0) 0 101) 1 120) 2 112) 3 111) 4 114)
-            5 116))
+          (bytes 8192 "export"))
         (call df_write
-          (put (put (put (put (put (fill u8 8192 0) 0 115) 1 104) 2 97) 3 112) 4 101)))
+          (bytes 8192 "shape")))
     (if (eq i (u32 2))
       (call df_write
-        (put
-          (put
-            (put
-              (put (put (put (put (put (fill u8 8192 0) 0 99) 1 111) 2 110) 3 116) 4 114)
-              5 97)
-            6 99)
-          7 116))
-      (call df_write (put (put (put (put (fill u8 8192 0) 0 98) 1 111) 2 100) 3 121)))))))
+        (bytes 8192 "contract"))
+      (call df_write (bytes 8192 "body")))))))
 
 (fn @e17ef1eda48cc70b79105a34e6cf147e
   (label df_change)
@@ -842,18 +526,16 @@
     (use df_write @c5c4236e8fe1311a378c5583fe9cfa4a)
     (if json
       (if (eq code 128)
-        (call df_write (put (put (put (fill u8 8192 0) 0 97) 1 100) 2 100))
+        (call df_write (bytes 8192 "add"))
       (if (eq code 64)
         (call df_write
-          (put
-            (put (put (put (put (put (fill u8 8192 0) 0 114) 1 101) 2 109) 3 111) 4 118)
-            5 101))
-        (call df_write (put (put (put (put (fill u8 8192 0) 0 101) 1 100) 2 105) 3 116))))
+          (bytes 8192 "remove"))
+        (call df_write (bytes 8192 "edit"))))
     (if (eq code 128)
-      (call df_write (put (put (fill u8 8192 0) 0 43) 1 32))
+      (call df_write (bytes 8192 "+ "))
     (if (eq code 64)
-      (call df_write (put (put (fill u8 8192 0) 0 45) 1 32))
-      (call df_write (put (put (fill u8 8192 0) 0 126) 1 32)))))))
+      (call df_write (bytes 8192 "- "))
+      (call df_write (bytes 8192 "~ ")))))))
 
 (fn @eafb407ebc45ba937f1fcd123783ce7c
   (label df_kind)
@@ -862,8 +544,8 @@
   (body
     (use df_write @c5c4236e8fe1311a378c5583fe9cfa4a)
     (if (eq kind 1)
-      (call df_write (put (put (fill u8 8192 0) 0 102) 1 110))
-      (call df_write (put (put (put (put (fill u8 8192 0) 0 116) 1 121) 2 112) 3 101)))))
+      (call df_write (bytes 8192 "fn"))
+      (call df_write (bytes 8192 "type")))))
 
 (fn @f0972b4d906a105bd329298abaf0072c
   (label df_file_info)
@@ -881,96 +563,38 @@
     (use df_layout @a5ab10e8977d72264f27f92bc504b3c6)
     (use df_members @42f4bd1b1696b5cce4eb2bc89b2b2e54)
     (if (not present)
-      (call df_write (put (put (put (put (fill u8 8192 0) 0 110) 1 117) 2 108) 3 108))
+      (call df_write (bytes 8192 "null"))
       (let kind (field e kind)
         (and
           (call df_write
-            (put
-              (put
-                (put
-                  (put
-                    (put (put (put (put (put (fill u8 8192 0) 0 123) 1 34) 2 114) 3 111) 4 108)
-                    5 101)
-                  6 34)
-                7 58)
-              8 34))
+            (bytes 8192 "{\"role\":\""))
         (and
           (call df_role kind)
         (and
           (call df_write
-            (put
-              (put
-                (put
-                  (put
-                    (put
-                      (put (put (put (put (put (fill u8 8192 0) 0 34) 1 44) 2 34) 3 109) 4 111)
-                      5 100)
-                    6 101)
-                  7 34)
-                8 58)
-              9 34))
+            (bytes 8192 "\",\"mode\":\""))
         (and
           (call df_mode kind)
         (and
           (call df_write
-            (put
-              (put
-                (put
-                  (put
-                    (put (put (put (put (put (fill u8 8192 0) 0 34) 1 44) 2 34) 3 107) 4 101)
-                    5 121)
-                  6 34)
-                7 58)
-              8 34))
+            (bytes 8192 "\",\"key\":\""))
         (and
           (call df_string data (field e key))
         (and
-          (call df_write (put (fill u8 8192 0) 0 34))
+          (call df_write (bytes 8192 "\""))
         (and
           (if (gt kind 4)
             (and
               (call df_write
-                (put
-                  (put
-                    (put
-                      (put
-                        (put
-                          (put
-                            (put
-                              (put (put (put (put (fill u8 8192 0) 0 44) 1 34) 2 108) 3 97)
-                              4 121)
-                            5 111)
-                          6 117)
-                        7 116)
-                      8 34)
-                    9 58)
-                  10 34))
+                (bytes 8192 ",\"layout\":\""))
             (and
               (call df_layout kind)
             (and
               (call df_write
-                (put
-                  (put
-                    (put
-                      (put
-                        (put
-                          (put
-                            (put
-                              (put
-                                (put
-                                  (put (put (put (put (fill u8 8192 0) 0 34) 1 44) 2 34) 3 109)
-                                  4 101)
-                                5 109)
-                              6 98)
-                            7 101)
-                          8 114)
-                        9 115)
-                      10 34)
-                    11 58)
-                  12 91))
-            (and (call df_members data e) (call df_write (put (fill u8 8192 0) 0 93))))))
+                (bytes 8192 "\",\"members\":["))
+            (and (call df_members data e) (call df_write (bytes 8192 "]"))))))
             true)
-          (call df_write (put (fill u8 8192 0) 0 125))))))))))))))
+          (call df_write (bytes 8192 "}"))))))))))))))
 
 (fn @f6d818ceadfbf05bab7e698ca66b9d23
   (label df_def_info)
@@ -986,34 +610,16 @@
     (if present
       (and
         (call df_write
-          (put
-            (put
-              (put
-                (put
-                  (put
-                    (put (put (put (put (put (fill u8 8192 0) 0 123) 1 34) 2 108) 3 97) 4 98)
-                    5 101)
-                  6 108)
-                7 34)
-              8 58)
-            9 34))
+          (bytes 8192 "{\"label\":\""))
       (and
         (call df_string data (add (field d name) (u32 409)))
       (and
         (call df_write
-          (put
-            (put
-              (put
-                (put
-                  (put (put (put (put (put (fill u8 8192 0) 0 34) 1 44) 2 34) 3 107) 4 101)
-                  5 121)
-                6 34)
-              7 58)
-            8 34))
+          (bytes 8192 "\",\"key\":\""))
       (and
         (call df_string data (field d key))
-        (call df_write (put (put (fill u8 8192 0) 0 34) 1 125))))))
-      (call df_write (put (put (put (put (fill u8 8192 0) 0 110) 1 117) 2 108) 3 108)))))
+        (call df_write (bytes 8192 "\"}"))))))
+      (call df_write (bytes 8192 "null")))))
 
 (fn @f7f5b33f88e9397643b85c4b423f8c4d
   (label df_role)
@@ -1023,5 +629,5 @@
     (use df_write @c5c4236e8fe1311a378c5583fe9cfa4a)
     (if (gt kind 4)
       (call df_write
-        (put (put (put (put (put (put (fill u8 8192 0) 0 115) 1 111) 2 117) 3 114) 4 99) 5 101))
-      (call df_write (put (put (put (put (fill u8 8192 0) 0 102) 1 105) 2 108) 3 101)))))
+        (bytes 8192 "source"))
+      (call df_write (bytes 8192 "file")))))

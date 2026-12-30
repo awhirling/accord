@@ -17,13 +17,7 @@
           (first record_bytes)
           (second record_bytes)
           (u32 0)
-          (put
-            (put
-              (put
-                (put (put (put (put (put (fill u8 8192 0) 0 40) 1 102) 2 105) 3 108) 4 101)
-                5 115)
-              6 32)
-            7 48))
+          (bytes 8192 "(files 0"))
         record_bytes
         (pair (fill u8 1048576 0) (u32 4294967295)))))))
 
@@ -77,8 +71,8 @@
     (let count (at parts 8)
     (let hd
       (if (eq count (u32 4))
-        (put (put (put (put (fill u8 8192 0) 0 40) 1 102) 2 110) 3 32)
-        (put (put (put (put (put (put (fill u8 8192 0) 0 40) 1 116) 2 121) 3 112) 4 101) 5 32))
+        (bytes 8192 "(fn ")
+        (bytes 8192 "(type "))
     (let width (if (eq count (u32 4)) (u32 4) (u32 6))
     (let prefix
       (loop
@@ -160,7 +154,7 @@
             (if
               (or
                 (eq i (u32 1024))
-                (not (call rc_big_at src size p (put (put (fill u8 8192 0) 0 32) 1 40))))
+                (not (call rc_big_at src size p (bytes 8192 " ("))))
               (stop invalid)
               (let id_at (add p (u32 2))
                 (if (not (call ac_big_id src id_at size))
@@ -169,14 +163,14 @@
                   (stop invalid)
                 (if
                   (not
-                    (call rc_big_at src size (add id_at (u32 33)) (put (fill u8 8192 0) 0 32)))
+                    (call rc_big_at src size (add id_at (u32 33)) (bytes 8192 " ")))
                   (stop invalid)
                   (let pos (add id_at (u32 34))
                   (let kn (call ac_big_key src pos size)
                     (if (gt kn (u32 74))
                       (stop invalid)
                       (let end (add pos kn)
-                        (if (not (call rc_big_at src size end (put (fill u8 8192 0) 0 41)))
+                        (if (not (call rc_big_at src size end (bytes 8192 ")")))
                           (stop invalid)
                           (let encoded (call rc_record dir (call ac_big_slice src pos kn) kn)
                           (let parts (call rc_fields (first encoded) (second encoded))
@@ -252,34 +246,14 @@
               (stop (first state))
               (let source
                 (call rc_big_at src size p
-                  (put
-                    (put
-                      (put
-                        (put
-                          (put
-                            (put
-                              (put (put (put (put (fill u8 8192 0) 0 32) 1 40) 2 115) 3 111)
-                              4 117)
-                            5 114)
-                          6 99)
-                        7 101)
-                      8 32)
-                    9 112))
+                  (bytes 8192 " (source p"))
                 (if
                   (or
                     (eq index (u32 1024))
                     (not
                       (or source
                         (call rc_big_at src size p
-                          (put
-                            (put
-                              (put
-                                (put
-                                  (put (put (put (put (fill u8 8192 0) 0 32) 1 40) 2 102) 3 105)
-                                  4 108)
-                                5 101)
-                              6 32)
-                            7 112)))))
+                          (bytes 8192 " (file p")))))
                   (stop (call rc_reject))
                   (let pos (add p (if source (u32 10) (u32 8)))
                   (let decoded (call rc_decode src size pos)
@@ -292,39 +266,13 @@
                       (let field_pos (add pos (mul pn (u32 2)))
                       (let executable
                         (call rc_big_at src size field_pos
-                          (put
-                            (put
-                              (put
-                                (put
-                                  (put
-                                    (put
-                                      (put
-                                        (put
-                                          (put
-                                            (put (put (put (fill u8 8192 0) 0 32) 1 101) 2 120)
-                                            3 101)
-                                          4 99)
-                                        5 117)
-                                      6 116)
-                                    7 97)
-                                  8 98)
-                                9 108)
-                              10 101)
-                            11 32))
+                          (bytes 8192 " executable "))
                         (if
                           (not
                             (or source
                             (or executable
                               (call rc_big_at src size field_pos
-                                (put
-                                  (put
-                                    (put
-                                      (put
-                                        (put (put (put (fill u8 8192 0) 0 32) 1 112) 2 108)
-                                        3 97)
-                                      4 105)
-                                    5 110)
-                                  6 32)))))
+                                (bytes 8192 " plain ")))))
                           (stop (call rc_reject))
                           (let file_bytes
                             (if source
@@ -432,15 +380,7 @@
     (if
       (not
         (call rc_big_at src size pos
-          (put
-            (put
-              (put
-                (put
-                  (put (put (put (put (put (fill u8 8192 0) 0 32) 1 40) 2 109) 3 101) 4 109)
-                  5 98)
-                6 101)
-              7 114)
-            8 115)))
+          (bytes 8192 " (members")))
       (call rc_fault)
       (loop
         (state (pair (call rc_header) (pair (u32 10) (add pos (u32 9)))))
@@ -449,23 +389,7 @@
         (let p (second (second state))
           (if
             (call rc_big_at src size p
-              (put
-                (put
-                  (put
-                    (put
-                      (put
-                        (put
-                          (put
-                            (put
-                              (put (put (put (put (fill u8 8192 0) 0 41) 1 32) 2 99) 3 97)
-                              4 110)
-                            5 111)
-                          6 110)
-                        7 105)
-                      8 99)
-                    9 97)
-                  10 108)
-                11 41))
+              (bytes 8192 ") canonical)"))
             (stop
               (pair
                 (first state)
@@ -475,26 +399,10 @@
                   (bytes n))))
           (if
             (call rc_big_at src size p
-              (put
-                (put
-                  (put
-                    (put
-                      (put
-                        (put
-                          (put
-                            (put
-                              (put (put (put (put (fill u8 8192 0) 0 41) 1 32) 2 40) 3 118)
-                              4 101)
-                            5 114)
-                          6 98)
-                        7 97)
-                      8 116)
-                    9 105)
-                  10 109)
-                11 32))
+              (bytes 8192 ") (verbatim "))
             (stop (call rc_blob dir src size (add p (u32 12)) true remaining))
           (if
-            (or (eq i (u32 1024)) (not (call rc_big_at src size p (put (fill u8 8192 0) 0 32))))
+            (or (eq i (u32 1024)) (not (call rc_big_at src size p (bytes 8192 " "))))
             (stop (call rc_fault))
             (let id_at (add p (u32 1))
               (if (not (call ac_big_id src id_at size))
@@ -548,17 +456,7 @@
   (contract (in) (out (array u8 1048576)) (require true) (ensure true))
   (body
     (let text
-      (put
-        (put
-          (put
-            (put
-              (put
-                (put (put (put (put (put (fill u8 8192 0) 0 40) 1 97) 2 112) 3 97) 4 99)
-                5 101)
-              6 32)
-            7 48)
-          8 41)
-        9 10)
+      (bytes 8192 "(apace 0)\n")
       (loop
         (dst (fill u8 1048576 0))
         (i (range (u32 10)))
@@ -665,8 +563,8 @@
     (let count (at parts 8)
     (let hd
       (if (eq count (u32 4))
-        (put (put (put (put (fill u8 8192 0) 0 40) 1 102) 2 110) 3 32)
-        (put (put (put (put (put (put (fill u8 8192 0) 0 40) 1 116) 2 121) 3 112) 4 101) 5 32))
+        (bytes 8192 "(fn ")
+        (bytes 8192 "(type "))
     (let width (if (eq count (u32 4)) (u32 4) (u32 6))
     (let prefix
       (loop
@@ -751,7 +649,7 @@
           (if
             (not
               (call rc_big_at src size end
-                (if verbatim (put (put (fill u8 8192 0) 0 41) 1 41) (put (fill u8 8192 0) 0 41))))
+                (if verbatim (bytes 8192 "))") (bytes 8192 ")"))))
             (call rc_fault)
             (let key (call ac_big_slice src pos kn)
             (let bytes (call ac_size key kn)
@@ -816,87 +714,7 @@
               pack
               (let warning
                 (call ac_error
-                  (put
-                    (put
-                      (put
-                        (put
-                          (put
-                            (put
-                              (put
-                                (put
-                                  (put
-                                    (put
-                                      (put
-                                        (put
-                                          (put
-                                            (put
-                                              (put
-                                                (put
-                                                  (put
-                                                    (put
-                                                      (put
-                                                        (put
-                                                          (put
-                                                            (put
-                                                            (put
-                                                            (put
-                                                            (put
-                                                            (put
-                                                            (put
-                                                            (put
-                                                            (put
-                                                            (put
-                                                            (put
-                                                            (put
-                                                            (put
-                                                            (put
-                                                            (put
-                                                            (put
-                                                            (put
-                                                            (put
-                                                            (put
-                                                            (put
-                                                            (put (fill u8 8192 0) 0 115)
-                                                            1 111)
-                                                            2 117)
-                                                            3 114)
-                                                            4 99)
-                                                            5 101)
-                                                            6 32)
-                                                            7 112)
-                                                            8 114)
-                                                            9 101)
-                                                            10 115)
-                                                            11 101)
-                                                            12 110)
-                                                            13 116)
-                                                            14 97)
-                                                            15 116)
-                                                            16 105)
-                                                            17 111)
-                                                            18 110)
-                                                            19 32)
-                                                            20 100)
-                                                          21 105)
-                                                        22 115)
-                                                      23 97)
-                                                    24 103)
-                                                  25 114)
-                                                26 101)
-                                              27 101)
-                                            28 115)
-                                          29 32)
-                                        30 119)
-                                      31 105)
-                                    32 116)
-                                  33 104)
-                                34 32)
-                              35 103)
-                            36 114)
-                          37 97)
-                        38 112)
-                      39 104)
-                    40 10))
+                  (bytes 8192 "source presentation disagrees with graph\n"))
                 (call rc_reject))))))))))
 
 (fn @85c3a9889ad298a3ed8c819b307a4bbf
@@ -916,31 +734,7 @@
     (let routine
       (call rc_at src size
         (u32 0)
-        (put
-          (put
-            (put
-              (put
-                (put
-                  (put
-                    (put
-                      (put
-                        (put
-                          (put
-                            (put
-                              (put
-                                (put (put (put (put (fill u8 8192 0) 0 40) 1 100) 2 101) 3 102)
-                                4 105)
-                              5 110)
-                            6 105)
-                          7 116)
-                        8 105)
-                      9 111)
-                    10 110)
-                  11 32)
-                12 48)
-              13 32)
-            14 102)
-          15 110))
+        (bytes 8192 "(definition 0 fn"))
       (if
         (or
           (gt size (u32 512))
@@ -948,39 +742,7 @@
             (or routine
               (call rc_at src size
                 (u32 0)
-                (put
-                  (put
-                    (put
-                      (put
-                        (put
-                          (put
-                            (put
-                              (put
-                                (put
-                                  (put
-                                    (put
-                                      (put
-                                        (put
-                                          (put
-                                            (put
-                                              (put
-                                                (put (put (fill u8 8192 0) 0 40) 1 100)
-                                                2 101)
-                                              3 102)
-                                            4 105)
-                                          5 110)
-                                        6 105)
-                                      7 116)
-                                    8 105)
-                                  9 111)
-                                10 110)
-                              11 32)
-                            12 48)
-                          13 32)
-                        14 116)
-                      15 121)
-                    16 112)
-                  17 101)))))
+                (bytes 8192 "(definition 0 type")))))
         invalid
         (let count (if routine (u32 4) (u32 2))
           (loop
@@ -998,7 +760,7 @@
                   (if (gt kn (u32 74))
                     (stop invalid)
                     (let end (add pos kn)
-                      (if (not (call rc_at src size end (put (fill u8 8192 0) 0 41)))
+                      (if (not (call rc_at src size end (bytes 8192 ")")))
                         (stop invalid)
                         (let length
                           (loop
@@ -1035,7 +797,7 @@
   (label rc_reject)
   (export)
   (contract (in) (out (array u8 2097152)) (require true) (ensure true))
-  (body (put (put (put (put (fill u8 2097152 0) 0 255) 1 255) 2 255) 3 255)))
+  (body (bytes 2097152 "\xff\xff\xff\xff")))
 
 (fn @a80fa63d89ac904252ac24e7a0976754
   (label rc_child)
@@ -1060,41 +822,7 @@
           (not
             (call rc_at data size
               (u32 0)
-              (put
-                (put
-                  (put
-                    (put
-                      (put
-                        (put
-                          (put
-                            (put
-                              (put
-                                (put
-                                  (put
-                                    (put
-                                      (put
-                                        (put
-                                          (put
-                                            (put
-                                              (put
-                                                (put (put (fill u8 8192 0) 0 40) 1 115)
-                                                2 110)
-                                              3 97)
-                                            4 112)
-                                          5 115)
-                                        6 104)
-                                      7 111)
-                                    8 116)
-                                  9 32)
-                                10 48)
-                              11 32)
-                            12 40)
-                          13 103)
-                        14 114)
-                      15 97)
-                    16 112)
-                  17 104)
-                18 32))))
+              (bytes 8192 "(snapshot 0 (graph "))))
         invalid
         (let gn (call ac_key data (u32 19) size)
           (if (gt gn (u32 74))
@@ -1103,17 +831,7 @@
               (if
                 (not
                   (call rc_at data size sep
-                    (put
-                      (put
-                        (put
-                          (put
-                            (put
-                              (put (put (put (put (fill u8 8192 0) 0 41) 1 32) 2 40) 3 102)
-                              4 105)
-                            5 108)
-                          6 101)
-                        7 115)
-                      8 32)))
+                    (bytes 8192 ") (files ")))
                 invalid
                 (let pos (add sep (u32 9))
                 (let mn (call ac_key data pos size)
@@ -1145,37 +863,7 @@
           (first record_bytes)
           (second record_bytes)
           (u32 0)
-          (put
-            (put
-              (put
-                (put
-                  (put
-                    (put
-                      (put
-                        (put
-                          (put
-                            (put
-                              (put
-                                (put
-                                  (put
-                                    (put
-                                      (put
-                                        (put (put (put (fill u8 8192 0) 0 40) 1 103) 2 114)
-                                        3 97)
-                                      4 112)
-                                    5 104)
-                                  6 32)
-                                7 48)
-                              8 32)
-                            9 40)
-                          10 97)
-                        11 112)
-                      12 97)
-                    13 99)
-                  14 101)
-                15 32)
-              16 48)
-            17 41))
+          (bytes 8192 "(graph 0 (apace 0)"))
         record_bytes
         (pair (fill u8 1048576 0) (u32 4294967295)))))))
 
@@ -1189,44 +877,14 @@
     (ensure true))
   (body
     (if (eq i (u32 0))
-      (put
-        (put
-          (put (put (put (put (put (put (fill u8 8192 0) 0 32) 1 40) 2 108) 3 97) 4 98) 5 101)
-          6 108)
-        7 32)
+      (bytes 8192 " (label ")
     (if (not routine)
-      (put
-        (put
-          (put (put (put (put (put (put (fill u8 8192 0) 0 32) 1 40) 2 115) 3 104) 4 97) 5 112)
-          6 101)
-        7 32)
+      (bytes 8192 " (shape ")
     (if (eq i (u32 1))
-      (put
-        (put
-          (put
-            (put
-              (put (put (put (put (put (fill u8 8192 0) 0 32) 1 40) 2 101) 3 120) 4 112)
-              5 111)
-            6 114)
-          7 116)
-        8 32)
+      (bytes 8192 " (export ")
     (if (eq i (u32 2))
-      (put
-        (put
-          (put
-            (put
-              (put
-                (put
-                  (put (put (put (put (put (fill u8 8192 0) 0 32) 1 40) 2 99) 3 111) 4 110)
-                  5 116)
-                6 114)
-              7 97)
-            8 99)
-          9 116)
-        10 32)
-      (put
-        (put (put (put (put (put (put (fill u8 8192 0) 0 32) 1 40) 2 98) 3 111) 4 100) 5 121)
-        6 32)))))))
+      (bytes 8192 " (contract ")
+      (bytes 8192 " (body ")))))))
 
 (fn @c26dcea96148d5c6df191408d65d0849
   (label rc_big_clean)
@@ -1262,39 +920,7 @@
     (use io_write @d6e8d024efe18688765e0d8fb2bbbfc2)
     (let prefix
       (call ac_error
-        (put
-          (put
-            (put
-              (put
-                (put
-                  (put
-                    (put
-                      (put
-                        (put
-                          (put
-                            (put
-                              (put
-                                (put
-                                  (put
-                                    (put
-                                      (put
-                                        (put (put (put (fill u8 8192 0) 0 67) 1 97) 2 110)
-                                        3 110)
-                                      4 111)
-                                    5 116)
-                                  6 32)
-                                7 114)
-                              8 101)
-                            9 97)
-                          10 100)
-                        11 32)
-                      12 111)
-                    13 98)
-                  14 106)
-                15 101)
-              16 99)
-            17 116)
-          18 32))
+        (bytes 8192 "Cannot read object "))
       (call io_write (u32 2) (put key n 10) (add n (u32 1))))))
 
 (fn @ed51cc35b8289746a98da650ee2c2bc8

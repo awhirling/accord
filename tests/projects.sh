@@ -30,6 +30,10 @@ round_trip() {
 round_trip "$repo/graph.apace"
 round_trip "$repo/store.apace"
 round_trip "$2"
+"$repo/build.sh" --readable > "$work/readable"
+grep -Fq '(bytes 8192 "verify-snapshot")' "$work/readable"
+round_trip "$work/readable"
+cmp "$2" "$work/actual"
 
 # Include definitions with the same low digits, in descending ID order.
 # The checkout preserves their order while program emits the sorted graph.

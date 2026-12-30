@@ -4,7 +4,7 @@ set -eu
 umask 077
 export LC_ALL=C
 if [ "$#" != 2 ] || [ ! -x "$1/apace-process" ] || [ -z "$2" ]; then
-    echo "Usage: $0 PROCESS_TOOLS NEW_DIRECTORY | --source" >&2
+    echo "Usage: $0 PROCESS_TOOLS NEW_DIRECTORY | --source | --readable" >&2
     exit 2
 fi
 here=$(CDPATH='' cd -P "$(dirname "$0")" && pwd)
@@ -45,6 +45,10 @@ done
     sed '1d;s/(export run)/(export)/;s/16777216/8388608/g' "$work/compare"
     cat "$root"/src/*.apace
 } > "$work/source"
+if [ "$2" = --readable ]; then
+    "$author" compact "$work/source"
+    exit 0
+fi
 "$author" canon "$work/source" > "$work/program"
 if [ "$2" = --source ]; then
     cat "$work/program"

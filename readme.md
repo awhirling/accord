@@ -113,11 +113,11 @@ The version 0 object and checkpoint formats are unchanged. Older builds cannot v
 
 The [build](build.sh) assembles the root Apace programs and [source files](src) into one program. Apace supplies the [platform assembly](https://github.com/awhirling/apace/blob/main/compiler/process/readme.md#implementation-and-tests) for operating system calls. The build includes a copy of [`apace-author`](https://github.com/awhirling/apace/blob/main/apps/author/readme.md).
 
-After building, inspect the canonical source with the installation-specific cache path left out. This example shows how Accord publishes a checkpoint.
+After building, `./build.sh --readable` prints the complete program with quoted messages and command names. Use `./build.sh --source` to get the same program in canonical form. Both omit the installation-specific cache path. This example shows how Accord publishes a checkpoint.
 
 ```sh
 tools=$(./tools/installed.sh)
-./build.sh --source | APACE_AUTHOR_BUILD="$tools/lib" "$tools/lib/apace-author" focus - ac_commit
+./build.sh --readable | APACE_AUTHOR_BUILD="$tools/lib" "$tools/lib/apace-author" focus - ac_commit
 ```
 
 To check an upgrade with two existing builds, run [the compatibility tests](tests/compatibility.sh) with the paths to the older and newer commands. They create private stores and test reads, writes and retries in both directions.

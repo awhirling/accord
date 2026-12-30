@@ -105,104 +105,8 @@
       (if (and (or (eq op 3) (eq op 4)) (eq (at selected (u32 301)) 0))
         (call hist_fail
           (if (eq op 3)
-            (put
-              (put
-                (put
-                  (put
-                    (put
-                      (put
-                        (put
-                          (put
-                            (put
-                              (put
-                                (put
-                                  (put
-                                    (put
-                                      (put
-                                        (put
-                                          (put
-                                            (put
-                                              (put
-                                                (put
-                                                  (put
-                                                    (put
-                                                      (put
-                                                        (put
-                                                          (put
-                                                            (put
-                                                            (put
-                                                            (put (fill u8 8192 0) 0 117)
-                                                            1 110)
-                                                            2 107)
-                                                            3 110)
-                                                          4 111)
-                                                        5 119)
-                                                      6 110)
-                                                    7 32)
-                                                  8 99)
-                                                9 104)
-                                              10 101)
-                                            11 99)
-                                          12 107)
-                                        13 112)
-                                      14 111)
-                                    15 105)
-                                  16 110)
-                                17 116)
-                              18 32)
-                            19 114)
-                          20 101)
-                        21 118)
-                      22 105)
-                    23 115)
-                  24 105)
-                25 111)
-              26 110)
-            (put
-              (put
-                (put
-                  (put
-                    (put
-                      (put
-                        (put
-                          (put
-                            (put
-                              (put
-                                (put
-                                  (put
-                                    (put
-                                      (put
-                                        (put
-                                          (put
-                                            (put
-                                              (put
-                                                (put
-                                                  (put
-                                                    (put
-                                                      (put
-                                                        (put (put (fill u8 8192 0) 0 117) 1 110)
-                                                        2 107)
-                                                      3 110)
-                                                    4 111)
-                                                  5 119)
-                                                6 110)
-                                              7 32)
-                                            8 99)
-                                          9 104)
-                                        10 101)
-                                      11 99)
-                                    12 107)
-                                  13 112)
-                                14 111)
-                              15 105)
-                            16 110)
-                          17 116)
-                        18 32)
-                      19 101)
-                    20 118)
-                  21 101)
-                22 110)
-              23 116)))
+            (bytes 8192 "unknown checkpoint revision")
+            (bytes 8192 "unknown checkpoint event")))
       (if (call hr_report op events count head revisions reused selected) 0 1)))))
 
 (fn @15ebf04bd644607d634bfc68d4711b8b
@@ -248,151 +152,13 @@
                 (if (and closed (eq count (u32 0)))
                   (call hist_with_note dir project op request (first s) used)
                   (call hist_fail
-                    (put
-                      (put
-                        (put
-                          (put
-                            (put
-                              (put
-                                (put
-                                  (put
-                                    (put
-                                      (put
-                                        (put
-                                          (put
-                                            (put
-                                              (put
-                                                (put
-                                                  (put
-                                                    (put
-                                                      (put
-                                                        (put
-                                                          (put
-                                                            (put
-                                                            (put
-                                                            (put
-                                                            (put
-                                                            (put
-                                                            (put
-                                                            (put
-                                                            (put
-                                                            (put
-                                                            (put
-                                                            (put
-                                                            (put
-                                                            (put
-                                                            (put (fill u8 8192 0) 0 99)
-                                                            1 111)
-                                                            2 117)
-                                                            3 108)
-                                                            4 100)
-                                                            5 32)
-                                                            6 110)
-                                                            7 111)
-                                                            8 116)
-                                                            9 32)
-                                                            10 114)
-                                                            11 101)
-                                                            12 97)
-                                                            13 100)
-                                                            14 32)
-                                                          15 116)
-                                                        16 104)
-                                                      17 101)
-                                                    18 32)
-                                                  19 99)
-                                                20 104)
-                                              21 101)
-                                            22 99)
-                                          23 107)
-                                        24 112)
-                                      25 111)
-                                    26 105)
-                                  27 110)
-                                28 116)
-                              29 32)
-                            30 110)
-                          31 111)
-                        32 116)
-                      33 101)))))
+                    (bytes 8192 "could not read the checkpoint note")))))
             (let available (sub count pos)
               (if (gt available remaining)
                 (let closed (or (not owned) (call io_close fd))
                   (stop
                     (call hist_fail
-                      (put
-                        (put
-                          (put
-                            (put
-                              (put
-                                (put
-                                  (put
-                                    (put
-                                      (put
-                                        (put
-                                          (put
-                                            (put
-                                              (put
-                                                (put
-                                                  (put
-                                                    (put
-                                                      (put
-                                                        (put
-                                                          (put
-                                                            (put
-                                                            (put
-                                                            (put
-                                                            (put
-                                                            (put
-                                                            (put
-                                                            (put
-                                                            (put
-                                                            (put
-                                                            (put
-                                                            (put
-                                                            (put
-                                                            (put
-                                                            (put
-                                                            (put
-                                                            (put
-                                                            (put
-                                                            (put (fill u8 8192 0) 0 99)
-                                                            1 104)
-                                                            2 101)
-                                                            3 99)
-                                                            4 107)
-                                                            5 112)
-                                                            6 111)
-                                                            7 105)
-                                                            8 110)
-                                                            9 116)
-                                                            10 32)
-                                                            11 110)
-                                                            12 111)
-                                                            13 116)
-                                                            14 101)
-                                                            15 115)
-                                                            16 32)
-                                                            17 99)
-                                                            18 97)
-                                                          19 110)
-                                                        20 110)
-                                                      21 111)
-                                                    22 116)
-                                                  23 32)
-                                                24 101)
-                                              25 120)
-                                            26 99)
-                                          27 101)
-                                        28 101)
-                                      29 100)
-                                    30 32)
-                                  31 49)
-                                32 54)
-                              33 32)
-                            34 77)
-                          35 105)
-                        36 66))))
+                      (bytes 8192 "checkpoint notes cannot exceed 16 MiB"))))
                 (let word
                   (if (gt prefix used)
                     (convert u32
@@ -439,83 +205,7 @@
       (if (gt n (len image))
         (pair
           (call hist_fail
-            (put
-              (put
-                (put
-                  (put
-                    (put
-                      (put
-                        (put
-                          (put
-                            (put
-                              (put
-                                (put
-                                  (put
-                                    (put
-                                      (put
-                                        (put
-                                          (put
-                                            (put
-                                              (put
-                                                (put
-                                                  (put
-                                                    (put
-                                                      (put
-                                                        (put
-                                                          (put
-                                                            (put
-                                                            (put
-                                                            (put
-                                                            (put
-                                                            (put
-                                                            (put
-                                                            (put
-                                                            (put
-                                                            (put
-                                                            (put
-                                                            (put
-                                                            (put
-                                                            (put
-                                                            (put
-                                                            (put (fill u8 8192 0) 0 99)
-                                                            1 111)
-                                                            2 117)
-                                                            3 108)
-                                                            4 100)
-                                                            5 32)
-                                                            6 110)
-                                                            7 111)
-                                                            8 116)
-                                                            9 32)
-                                                            10 118)
-                                                            11 101)
-                                                            12 114)
-                                                            13 105)
-                                                            14 102)
-                                                            15 121)
-                                                          16 32)
-                                                        17 116)
-                                                      18 104)
-                                                    19 101)
-                                                  20 32)
-                                                21 99)
-                                              22 104)
-                                            23 101)
-                                          24 99)
-                                        25 107)
-                                      26 112)
-                                    27 111)
-                                  28 105)
-                                29 110)
-                              30 116)
-                            31 32)
-                          32 99)
-                        33 97)
-                      34 116)
-                    35 97)
-                  36 108)
-                37 111)
-              38 103))
+            (bytes 8192 "could not verify the checkpoint catalog"))
           (pair (fill u8 8192 0) catalog))
         (let reused (if (or full (eq n (u32 0))) (u32 0) (call ac_resume dir project image n))
         (let verified (call hist_replay dir project image n op reused request)
@@ -613,73 +303,7 @@
       (if (call obj_publish dir (first key) data n)
         (call hist_advance dir project op prepared proposal)
         (call hist_fail
-          (put
-            (put
-              (put
-                (put
-                  (put
-                    (put
-                      (put
-                        (put
-                          (put
-                            (put
-                              (put
-                                (put
-                                  (put
-                                    (put
-                                      (put
-                                        (put
-                                          (put
-                                            (put
-                                              (put
-                                                (put
-                                                  (put
-                                                    (put
-                                                      (put
-                                                        (put
-                                                          (put
-                                                            (put
-                                                            (put
-                                                            (put
-                                                            (put
-                                                            (put
-                                                            (put
-                                                            (put
-                                                            (put
-                                                            (put (fill u8 8192 0) 0 99)
-                                                            1 111)
-                                                            2 117)
-                                                            3 108)
-                                                            4 100)
-                                                            5 32)
-                                                            6 110)
-                                                            7 111)
-                                                            8 116)
-                                                            9 32)
-                                                          10 115)
-                                                        11 97)
-                                                      12 118)
-                                                    13 101)
-                                                  14 32)
-                                                15 116)
-                                              16 104)
-                                            17 101)
-                                          18 32)
-                                        19 99)
-                                      20 104)
-                                    21 101)
-                                  22 99)
-                                23 107)
-                              24 112)
-                            25 111)
-                          26 105)
-                        27 110)
-                      28 116)
-                    29 32)
-                  30 110)
-                31 111)
-              32 116)
-            33 101)))))))))
+          (bytes 8192 "could not save the checkpoint note")))))))))
 
 (fn @399120e964851ca0a3e46b2bf6247212
   (label hist_key)
@@ -728,79 +352,7 @@
             (if (eq status 2) (next outcome) (stop status)))))))
       (finish
         (call hist_fail
-          (put
-            (put
-              (put
-                (put
-                  (put
-                    (put
-                      (put
-                        (put
-                          (put
-                            (put
-                              (put
-                                (put
-                                  (put
-                                    (put
-                                      (put
-                                        (put
-                                          (put
-                                            (put
-                                              (put
-                                                (put
-                                                  (put
-                                                    (put
-                                                      (put
-                                                        (put
-                                                          (put
-                                                            (put
-                                                            (put
-                                                            (put
-                                                            (put
-                                                            (put
-                                                            (put
-                                                            (put
-                                                            (put
-                                                            (put
-                                                            (put
-                                                            (put
-                                                            (put (fill u8 8192 0) 0 99)
-                                                            1 104)
-                                                            2 101)
-                                                            3 99)
-                                                            4 107)
-                                                            5 112)
-                                                            6 111)
-                                                            7 105)
-                                                            8 110)
-                                                            9 116)
-                                                            10 32)
-                                                            11 99)
-                                                            12 104)
-                                                          13 97)
-                                                        14 110)
-                                                      15 103)
-                                                    16 101)
-                                                  17 100)
-                                                18 32)
-                                              19 100)
-                                            20 117)
-                                          21 114)
-                                        22 105)
-                                      23 110)
-                                    24 103)
-                                  25 32)
-                                26 101)
-                              27 118)
-                            28 101)
-                          29 114)
-                        30 121)
-                      31 32)
-                    32 114)
-                  33 101)
-                34 116)
-              35 114)
-            36 121))))))
+          (bytes 8192 "checkpoint changed during every retry"))))))
 
 (fn @3e34e1066a4d06d36284de2c8bad9c19
   (label hist_find)
@@ -869,67 +421,7 @@
         (let status
           (if (gt (u32 4) argc)
             (call hist_fail
-              (put
-                (put
-                  (put
-                    (put
-                      (put
-                        (put
-                          (put
-                            (put
-                              (put
-                                (put
-                                  (put
-                                    (put
-                                      (put
-                                        (put
-                                          (put
-                                            (put
-                                              (put
-                                                (put
-                                                  (put
-                                                    (put
-                                                      (put
-                                                        (put
-                                                          (put
-                                                            (put
-                                                            (put
-                                                            (put
-                                                            (put
-                                                            (put
-                                                            (put
-                                                            (put
-                                                            (put (fill u8 8192 0) 0 101)
-                                                            1 120)
-                                                            2 112)
-                                                            3 101)
-                                                            4 99)
-                                                            5 116)
-                                                            6 101)
-                                                            7 100)
-                                                            8 32)
-                                                          9 97)
-                                                        10 32)
-                                                      11 115)
-                                                    12 116)
-                                                  13 111)
-                                                14 114)
-                                              15 101)
-                                            16 32)
-                                          17 97)
-                                        18 110)
-                                      19 100)
-                                    20 32)
-                                  21 112)
-                                22 114)
-                              23 111)
-                            24 106)
-                          25 101)
-                        26 99)
-                      27 116)
-                    28 32)
-                  29 73)
-                30 68))
+              (bytes 8192 "expected a store and project ID"))
             (call hist_dispatch argc op
               (first (call io_arg (u32 2)))
               (first (call io_arg (u32 3)))))
@@ -939,55 +431,7 @@
             1
             (let reported
               (call hist_error
-                (put
-                  (put
-                    (put
-                      (put
-                        (put
-                          (put
-                            (put
-                              (put
-                                (put
-                                  (put
-                                    (put
-                                      (put
-                                        (put
-                                          (put
-                                            (put
-                                              (put
-                                                (put
-                                                  (put
-                                                    (put
-                                                      (put
-                                                        (put
-                                                          (put
-                                                            (put
-                                                            (put
-                                                            (put (fill u8 8192 0) 0 99)
-                                                            1 104)
-                                                            2 101)
-                                                            3 99)
-                                                          4 107)
-                                                        5 112)
-                                                      6 111)
-                                                    7 105)
-                                                  8 110)
-                                                9 116)
-                                              10 32)
-                                            11 114)
-                                          12 101)
-                                        13 113)
-                                      14 117)
-                                    15 101)
-                                  16 115)
-                                17 116)
-                              18 32)
-                            19 102)
-                          20 97)
-                        21 105)
-                      22 108)
-                    23 101)
-                  24 100))
+                (bytes 8192 "checkpoint request failed"))
               1)))))))))
 
 (fn @4a3ce3fbd43b0d5e7f6ea3bebaed344f
@@ -1021,93 +465,7 @@
     (let reported
       (call hist_error
         (if (eq code 12)
-          (put
-            (put
-              (put
-                (put
-                  (put
-                    (put
-                      (put
-                        (put
-                          (put
-                            (put
-                              (put
-                                (put
-                                  (put
-                                    (put
-                                      (put
-                                        (put
-                                          (put
-                                            (put
-                                              (put
-                                                (put
-                                                  (put
-                                                    (put
-                                                      (put
-                                                        (put
-                                                          (put
-                                                            (put
-                                                            (put
-                                                            (put
-                                                            (put
-                                                            (put
-                                                            (put
-                                                            (put
-                                                            (put
-                                                            (put
-                                                            (put
-                                                            (put
-                                                            (put
-                                                            (put
-                                                            (put
-                                                            (put
-                                                            (put
-                                                            (put
-                                                            (put
-                                                            (put (fill u8 8192 0) 0 104)
-                                                            1 105)
-                                                            2 115)
-                                                            3 116)
-                                                            4 111)
-                                                            5 114)
-                                                            6 121)
-                                                            7 32)
-                                                            8 101)
-                                                            9 120)
-                                                            10 99)
-                                                            11 101)
-                                                            12 101)
-                                                            13 100)
-                                                            14 115)
-                                                            15 32)
-                                                            16 56)
-                                                            17 49)
-                                                            18 57)
-                                                            19 50)
-                                                          20 32)
-                                                        21 100)
-                                                      22 105)
-                                                    23 115)
-                                                  24 116)
-                                                25 105)
-                                              26 110)
-                                            27 99)
-                                          28 116)
-                                        29 32)
-                                      30 100)
-                                    31 101)
-                                  32 102)
-                                33 105)
-                              34 110)
-                            35 105)
-                          36 116)
-                        37 105)
-                      38 111)
-                    39 110)
-                  40 32)
-                41 73)
-              42 68)
-            43 115)
+          (bytes 8192 "history exceeds 8192 distinct definition IDs")
           (call hist_reason code)))
       (put
         (fill @4500acfe21f25682ba8c86ff5371dad3 8193 (call hist_blank 0))
@@ -1134,160 +492,16 @@
     (use io_close @83e2a299af2cb9c3ea00f0f1c56d6e02)
     (if (not (call hist_id project))
       (call hist_fail
-        (put
-          (put
-            (put
-              (put
-                (put
-                  (put
-                    (put
-                      (put
-                        (put
-                          (put
-                            (put
-                              (put
-                                (put
-                                  (put
-                                    (put
-                                      (put (put (put (fill u8 8192 0) 0 105) 1 110) 2 118)
-                                      3 97)
-                                    4 108)
-                                  5 105)
-                                6 100)
-                              7 32)
-                            8 112)
-                          9 114)
-                        10 111)
-                      11 106)
-                    12 101)
-                  13 99)
-                14 116)
-              15 32)
-            16 73)
-          17 68))
+        (bytes 8192 "invalid project ID"))
     (if (not (call hist_arguments op argc))
       (call hist_fail
-        (put
-          (put
-            (put
-              (put
-                (put
-                  (put
-                    (put
-                      (put
-                        (put
-                          (put
-                            (put
-                              (put
-                                (put
-                                  (put
-                                    (put
-                                      (put
-                                        (put
-                                          (put
-                                            (put
-                                              (put
-                                                (put
-                                                  (put
-                                                    (put
-                                                      (put
-                                                        (put
-                                                          (put
-                                                            (put
-                                                            (put (fill u8 8192 0) 0 105)
-                                                            1 110)
-                                                            2 118)
-                                                          3 97)
-                                                        4 108)
-                                                      5 105)
-                                                    6 100)
-                                                  7 32)
-                                                8 99)
-                                              9 104)
-                                            10 101)
-                                          11 99)
-                                        12 107)
-                                      13 112)
-                                    14 111)
-                                  15 105)
-                                16 110)
-                              17 116)
-                            18 32)
-                          19 97)
-                        20 114)
-                      21 103)
-                    22 117)
-                  23 109)
-                24 101)
-              25 110)
-            26 116)
-          27 115))
+        (bytes 8192 "invalid checkpoint arguments"))
     (if (and (le op 5) (call hist_absent root))
       (call hist_report op (fill u8 1048576 0) (u32 0) (fill u8 8192 0) (u32 0) (u32 0))
       (let dir (call obj_dir root false)
         (if (eq dir (u32 4294967295))
           (call hist_fail
-            (put
-              (put
-                (put
-                  (put
-                    (put
-                      (put
-                        (put
-                          (put
-                            (put
-                              (put
-                                (put
-                                  (put
-                                    (put
-                                      (put
-                                        (put
-                                          (put
-                                            (put
-                                              (put
-                                                (put
-                                                  (put
-                                                    (put
-                                                      (put
-                                                        (put
-                                                          (put
-                                                            (put
-                                                            (put
-                                                            (put
-                                                            (put
-                                                            (put
-                                                            (put
-                                                            (put (fill u8 8192 0) 0 99)
-                                                            1 111)
-                                                            2 117)
-                                                            3 108)
-                                                            4 100)
-                                                            5 32)
-                                                            6 110)
-                                                            7 111)
-                                                          8 116)
-                                                        9 32)
-                                                      10 111)
-                                                    11 112)
-                                                  12 101)
-                                                13 110)
-                                              14 32)
-                                            15 116)
-                                          16 104)
-                                        17 101)
-                                      18 32)
-                                    19 111)
-                                  20 98)
-                                21 106)
-                              22 101)
-                            23 99)
-                          24 116)
-                        25 32)
-                      26 115)
-                    27 116)
-                  28 111)
-                29 114)
-              30 101))
+            (bytes 8192 "could not open the object store"))
           (let full (and (eq op 5) (eq argc (u32 5)))
           (let status
             (if (gt op 5)
@@ -1324,73 +538,7 @@
       (if (call obj_publish_small dir (first key) data n)
         (call hist_advance dir project op prepared proposal)
         (call hist_fail
-          (put
-            (put
-              (put
-                (put
-                  (put
-                    (put
-                      (put
-                        (put
-                          (put
-                            (put
-                              (put
-                                (put
-                                  (put
-                                    (put
-                                      (put
-                                        (put
-                                          (put
-                                            (put
-                                              (put
-                                                (put
-                                                  (put
-                                                    (put
-                                                      (put
-                                                        (put
-                                                          (put
-                                                            (put
-                                                            (put
-                                                            (put
-                                                            (put
-                                                            (put
-                                                            (put
-                                                            (put
-                                                            (put
-                                                            (put (fill u8 8192 0) 0 99)
-                                                            1 111)
-                                                            2 117)
-                                                            3 108)
-                                                            4 100)
-                                                            5 32)
-                                                            6 110)
-                                                            7 111)
-                                                            8 116)
-                                                            9 32)
-                                                          10 115)
-                                                        11 97)
-                                                      12 118)
-                                                    13 101)
-                                                  14 32)
-                                                15 116)
-                                              16 104)
-                                            17 101)
-                                          18 32)
-                                        19 99)
-                                      20 104)
-                                    21 101)
-                                  22 99)
-                                23 107)
-                              24 112)
-                            25 111)
-                          26 105)
-                        27 110)
-                      28 116)
-                    29 32)
-                  30 110)
-                31 111)
-              32 116)
-            33 101)))))))))
+          (bytes 8192 "could not save the checkpoint note")))))))))
 
 (fn @6205bb042ea43bede4542aa492d18651
   (label hist_read_note)
@@ -1424,73 +572,7 @@
               (if (and closed (eq count (u32 0)))
                 (call hist_small_note dir project op request (first s) used)
                 (call hist_fail
-                  (put
-                    (put
-                      (put
-                        (put
-                          (put
-                            (put
-                              (put
-                                (put
-                                  (put
-                                    (put
-                                      (put
-                                        (put
-                                          (put
-                                            (put
-                                              (put
-                                                (put
-                                                  (put
-                                                    (put
-                                                      (put
-                                                        (put
-                                                          (put
-                                                            (put
-                                                            (put
-                                                            (put
-                                                            (put
-                                                            (put
-                                                            (put
-                                                            (put
-                                                            (put
-                                                            (put
-                                                            (put
-                                                            (put
-                                                            (put
-                                                            (put (fill u8 8192 0) 0 99)
-                                                            1 111)
-                                                            2 117)
-                                                            3 108)
-                                                            4 100)
-                                                            5 32)
-                                                            6 110)
-                                                            7 111)
-                                                            8 116)
-                                                            9 32)
-                                                            10 114)
-                                                            11 101)
-                                                            12 97)
-                                                            13 100)
-                                                          14 32)
-                                                        15 116)
-                                                      16 104)
-                                                    17 101)
-                                                  18 32)
-                                                19 99)
-                                              20 104)
-                                            21 101)
-                                          22 99)
-                                        23 107)
-                                      24 112)
-                                    25 111)
-                                  26 105)
-                                27 110)
-                              28 116)
-                            29 32)
-                          30 110)
-                        31 111)
-                      32 116)
-                    33 101)))))
+                  (bytes 8192 "could not read the checkpoint note")))))
         (if (gt count (sub (u32 8192) used))
           (stop (call hist_more_note fd owned dir project op request s chunk))
           (next
@@ -1525,9 +607,7 @@
           (eq argc (u32 5))
           (call hist_exact
             (first (call io_arg (u32 4)))
-            (put
-              (put (put (put (put (put (fill u8 8192 0) 0 45) 1 45) 2 102) 3 117) 4 108)
-              5 108))))
+            (bytes 8192 "--full"))))
       (or (eq argc (u32 11)) (eq argc (u32 13)))))))))
 
 (fn @66d654c8cf6bd51983169402815a0891
@@ -1645,186 +725,14 @@
         (let saved (call obj_save dir (first bytes) (second bytes))
           (if (gt (second saved) (u32 74))
             (call hist_fail
-              (put
-                (put
-                  (put
-                    (put
-                      (put
-                        (put
-                          (put
-                            (put
-                              (put
-                                (put
-                                  (put
-                                    (put
-                                      (put
-                                        (put
-                                          (put
-                                            (put
-                                              (put
-                                                (put
-                                                  (put
-                                                    (put
-                                                      (put
-                                                        (put
-                                                          (put
-                                                            (put
-                                                            (put
-                                                            (put
-                                                            (put
-                                                            (put
-                                                            (put
-                                                            (put
-                                                            (put
-                                                            (put
-                                                            (put
-                                                            (put
-                                                            (put
-                                                            (put (fill u8 8192 0) 0 99)
-                                                            1 111)
-                                                            2 117)
-                                                            3 108)
-                                                            4 100)
-                                                            5 32)
-                                                            6 110)
-                                                            7 111)
-                                                            8 116)
-                                                            9 32)
-                                                            10 115)
-                                                            11 97)
-                                                            12 118)
-                                                            13 101)
-                                                          14 32)
-                                                        15 116)
-                                                      16 104)
-                                                    17 101)
-                                                  18 32)
-                                                19 99)
-                                              20 104)
-                                            21 101)
-                                          22 99)
-                                        23 107)
-                                      24 112)
-                                    25 111)
-                                  26 105)
-                                27 110)
-                              28 116)
-                            29 32)
-                          30 114)
-                        31 101)
-                      32 99)
-                    33 111)
-                  34 114)
-                35 100))
+              (bytes 8192 "could not save the checkpoint record"))
             (let key (first saved)
             (let status (call ac_commit dir project image n key (second saved))
               (if (not (eq status 0))
                 (if (eq status 2)
                   2
                   (call hist_fail
-                    (put
-                      (put
-                        (put
-                          (put
-                            (put
-                              (put
-                                (put
-                                  (put
-                                    (put
-                                      (put
-                                        (put
-                                          (put
-                                            (put
-                                              (put
-                                                (put
-                                                  (put
-                                                    (put
-                                                      (put
-                                                        (put
-                                                          (put
-                                                            (put
-                                                            (put
-                                                            (put
-                                                            (put
-                                                            (put
-                                                            (put
-                                                            (put
-                                                            (put
-                                                            (put
-                                                            (put
-                                                            (put
-                                                            (put
-                                                            (put
-                                                            (put
-                                                            (put
-                                                            (put
-                                                            (put
-                                                            (put
-                                                            (put
-                                                            (put
-                                                            (put
-                                                            (put
-                                                            (put
-                                                            (put
-                                                            (put
-                                                            (put
-                                                            (put
-                                                            (put
-                                                            (put
-                                                            (put
-                                                            (put
-                                                            (put (fill u8 8192 0) 0 67)
-                                                            1 111)
-                                                            2 117)
-                                                            3 108)
-                                                            4 100)
-                                                            5 32)
-                                                            6 110)
-                                                            7 111)
-                                                            8 116)
-                                                            9 32)
-                                                            10 99)
-                                                            11 111)
-                                                            12 110)
-                                                            13 102)
-                                                            14 105)
-                                                            15 114)
-                                                            16 109)
-                                                            17 32)
-                                                            18 116)
-                                                            19 104)
-                                                            20 101)
-                                                            21 32)
-                                                            22 99)
-                                                            23 104)
-                                                            24 101)
-                                                            25 99)
-                                                            26 107)
-                                                            27 112)
-                                                            28 111)
-                                                            29 105)
-                                                            30 110)
-                                                            31 116)
-                                                            32 46)
-                                                          33 32)
-                                                        34 67)
-                                                      35 104)
-                                                    36 101)
-                                                  37 99)
-                                                38 107)
-                                              39 32)
-                                            40 105)
-                                          41 116)
-                                        42 115)
-                                      43 32)
-                                    44 114)
-                                  45 101)
-                                46 99)
-                              47 101)
-                            48 105)
-                          49 112)
-                        50 116)
-                      51 46)))
+                    (bytes 8192 "Could not confirm the checkpoint. Check its receipt.")))
                 (let recorded (call ac_remember dir project image n key)
                 (let current (if (eq (at event (u32 486)) 1) (call hist_slot event (u32 0)) key)
                 (let committed (call hist_insert event (u32 410) key (u32 75))
@@ -1976,89 +884,7 @@
           (if (eq count (u32 2048))
             (pair
               (call hist_fail
-                (put
-                  (put
-                    (put
-                      (put
-                        (put
-                          (put
-                            (put
-                              (put
-                                (put
-                                  (put
-                                    (put
-                                      (put
-                                        (put
-                                          (put
-                                            (put
-                                              (put
-                                                (put
-                                                  (put
-                                                    (put
-                                                      (put
-                                                        (put
-                                                          (put
-                                                            (put
-                                                            (put
-                                                            (put
-                                                            (put
-                                                            (put
-                                                            (put
-                                                            (put
-                                                            (put
-                                                            (put
-                                                            (put
-                                                            (put
-                                                            (put
-                                                            (put
-                                                            (put
-                                                            (put
-                                                            (put
-                                                            (put
-                                                            (put
-                                                            (put
-                                                            (put (fill u8 8192 0) 0 99)
-                                                            1 104)
-                                                            2 101)
-                                                            3 99)
-                                                            4 107)
-                                                            5 112)
-                                                            6 111)
-                                                            7 105)
-                                                            8 110)
-                                                            9 116)
-                                                            10 32)
-                                                            11 104)
-                                                            12 105)
-                                                            13 115)
-                                                            14 116)
-                                                            15 111)
-                                                            16 114)
-                                                            17 121)
-                                                            18 32)
-                                                            19 104)
-                                                            20 97)
-                                                          21 115)
-                                                        22 32)
-                                                      23 114)
-                                                    24 101)
-                                                  25 97)
-                                                26 99)
-                                              27 104)
-                                            28 101)
-                                          29 100)
-                                        30 32)
-                                      31 50)
-                                    32 48)
-                                  33 52)
-                                34 56)
-                              35 32)
-                            36 101)
-                          37 118)
-                        38 101)
-                      39 110)
-                    40 116)
-                  41 115))
+                (bytes 8192 "checkpoint history has reached 2048 events"))
               (fill u8 8192 0))
             (pair 4 event))))))
         (let remembered
@@ -2089,138 +915,18 @@
     (use io_close @83e2a299af2cb9c3ea00f0f1c56d6e02)
     (if (eq (at path 0) 0)
       (call hist_small_note dir project op request (fill u8 8192 0) (u32 0))
-    (if (call hist_exact path (put (fill u8 8192 0) 0 45))
+    (if (call hist_exact path (bytes 8192 "-"))
       (call hist_read_note (u32 0) false dir project op request)
       (let fd (call io_open (call io_cwd) path (u32 0))
         (if (eq fd (u32 4294967295))
           (call hist_fail
-            (put
-              (put
-                (put
-                  (put
-                    (put
-                      (put
-                        (put
-                          (put
-                            (put
-                              (put
-                                (put
-                                  (put
-                                    (put
-                                      (put
-                                        (put
-                                          (put
-                                            (put
-                                              (put
-                                                (put
-                                                  (put
-                                                    (put
-                                                      (put
-                                                        (put
-                                                          (put
-                                                            (put
-                                                            (put
-                                                            (put
-                                                            (put
-                                                            (put
-                                                            (put
-                                                            (put
-                                                            (put
-                                                            (put
-                                                            (put (fill u8 8192 0) 0 99)
-                                                            1 111)
-                                                            2 117)
-                                                            3 108)
-                                                            4 100)
-                                                            5 32)
-                                                            6 110)
-                                                            7 111)
-                                                            8 116)
-                                                            9 32)
-                                                            10 111)
-                                                          11 112)
-                                                        12 101)
-                                                      13 110)
-                                                    14 32)
-                                                  15 116)
-                                                16 104)
-                                              17 101)
-                                            18 32)
-                                          19 99)
-                                        20 104)
-                                      21 101)
-                                    22 99)
-                                  23 107)
-                                24 112)
-                              25 111)
-                            26 105)
-                          27 110)
-                        28 116)
-                      29 32)
-                    30 110)
-                  31 111)
-                32 116)
-              33 101))
+            (bytes 8192 "could not open the checkpoint note"))
           (let info (call io_stat fd)
             (if (and (field info valid) (eq (band (field info mode) (u32 61440)) (u32 32768)))
               (call hist_read_note fd true dir project op request)
               (let closed (call io_close fd)
                 (call hist_fail
-                  (put
-                    (put
-                      (put
-                        (put
-                          (put
-                            (put
-                              (put
-                                (put
-                                  (put
-                                    (put
-                                      (put
-                                        (put
-                                          (put
-                                            (put
-                                              (put
-                                                (put
-                                                  (put
-                                                    (put
-                                                      (put
-                                                        (put
-                                                          (put
-                                                            (put
-                                                            (put
-                                                            (put
-                                                            (put
-                                                            (put
-                                                            (put
-                                                            (put (fill u8 8192 0) 0 101)
-                                                            1 120)
-                                                            2 112)
-                                                            3 101)
-                                                            4 99)
-                                                            5 116)
-                                                            6 101)
-                                                            7 100)
-                                                          8 32)
-                                                        9 97)
-                                                      10 32)
-                                                    11 114)
-                                                  12 101)
-                                                13 103)
-                                              14 117)
-                                            15 108)
-                                          16 97)
-                                        17 114)
-                                      18 32)
-                                    19 110)
-                                  20 111)
-                                21 116)
-                              22 101)
-                            23 32)
-                          24 102)
-                        25 105)
-                      26 108)
-                    27 101)))))))))))
+                  (bytes 8192 "expected a regular note file")))))))))))
 
 (fn @9421477da9bbe743b3b6ad804da092af
   (label hist_exact)
@@ -2250,11 +956,7 @@
         false
         (let info
           (call io_lookup fd
-            (put
-              (put
-                (put (put (put (put (put (fill u8 8192 0) 0 111) 1 98) 2 106) 3 101) 4 99)
-                5 116)
-              6 115))
+            (bytes 8192 "objects"))
         (let missing (and (not (field info valid)) (eq (call io_errno) (u32 2)))
           (and (call io_close fd) missing)))))))
 
@@ -2364,406 +1066,18 @@
   (contract (in (code u8)) (out (array u8 8192)) (require true) (ensure true))
   (body
     (if (eq code 0)
-      (put
-        (put
-          (put
-            (put
-              (put
-                (put
-                  (put
-                    (put
-                      (put
-                        (put
-                          (put
-                            (put
-                              (put
-                                (put
-                                  (put
-                                    (put
-                                      (put
-                                        (put
-                                          (put
-                                            (put
-                                              (put
-                                                (put
-                                                  (put
-                                                    (put
-                                                      (put
-                                                        (put
-                                                          (put
-                                                            (put
-                                                            (put
-                                                            (put
-                                                            (put
-                                                            (put
-                                                            (put
-                                                            (put
-                                                            (put
-                                                            (put (fill u8 8192 0) 0 114)
-                                                            1 101)
-                                                            2 115)
-                                                            3 116)
-                                                            4 111)
-                                                            5 114)
-                                                            6 101)
-                                                            7 32)
-                                                            8 114)
-                                                            9 101)
-                                                          10 113)
-                                                        11 117)
-                                                      12 105)
-                                                    13 114)
-                                                  14 101)
-                                                15 115)
-                                              16 32)
-                                            17 97)
-                                          18 110)
-                                        19 32)
-                                      20 101)
-                                    21 97)
-                                  22 114)
-                                23 108)
-                              24 105)
-                            25 101)
-                          26 114)
-                        27 32)
-                      28 114)
-                    29 101)
-                  30 118)
-                31 105)
-              32 115)
-            33 105)
-          34 111)
-        35 110)
+      (bytes 8192 "restore requires an earlier revision")
     (if (eq code 6)
-      (put
-        (put
-          (put
-            (put
-              (put
-                (put
-                  (put
-                    (put
-                      (put
-                        (put
-                          (put
-                            (put
-                              (put
-                                (put
-                                  (put
-                                    (put
-                                      (put
-                                        (put
-                                          (put
-                                            (put
-                                              (put
-                                                (put
-                                                  (put
-                                                    (put
-                                                      (put
-                                                        (put
-                                                          (put
-                                                            (put
-                                                            (put
-                                                            (put
-                                                            (put
-                                                            (put
-                                                            (put
-                                                            (put
-                                                            (put
-                                                            (put (fill u8 8192 0) 0 101)
-                                                            1 118)
-                                                            2 101)
-                                                            3 110)
-                                                            4 116)
-                                                            5 32)
-                                                            6 98)
-                                                            7 101)
-                                                            8 108)
-                                                            9 111)
-                                                          10 110)
-                                                        11 103)
-                                                      12 115)
-                                                    13 32)
-                                                  14 116)
-                                                15 111)
-                                              16 32)
-                                            17 97)
-                                          18 32)
-                                        19 100)
-                                      20 105)
-                                    21 102)
-                                  22 102)
-                                23 101)
-                              24 114)
-                            25 101)
-                          26 110)
-                        27 116)
-                      28 32)
-                    29 114)
-                  30 101)
-                31 113)
-              32 117)
-            33 101)
-          34 115)
-        35 116)
+      (bytes 8192 "event belongs to a different request")
     (if (eq code 7)
-      (put
-        (put
-          (put
-            (put
-              (put
-                (put
-                  (put
-                    (put
-                      (put
-                        (put
-                          (put
-                            (put
-                              (put
-                                (put
-                                  (put
-                                    (put
-                                      (put
-                                        (put
-                                          (put (put (put (fill u8 8192 0) 0 115) 1 116) 2 97)
-                                          3 108)
-                                        4 101)
-                                      5 32)
-                                    6 112)
-                                  7 97)
-                                8 114)
-                              9 101)
-                            10 110)
-                          11 116)
-                        12 32)
-                      13 114)
-                    14 101)
-                  15 118)
-                16 105)
-              17 115)
-            18 105)
-          19 111)
-        20 110)
+      (bytes 8192 "stale parent revision")
     (if (eq code 8)
-      (put
-        (put
-          (put
-            (put
-              (put
-                (put
-                  (put
-                    (put
-                      (put
-                        (put
-                          (put
-                            (put
-                              (put
-                                (put
-                                  (put
-                                    (put
-                                      (put
-                                        (put
-                                          (put
-                                            (put
-                                              (put
-                                                (put (put (fill u8 8192 0) 0 100) 1 101)
-                                                2 102)
-                                              3 105)
-                                            4 110)
-                                          5 105)
-                                        6 116)
-                                      7 105)
-                                    8 111)
-                                  9 110)
-                                10 32)
-                              11 107)
-                            12 105)
-                          13 110)
-                        14 100)
-                      15 32)
-                    16 99)
-                  17 104)
-                18 97)
-              19 110)
-            20 103)
-          21 101)
-        22 100)
+      (bytes 8192 "definition kind changed")
     (if (eq code 9)
-      (put
-        (put
-          (put
-            (put
-              (put
-                (put
-                  (put
-                    (put
-                      (put
-                        (put
-                          (put
-                            (put
-                              (put
-                                (put
-                                  (put
-                                    (put
-                                      (put
-                                        (put
-                                          (put
-                                            (put
-                                              (put
-                                                (put
-                                                  (put
-                                                    (put
-                                                      (put
-                                                        (put
-                                                          (put
-                                                            (put
-                                                            (put
-                                                            (put
-                                                            (put
-                                                            (put
-                                                            (put
-                                                            (put
-                                                            (put
-                                                            (put
-                                                            (put
-                                                            (put (fill u8 8192 0) 0 114)
-                                                            1 101)
-                                                            2 116)
-                                                            3 105)
-                                                            4 114)
-                                                            5 101)
-                                                            6 100)
-                                                            7 32)
-                                                            8 100)
-                                                            9 101)
-                                                            10 102)
-                                                            11 105)
-                                                          12 110)
-                                                        13 105)
-                                                      14 116)
-                                                    15 105)
-                                                  16 111)
-                                                17 110)
-                                              18 32)
-                                            19 73)
-                                          20 68)
-                                        21 32)
-                                      22 114)
-                                    23 101)
-                                  24 113)
-                                25 117)
-                              26 105)
-                            27 114)
-                          28 101)
-                        29 115)
-                      30 32)
-                    31 114)
-                  32 101)
-                33 115)
-              34 116)
-            35 111)
-          36 114)
-        37 101)
+      (bytes 8192 "retired definition ID requires restore")
     (if (eq code 11)
-      (put
-        (put
-          (put
-            (put
-              (put
-                (put
-                  (put
-                    (put
-                      (put
-                        (put
-                          (put
-                            (put
-                              (put
-                                (put
-                                  (put
-                                    (put
-                                      (put
-                                        (put
-                                          (put
-                                            (put
-                                              (put
-                                                (put
-                                                  (put
-                                                    (put
-                                                      (put (put (fill u8 8192 0) 0 100) 1 117)
-                                                      2 112)
-                                                    3 108)
-                                                  4 105)
-                                                5 99)
-                                              6 97)
-                                            7 116)
-                                          8 101)
-                                        9 32)
-                                      10 99)
-                                    11 104)
-                                  12 101)
-                                13 99)
-                              14 107)
-                            15 112)
-                          16 111)
-                        17 105)
-                      18 110)
-                    19 116)
-                  20 32)
-                21 101)
-              22 118)
-            23 101)
-          24 110)
-        25 116)
-      (put
-        (put
-          (put
-            (put
-              (put
-                (put
-                  (put
-                    (put
-                      (put
-                        (put
-                          (put
-                            (put
-                              (put
-                                (put
-                                  (put
-                                    (put
-                                      (put
-                                        (put
-                                          (put
-                                            (put
-                                              (put
-                                                (put
-                                                  (put
-                                                    (put
-                                                      (put (put (fill u8 8192 0) 0 105) 1 110)
-                                                      2 118)
-                                                    3 97)
-                                                  4 108)
-                                                5 105)
-                                              6 100)
-                                            7 32)
-                                          8 99)
-                                        9 104)
-                                      10 101)
-                                    11 99)
-                                  12 107)
-                                13 112)
-                              14 111)
-                            15 105)
-                          16 110)
-                        17 116)
-                      18 32)
-                    19 104)
-                  20 105)
-                21 115)
-              22 116)
-            23 111)
-          24 114)
-        25 121)))))))))
+      (bytes 8192 "duplicate checkpoint event")
+      (bytes 8192 "invalid checkpoint history")))))))))
 
 (fn @c19f73060c406a7edc4a3f465384e7f2
   (label hist_request)
@@ -2785,34 +1099,20 @@
     (let operand (first (call io_arg (u32 4)))
     (let parent
       (call hist_option argc
-        (put
-          (put
-            (put
-              (put (put (put (put (put (fill u8 8192 0) 0 45) 1 45) 2 112) 3 97) 4 114)
-              5 101)
-            6 110)
-          7 116))
+        (bytes 8192 "--parent"))
     (let author
       (call hist_option argc
-        (put
-          (put
-            (put
-              (put (put (put (put (put (fill u8 8192 0) 0 45) 1 45) 2 97) 3 117) 4 116)
-              5 104)
-            6 111)
-          7 114))
+        (bytes 8192 "--author"))
     (let event
       (call hist_option argc
-        (put
-          (put (put (put (put (put (put (fill u8 8192 0) 0 45) 1 45) 2 101) 3 118) 4 101) 5 110)
-          6 116))
+        (bytes 8192 "--event"))
     (let path
       (if (eq argc (u32 13))
         (call hist_option argc
-          (put (put (put (put (put (put (fill u8 8192 0) 0 45) 1 45) 2 110) 3 111) 4 116) 5 101))
+          (bytes 8192 "--note"))
         (fill u8 8192 0))
     (let initial
-      (call hist_exact parent (put (put (put (put (fill u8 8192 0) 0 110) 1 111) 2 110) 3 101))
+      (call hist_exact parent (bytes 8192 "none"))
       (if
         (not
           (and
@@ -2823,57 +1123,7 @@
             (call hist_id author)
           (and (call hist_id event) (or (eq argc (u32 11)) (not (eq (at path 0) 0))))))))
         (call hist_fail
-          (put
-            (put
-              (put
-                (put
-                  (put
-                    (put
-                      (put
-                        (put
-                          (put
-                            (put
-                              (put
-                                (put
-                                  (put
-                                    (put
-                                      (put
-                                        (put
-                                          (put
-                                            (put
-                                              (put
-                                                (put
-                                                  (put
-                                                    (put
-                                                      (put
-                                                        (put
-                                                          (put
-                                                            (put (fill u8 8192 0) 0 105)
-                                                            1 110)
-                                                          2 118)
-                                                        3 97)
-                                                      4 108)
-                                                    5 105)
-                                                  6 100)
-                                                7 32)
-                                              8 99)
-                                            9 104)
-                                          10 101)
-                                        11 99)
-                                      12 107)
-                                    13 112)
-                                  14 111)
-                                15 105)
-                              16 110)
-                            17 116)
-                          18 32)
-                        19 111)
-                      20 112)
-                    21 116)
-                  22 105)
-                23 111)
-              24 110)
-            25 115))
+          (bytes 8192 "invalid checkpoint options"))
         (let request
           (call hist_prepare
             (if initial (fill u8 8192 0) parent)
@@ -3063,71 +1313,29 @@
   (body
     (use hist_exact @9421477da9bbe743b3b6ad804da092af)
     (if
-      (call hist_exact command (put (put (put (put (fill u8 8192 0) 0 104) 1 101) 2 97) 3 100))
+      (call hist_exact command (bytes 8192 "head"))
       1
-    (if (call hist_exact command (put (put (put (fill u8 8192 0) 0 108) 1 111) 2 103))
+    (if (call hist_exact command (bytes 8192 "log"))
       2
     (if
       (call hist_exact command
-        (put
-          (put
-            (put (put (put (put (put (fill u8 8192 0) 0 114) 1 101) 2 115) 3 111) 4 108)
-            5 118)
-          6 101))
+        (bytes 8192 "resolve"))
       3
     (if
       (call hist_exact command
-        (put
-          (put
-            (put (put (put (put (put (fill u8 8192 0) 0 114) 1 101) 2 99) 3 101) 4 105)
-            5 112)
-          6 116))
+        (bytes 8192 "receipt"))
       4
     (if
       (call hist_exact command
-        (put
-          (put
-            (put
-              (put
-                (put
-                  (put
-                    (put
-                      (put
-                        (put
-                          (put
-                            (put (put (put (put (fill u8 8192 0) 0 118) 1 101) 2 114) 3 105)
-                            4 102)
-                          5 121)
-                        6 45)
-                      7 104)
-                    8 105)
-                  9 115)
-                10 116)
-              11 111)
-            12 114)
-          13 121))
+        (bytes 8192 "verify-history"))
       5
     (if
       (call hist_exact command
-        (put
-          (put
-            (put
-              (put
-                (put
-                  (put (put (put (put (put (fill u8 8192 0) 0 99) 1 104) 2 101) 3 99) 4 107)
-                  5 112)
-                6 111)
-              7 105)
-            8 110)
-          9 116))
+        (bytes 8192 "checkpoint"))
       6
     (if
       (call hist_exact command
-        (put
-          (put
-            (put (put (put (put (put (fill u8 8192 0) 0 114) 1 101) 2 115) 3 116) 4 111)
-            5 114)
-          6 101))
+        (bytes 8192 "restore"))
       7 0)))))))))
 
 (fn @e9f43622a62e42e84c2c3e9847ef80a3

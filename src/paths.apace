@@ -606,45 +606,7 @@
       (if written
         (and (call io_chmod fd (if (eq kind (u32 2)) (u32 448) (u32 384))) (call io_sync fd))
         (call ac_error
-          (put
-            (put
-              (put
-                (put
-                  (put
-                    (put
-                      (put
-                        (put
-                          (put
-                            (put
-                              (put
-                                (put
-                                  (put
-                                    (put
-                                      (put
-                                        (put
-                                          (put
-                                            (put
-                                              (put
-                                                (put (put (fill u8 8192 0) 0 119) 1 114)
-                                                2 105)
-                                              3 116)
-                                            4 101)
-                                          5 58)
-                                        6 32)
-                                      7 99)
-                                    8 104)
-                                  9 101)
-                                10 99)
-                              11 107)
-                            12 111)
-                          13 117)
-                        14 116)
-                      15 32)
-                    16 102)
-                  17 105)
-                18 108)
-              19 101)
-            20 10))))))
+          (bytes 8192 "write: checkout file\n"))))))
 
 (fn @6d68a165f66dd4d4770e4804b1033ac2
   (label fs_member)
@@ -778,7 +740,7 @@
     (use fs_matches @30147d81df83ebb87048cf7f9a8e768e)
     (use io_end @8573c47d0ccdcad9ef6314b820c4709e)
     (use io_close @83e2a299af2cb9c3ea00f0f1c56d6e02)
-    (let copy (call io_open parent (put (fill u8 8192 0) 0 46) (u32 1))
+    (let copy (call io_open parent (bytes 8192 ".") (u32 1))
       (if (eq copy (u32 4294967295))
         false
       (if (call io_names copy)
@@ -824,7 +786,7 @@
         (let leaf (call ac_slice destination start length)
         (let parent_name
           (if (eq start (u32 0))
-            (put (fill u8 8192 0) 0 46)
+            (bytes 8192 ".")
             (call ac_slice destination
               (u32 0)
               (if (eq start (u32 1)) (u32 1) (sub start (u32 1)))))
@@ -912,35 +874,7 @@
         (fill u8 8192 0)
         (loop
           (name
-            (put
-              (put
-                (put
-                  (put
-                    (put
-                      (put
-                        (put
-                          (put
-                            (put
-                              (put
-                                (put
-                                  (put
-                                    (put
-                                      (put
-                                        (put (put (put (fill u8 8192 0) 0 46) 1 97) 2 99)
-                                        3 99)
-                                      4 111)
-                                    5 114)
-                                  6 100)
-                                7 45)
-                              8 99)
-                            9 104)
-                          10 101)
-                        11 99)
-                      12 107)
-                    13 111)
-                  14 117)
-                15 116)
-              16 45))
+            (bytes 8192 ".accord-checkout-"))
           (i (range (u32 16)))
           (let c (at (first random_bytes) i)
           (let offset (add (u32 17) (mul i (u32 2)))
@@ -1282,7 +1216,7 @@
     (use fs_same_file @2a97f81ef1bd02bf9c53d2611bfdfb8d)
     (let image (call io_stat objects)
     (let here (call io_stat fd)
-    (let parent (call io_lookup fd (put (put (fill u8 8192 0) 0 46) 1 46))
+    (let parent (call io_lookup fd (bytes 8192 ".."))
       (and
         (and (field image valid) (and (field here valid) (field parent valid)))
         (not (or (call fs_same_file here image) (call fs_same_file parent image)))))))))
@@ -1305,20 +1239,14 @@
       (and
         (eq n (u32 6))
         (call ac_eq arg
-          (put (put (put (put (put (put (fill u8 8192 0) 0 45) 1 45) 2 102) 3 105) 4 108) 5 101)
+          (bytes 8192 "--file")
           (u32 6)))
       (u32 1)
     (if
       (and
         (eq n (u32 8))
         (call ac_eq arg
-          (put
-            (put
-              (put
-                (put (put (put (put (put (fill u8 8192 0) 0 45) 1 45) 2 115) 3 111) 4 117)
-                5 114)
-              6 99)
-            7 101)
+          (bytes 8192 "--source")
           (u32 8)))
       (u32 3)
       (u32 4294967295)))))

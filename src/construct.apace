@@ -8,44 +8,14 @@
     (ensure true))
   (body
     (if (eq index (u32 0))
-      (put
-        (put
-          (put (put (put (put (put (put (fill u8 8192 0) 0 32) 1 40) 2 108) 3 97) 4 98) 5 101)
-          6 108)
-        7 32)
+      (bytes 8192 " (label ")
     (if (not function)
-      (put
-        (put
-          (put (put (put (put (put (put (fill u8 8192 0) 0 32) 1 40) 2 115) 3 104) 4 97) 5 112)
-          6 101)
-        7 32)
+      (bytes 8192 " (shape ")
     (if (eq index (u32 1))
-      (put
-        (put
-          (put
-            (put
-              (put (put (put (put (put (fill u8 8192 0) 0 32) 1 40) 2 101) 3 120) 4 112)
-              5 111)
-            6 114)
-          7 116)
-        8 32)
+      (bytes 8192 " (export ")
     (if (eq index (u32 2))
-      (put
-        (put
-          (put
-            (put
-              (put
-                (put
-                  (put (put (put (put (put (fill u8 8192 0) 0 32) 1 40) 2 99) 3 111) 4 110)
-                  5 116)
-                6 114)
-              7 97)
-            8 99)
-          9 116)
-        10 32)
-      (put
-        (put (put (put (put (put (put (fill u8 8192 0) 0 32) 1 40) 2 98) 3 111) 4 100) 5 121)
-        6 32)))))))
+      (bytes 8192 " (contract ")
+      (bytes 8192 " (body ")))))))
 
 (fn @0b5eba3ac0ff173f37e0982984b29e64
   (label sb_append)
@@ -96,37 +66,7 @@
     (loop
       (s
         (pair
-          (put
-            (put
-              (put
-                (put
-                  (put
-                    (put
-                      (put
-                        (put
-                          (put
-                            (put
-                              (put
-                                (put
-                                  (put
-                                    (put
-                                      (put
-                                        (put (put (put (fill u8 131072 0) 0 40) 1 103) 2 114)
-                                        3 97)
-                                      4 112)
-                                    5 104)
-                                  6 32)
-                                7 48)
-                              8 32)
-                            9 40)
-                          10 97)
-                        11 112)
-                      12 97)
-                    13 99)
-                  14 101)
-                15 32)
-              16 48)
-            17 41)
+          (bytes 131072 "(graph 0 (apace 0)")
           (pair (u32 18) (u32 0))))
       (tick (range count))
       (let index (call sb_next_id data members count (second (second s)))
@@ -188,45 +128,15 @@
     (use sb_file @bd50cc2f94efe1f4b437ee98a844777f)
     (if (call sb_canonical pack index data members count file)
       (pair
-        (put
-          (put
-            (put
-              (put
-                (put
-                  (put
-                    (put
-                      (put (put (put (put (put (fill u8 8192 0) 0 41) 1 32) 2 99) 3 97) 4 110)
-                      5 111)
-                    6 110)
-                  7 105)
-                8 99)
-              9 97)
-            10 108)
-          11 41)
+        (bytes 8192 ") canonical)")
         (u32 12))
       (call sb_text
         (call sb_append
           (pair
-            (put
-              (put
-                (put
-                  (put
-                    (put
-                      (put
-                        (put
-                          (put
-                            (put (put (put (put (fill u8 8192 0) 0 41) 1 32) 2 40) 3 118)
-                            4 101)
-                          5 114)
-                        6 98)
-                      7 97)
-                    8 116)
-                  9 105)
-                10 109)
-              11 32)
+            (bytes 8192 ") (verbatim ")
             (u32 12))
           (call sb_file dir publish pack index))
-        (put (put (fill u8 8192 0) 0 41) 1 41)))))
+        (bytes 8192 "))")))))
 
 (fn @16637f4d90b749a5494f44ad6003d522
   (label sb_asset)
@@ -323,17 +233,7 @@
     (let start (call ac_field pack index (u32 2))
     (let n (call ac_field pack index (u32 3))
     (let header
-      (put
-        (put
-          (put
-            (put
-              (put
-                (put (put (put (put (put (fill u8 8192 0) 0 40) 1 97) 2 112) 3 97) 4 99)
-                5 101)
-              6 32)
-            7 48)
-          8 41)
-        9 10)
+      (bytes 8192 "(apace 0)\n")
       (and
         (le (u32 10) n)
       (and
@@ -573,60 +473,16 @@
             (let start
               (call sb_append
                 (pair
-                  (put
-                    (put
-                      (put
-                        (put
-                          (put
-                            (put
-                              (put
-                                (put
-                                  (put
-                                    (put
-                                      (put
-                                        (put
-                                          (put
-                                            (put
-                                              (put
-                                                (put
-                                                  (put
-                                                    (put (put (fill u8 8192 0) 0 40) 1 115)
-                                                    2 110)
-                                                  3 97)
-                                                4 112)
-                                              5 115)
-                                            6 104)
-                                          7 111)
-                                        8 116)
-                                      9 32)
-                                    10 48)
-                                  11 32)
-                                12 40)
-                              13 103)
-                            14 114)
-                          15 97)
-                        16 112)
-                      17 104)
-                    18 32)
+                  (bytes 8192 "(snapshot 0 (graph ")
                   (u32 19))
                 graph)
             (let both
               (call sb_append
                 (call sb_text start
-                  (put
-                    (put
-                      (put
-                        (put
-                          (put
-                            (put (put (put (put (fill u8 8192 0) 0 41) 1 32) 2 40) 3 102)
-                            4 105)
-                          5 108)
-                        6 101)
-                      7 115)
-                    8 32))
+                  (bytes 8192 ") (files "))
                 files)
               (call sb_object dir publish
-                (call sb_text both (put (put (put (fill u8 8192 0) 0 41) 1 41) 2 10)))))))))))))
+                (call sb_text both (bytes 8192 "))\n")))))))))))))
 
 (fn @78240a323292650a608616a09d015622
   (label sb_text)
@@ -929,66 +785,10 @@
     (let prefix
       (if function
         (pair
-          (put
-            (put
-              (put
-                (put
-                  (put
-                    (put
-                      (put
-                        (put
-                          (put
-                            (put
-                              (put
-                                (put
-                                  (put
-                                    (put (put (put (fill u8 8192 0) 0 40) 1 100) 2 101)
-                                    3 102)
-                                  4 105)
-                                5 110)
-                              6 105)
-                            7 116)
-                          8 105)
-                        9 111)
-                      10 110)
-                    11 32)
-                  12 48)
-                13 32)
-              14 102)
-            15 110)
+          (bytes 8192 "(definition 0 fn")
           (u32 16))
         (pair
-          (put
-            (put
-              (put
-                (put
-                  (put
-                    (put
-                      (put
-                        (put
-                          (put
-                            (put
-                              (put
-                                (put
-                                  (put
-                                    (put
-                                      (put
-                                        (put (put (put (fill u8 8192 0) 0 40) 1 100) 2 101)
-                                        3 102)
-                                      4 105)
-                                    5 110)
-                                  6 105)
-                                7 116)
-                              8 105)
-                            9 111)
-                          10 110)
-                        11 32)
-                      12 48)
-                    13 32)
-                  14 116)
-                15 121)
-              16 112)
-            17 101)
+          (bytes 8192 "(definition 0 type")
           (u32 18)))
       (loop
         (s prefix)
@@ -1001,9 +801,9 @@
             (next
               (call sb_text
                 (call sb_append (call sb_text s (call sb_tag function i)) key)
-                (put (fill u8 8192 0) 0 41)))))))
+                (bytes 8192 ")")))))))
         (finish
-          (call sb_object dir publish (call sb_text s (put (put (fill u8 8192 0) 0 41) 1 10)))))))))
+          (call sb_object dir publish (call sb_text s (bytes 8192 ")\n")))))))))
 
 (fn @f4c8eca126847da5a17c96aa88922023
   (label sb_failure)
@@ -1047,13 +847,7 @@
     (loop
       (s
         (pair
-          (put
-            (put
-              (put
-                (put (put (put (put (put (fill u8 1048576 0) 0 40) 1 102) 2 105) 3 108) 4 101)
-                5 115)
-              6 32)
-            7 48)
+          (bytes 1048576 "(files 0")
           (make @e17d7738ac191ede9eaf1f28e68c841f (pos (u32 8)) (file (u32 0)) (index (u32 0)))))
       (i (range entries))
       (let kind (call ac_field pack i (u32 4))
@@ -1065,63 +859,19 @@
       (let end (if source (call sb_end members count file start) start)
       (let prefix
         (if source
-          (put
-            (put
-              (put
-                (put
-                  (put
-                    (put (put (put (put (put (fill u8 8192 0) 0 32) 1 40) 2 115) 3 111) 4 117)
-                    5 114)
-                  6 99)
-                7 101)
-              8 32)
-            9 112)
-          (put
-            (put
-              (put
-                (put (put (put (put (put (fill u8 8192 0) 0 32) 1 40) 2 102) 3 105) 4 108)
-                5 101)
-              6 32)
-            7 112))
+          (bytes 8192 " (source p")
+          (bytes 8192 " (file p"))
       (let path (call sb_hex_path (call ac_path pack i) (call ac_field pack i (u32 1)))
       (let tag
         (if source
-          (put
-            (put
-              (put
-                (put
-                  (put (put (put (put (put (fill u8 8192 0) 0 32) 1 40) 2 109) 3 101) 4 109)
-                  5 98)
-                6 101)
-              7 114)
-            8 115)
+          (bytes 8192 " (members")
         (if (eq kind (u32 2))
-          (put
-            (put
-              (put
-                (put
-                  (put
-                    (put
-                      (put
-                        (put
-                          (put (put (put (put (fill u8 8192 0) 0 32) 1 101) 2 120) 3 101)
-                          4 99)
-                        5 117)
-                      6 116)
-                    7 97)
-                  8 98)
-                9 108)
-              10 101)
-            11 32)
-          (put
-            (put
-              (put (put (put (put (put (fill u8 8192 0) 0 32) 1 112) 2 108) 3 97) 4 105)
-              5 110)
-            6 32)))
+          (bytes 8192 " executable ")
+          (bytes 8192 " plain ")))
       (let tail
         (if source
           (call sb_source dir publish pack i data members count file)
-          (call sb_text (call sb_file dir publish pack i) (put (fill u8 8192 0) 0 41)))
+          (call sb_text (call sb_file dir publish pack i) (bytes 8192 ")")))
       (let path_at (call ac_len prefix)
       (let tag_at (add path_at (second path))
       (let members_at (add tag_at (call ac_len tag))

@@ -52,83 +52,7 @@
             0
             (let warning
               (call ac_error
-                (put
-                  (put
-                    (put
-                      (put
-                        (put
-                          (put
-                            (put
-                              (put
-                                (put
-                                  (put
-                                    (put
-                                      (put
-                                        (put
-                                          (put
-                                            (put
-                                              (put
-                                                (put
-                                                  (put
-                                                    (put
-                                                      (put
-                                                        (put
-                                                          (put
-                                                            (put
-                                                            (put
-                                                            (put
-                                                            (put
-                                                            (put
-                                                            (put
-                                                            (put
-                                                            (put
-                                                            (put
-                                                            (put
-                                                            (put
-                                                            (put
-                                                            (put
-                                                            (put
-                                                            (put
-                                                            (put
-                                                            (put (fill u8 8192 0) 0 65)
-                                                            1 99)
-                                                            2 99)
-                                                            3 111)
-                                                            4 114)
-                                                            5 100)
-                                                            6 32)
-                                                            7 99)
-                                                            8 111)
-                                                            9 117)
-                                                            10 108)
-                                                            11 100)
-                                                            12 32)
-                                                            13 110)
-                                                            14 111)
-                                                            15 116)
-                                                            16 32)
-                                                            17 99)
-                                                          18 111)
-                                                        19 109)
-                                                      20 112)
-                                                    21 108)
-                                                  22 101)
-                                                23 116)
-                                              24 101)
-                                            25 32)
-                                          26 116)
-                                        27 104)
-                                      28 101)
-                                    29 32)
-                                  30 114)
-                                31 101)
-                              32 113)
-                            33 117)
-                          34 101)
-                        35 115)
-                      36 116)
-                    37 46)
-                  38 10))
+                (bytes 8192 "Accord could not complete the request.\n"))
               1)))))))))
 
 (fn @39efa7aa9a7d3d2870130c2ea23fb58a
@@ -173,9 +97,7 @@
                   (call ac_matches
                     (first option_arg)
                     (second option_arg)
-                    (put
-                      (put (put (put (put (put (fill u8 8192 0) 0 45) 1 45) 2 106) 3 115) 4 111)
-                      5 110))))
+                    (bytes 8192 "--json"))))
               (call ac_diff dir arg n (first after) (second after) json)))))
           (let code (call sn_program dir arg n)
           (let pack (call sn_read_known dir arg n (first code) (second code))
@@ -198,70 +120,32 @@
       (and
         (and (le (u32 4) argc) (eq (rem argc (u32 2)) (u32 0)))
         (call ac_matches op n
-          (put
-            (put
-              (put
-                (put (put (put (put (put (fill u8 8192 0) 0 115) 1 110) 2 97) 3 112) 4 115)
-                5 104)
-              6 111)
-            7 116)))
+          (bytes 8192 "snapshot")))
       1
     (if
       (and
         (eq argc (u32 4))
         (call ac_matches op n
-          (put
-            (put
-              (put
-                (put
-                  (put
-                    (put
-                      (put
-                        (put
-                          (put
-                            (put
-                              (put
-                                (put (put (put (put (fill u8 8192 0) 0 118) 1 101) 2 114) 3 105)
-                                4 102)
-                              5 121)
-                            6 45)
-                          7 115)
-                        8 110)
-                      9 97)
-                    10 112)
-                  11 115)
-                12 104)
-              13 111)
-            14 116)))
+          (bytes 8192 "verify-snapshot")))
       2
     (if
       (and
         (eq argc (u32 4))
         (call ac_matches op n
-          (put
-            (put
-              (put (put (put (put (put (fill u8 8192 0) 0 112) 1 114) 2 111) 3 103) 4 114)
-              5 97)
-            6 109)))
+          (bytes 8192 "program")))
       3
     (if
       (and
         (eq argc (u32 5))
         (call ac_matches op n
-          (put
-            (put
-              (put
-                (put (put (put (put (put (fill u8 8192 0) 0 99) 1 104) 2 101) 3 99) 4 107)
-                5 111)
-              6 117)
-            7 116)))
+          (bytes 8192 "checkout")))
       4
     (if
       (and
         (or (eq argc (u32 5)) (eq argc (u32 6)))
-        (call ac_matches op n (put (put (put (put (fill u8 8192 0) 0 100) 1 105) 2 102) 3 102)))
+        (call ac_matches op n (bytes 8192 "diff")))
       5
-    (if (and (eq argc (u32 2)) (call ac_matches op n (put (put (fill u8 8192 0) 0 105) 1 100)))
+    (if (and (eq argc (u32 2)) (call ac_matches op n (bytes 8192 "id")))
       6 0))))))))
 
 (fn @78e1ce901dcec37731515cde078684a0
@@ -297,385 +181,7 @@
     (use ac_error @4f118c3d2097e2cd9cfbba7da46be7f9)
     (let warning
       (call ac_error
-        (put
-          (put
-            (put
-              (put
-                (put
-                  (put
-                    (put
-                      (put
-                        (put
-                          (put
-                            (put
-                              (put
-                                (put
-                                  (put
-                                    (put
-                                      (put
-                                        (put
-                                          (put
-                                            (put
-                                              (put
-                                                (put
-                                                  (put
-                                                    (put
-                                                      (put
-                                                        (put
-                                                          (put
-                                                            (put
-                                                            (put
-                                                            (put
-                                                            (put
-                                                            (put
-                                                            (put
-                                                            (put
-                                                            (put
-                                                            (put
-                                                            (put
-                                                            (put
-                                                            (put
-                                                            (put
-                                                            (put
-                                                            (put
-                                                            (put
-                                                            (put
-                                                            (put
-                                                            (put
-                                                            (put
-                                                            (put
-                                                            (put
-                                                            (put
-                                                            (put
-                                                            (put
-                                                            (put
-                                                            (put
-                                                            (put
-                                                            (put
-                                                            (put
-                                                            (put
-                                                            (put
-                                                            (put
-                                                            (put
-                                                            (put
-                                                            (put
-                                                            (put
-                                                            (put
-                                                            (put
-                                                            (put
-                                                            (put
-                                                            (put
-                                                            (put
-                                                            (put
-                                                            (put
-                                                            (put
-                                                            (put
-                                                            (put
-                                                            (put
-                                                            (put
-                                                            (put
-                                                            (put
-                                                            (put
-                                                            (put
-                                                            (put
-                                                            (put
-                                                            (put
-                                                            (put
-                                                            (put
-                                                            (put
-                                                            (put
-                                                            (put
-                                                            (put
-                                                            (put
-                                                            (put
-                                                            (put
-                                                            (put
-                                                            (put
-                                                            (put
-                                                            (put
-                                                            (put
-                                                            (put
-                                                            (put
-                                                            (put
-                                                            (put
-                                                            (put
-                                                            (put
-                                                            (put
-                                                            (put
-                                                            (put
-                                                            (put
-                                                            (put
-                                                            (put
-                                                            (put
-                                                            (put
-                                                            (put
-                                                            (put
-                                                            (put
-                                                            (put
-                                                            (put
-                                                            (put
-                                                            (put
-                                                            (put
-                                                            (put
-                                                            (put
-                                                            (put
-                                                            (put
-                                                            (put
-                                                            (put
-                                                            (put
-                                                            (put
-                                                            (put
-                                                            (put
-                                                            (put
-                                                            (put
-                                                            (put
-                                                            (put
-                                                            (put
-                                                            (put
-                                                            (put
-                                                            (put
-                                                            (put
-                                                            (put
-                                                            (put
-                                                            (put
-                                                            (put
-                                                            (put
-                                                            (put
-                                                            (put
-                                                            (put
-                                                            (put
-                                                            (put
-                                                            (put
-                                                            (put
-                                                            (put
-                                                            (put
-                                                            (put
-                                                            (put
-                                                            (put
-                                                            (put
-                                                            (put
-                                                            (put
-                                                            (put
-                                                            (put
-                                                            (put
-                                                            (put
-                                                            (put
-                                                            (put
-                                                            (put
-                                                            (put
-                                                            (put
-                                                            (put
-                                                            (put
-                                                            (put
-                                                            (put
-                                                            (put
-                                                            (put
-                                                            (put
-                                                            (put
-                                                            (put
-                                                            (put
-                                                            (put
-                                                            (put
-                                                            (put
-                                                            (put
-                                                            (put
-                                                            (put
-                                                            (put
-                                                            (put
-                                                            (put
-                                                            (put
-                                                            (put
-                                                            (put
-                                                            (put (fill u8 8192 0) 0 85)
-                                                            1 115)
-                                                            2 97)
-                                                            3 103)
-                                                            4 101)
-                                                            5 58)
-                                                            6 32)
-                                                            7 97)
-                                                            8 99)
-                                                            9 99)
-                                                            10 111)
-                                                            11 114)
-                                                            12 100)
-                                                            13 32)
-                                                            14 67)
-                                                            15 79)
-                                                            16 77)
-                                                            17 77)
-                                                            18 65)
-                                                            19 78)
-                                                            20 68)
-                                                            21 32)
-                                                            22 91)
-                                                            23 65)
-                                                            24 82)
-                                                            25 71)
-                                                            26 85)
-                                                            27 77)
-                                                            28 69)
-                                                            29 78)
-                                                            30 84)
-                                                            31 83)
-                                                            32 93)
-                                                            33 10)
-                                                            34 79)
-                                                            35 98)
-                                                            36 106)
-                                                            37 101)
-                                                            38 99)
-                                                            39 116)
-                                                            40 115)
-                                                            41 58)
-                                                            42 32)
-                                                            43 107)
-                                                            44 101)
-                                                            45 121)
-                                                            46 32)
-                                                            47 112)
-                                                            48 117)
-                                                            49 116)
-                                                            50 32)
-                                                            51 103)
-                                                            52 101)
-                                                            53 116)
-                                                            54 32)
-                                                            55 118)
-                                                            56 101)
-                                                            57 114)
-                                                            58 105)
-                                                            59 102)
-                                                            60 121)
-                                                            61 10)
-                                                            62 80)
-                                                            63 114)
-                                                            64 111)
-                                                            65 106)
-                                                            66 101)
-                                                            67 99)
-                                                            68 116)
-                                                            69 115)
-                                                            70 58)
-                                                            71 32)
-                                                            72 115)
-                                                            73 110)
-                                                            74 97)
-                                                            75 112)
-                                                            76 115)
-                                                            77 104)
-                                                            78 111)
-                                                            79 116)
-                                                            80 32)
-                                                            81 118)
-                                                            82 101)
-                                                            83 114)
-                                                            84 105)
-                                                            85 102)
-                                                            86 121)
-                                                            87 45)
-                                                            88 115)
-                                                            89 110)
-                                                            90 97)
-                                                            91 112)
-                                                            92 115)
-                                                            93 104)
-                                                            94 111)
-                                                            95 116)
-                                                            96 32)
-                                                            97 112)
-                                                            98 114)
-                                                            99 111)
-                                                            100 103)
-                                                            101 114)
-                                                            102 97)
-                                                            103 109)
-                                                            104 32)
-                                                            105 99)
-                                                            106 104)
-                                                            107 101)
-                                                            108 99)
-                                                            109 107)
-                                                            110 111)
-                                                            111 117)
-                                                            112 116)
-                                                            113 32)
-                                                            114 100)
-                                                            115 105)
-                                                            116 102)
-                                                            117 102)
-                                                            118 10)
-                                                            119 72)
-                                                            120 105)
-                                                            121 115)
-                                                            122 116)
-                                                            123 111)
-                                                            124 114)
-                                                            125 121)
-                                                            126 58)
-                                                            127 32)
-                                                            128 105)
-                                                            129 100)
-                                                            130 32)
-                                                            131 99)
-                                                            132 104)
-                                                            133 101)
-                                                            134 99)
-                                                            135 107)
-                                                            136 112)
-                                                            137 111)
-                                                            138 105)
-                                                            139 110)
-                                                            140 116)
-                                                            141 32)
-                                                            142 114)
-                                                            143 101)
-                                                            144 115)
-                                                            145 116)
-                                                            146 111)
-                                                            147 114)
-                                                            148 101)
-                                                            149 32)
-                                                            150 104)
-                                                            151 101)
-                                                            152 97)
-                                                            153 100)
-                                                            154 32)
-                                                            155 108)
-                                                            156 111)
-                                                            157 103)
-                                                            158 32)
-                                                            159 114)
-                                                            160 101)
-                                                            161 115)
-                                                            162 111)
-                                                            163 108)
-                                                            164 118)
-                                                          165 101)
-                                                        166 32)
-                                                      167 114)
-                                                    168 101)
-                                                  169 99)
-                                                170 101)
-                                              171 105)
-                                            172 112)
-                                          173 116)
-                                        174 32)
-                                      175 118)
-                                    176 101)
-                                  177 114)
-                                178 105)
-                              179 102)
-                            180 121)
-                          181 45)
-                        182 104)
-                      183 105)
-                    184 115)
-                  185 116)
-                186 111)
-              187 114)
-            188 121)
-          189 10))
+        (bytes 8192 "Usage: accord COMMAND [ARGUMENTS]\nObjects: key put get verify\nProjects: snapshot verify-snapshot program checkout diff\nHistory: id checkpoint restore head log resolve receipt verify-history\n"))
       2)))
 
 (fn @90f07b311ce51149ddb64542e61cb921

@@ -5,12 +5,12 @@ set -eu
 umask 077
 export LC_ALL=C
 here=$(CDPATH='' cd -P "$(dirname "$0")" && pwd)
-if [ "$#" = 1 ] && [ "$1" = --source ]; then
+if [ "$#" = 1 ] && { [ "$1" = --source ] || [ "$1" = --readable ]; }; then
     tools=$("$here/tools/installed.sh")
-    exec "$here/tools/compile.sh" "$tools" --source
+    exec "$here/tools/compile.sh" "$tools" "$1"
 fi
 if [ "$#" -lt 1 ] || [ "$#" -gt 2 ] || [ ! -f "$1" ] || [ ! -x "$1" ]; then
-    echo "Usage: $0 PATH_TO_COMPILER_B [APACE_CHECKOUT] | --source" >&2
+    echo "Usage: $0 PATH_TO_COMPILER_B [APACE_CHECKOUT] | --source | --readable" >&2
     exit 2
 fi
 apace=${2:-"$here/../apace"}
