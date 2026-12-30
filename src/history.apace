@@ -11,8 +11,12 @@
       (ids (array @4500acfe21f25682ba8c86ff5371dad3 8193))
       (event (array u8 8192))
       (replay bool)
-      (cached bool))
-    (out (pair (array u8 8192) (array @4500acfe21f25682ba8c86ff5371dad3 8193)))
+      (cached bool)
+      (memo (array u32 16417)))
+    (out
+      (pair
+        (array u8 8192)
+        (pair (array @4500acfe21f25682ba8c86ff5371dad3 8193) (array u32 16417))))
     (require (and (le count (u32 2048)) (or replay (not cached))))
     (ensure true))
   (body
@@ -22,7 +26,9 @@
     (use hist_packet @22bdfe64bb463f4cb9e9f7cde1d1e5cb)
     (use decide @3ba784b9558a5009ec77a60534773e8b)
     (use hist_resolve @691ac3b7789a2b8c0e68d39f6c923683)
+    (use hist_recent @689590d2cc2cb586de1d25e370313ceb)
     (use hist_snapshot @b33cc360e8e1e900b9e1390754de1cd8)
+    (use hist_revisit @6d1837f119452498afdb264160a55855)
     (let prior (call hist_find events count (call ac_slice event (u32 301) (u32 33)) false)
     (let target
       (if (eq (at event (u32 300)) 1)
@@ -40,10 +46,12 @@
       (and (eq (at resolved (u32 486)) 0) (eq (at resolved (u32 487)) 0)))
       (pair resolved
         (if changed
-          (call hist_snapshot dir
-            (call hist_slot resolved (u32 335))
-            ids packet revisions code cached)
-          ids))))))))))
+          (let key (call hist_slot resolved (u32 335))
+          (let row (if replay (call hist_recent memo events count key) (u32 0))
+            (if (eq row (u32 0))
+              (call hist_snapshot dir key ids packet revisions code cached memo count)
+              (pair (call hist_revisit ids packet revisions code cached memo row) memo))))
+          (pair ids memo)))))))))))
 
 (fn @0713f34079df6e50ac5456538f4aaea4
   (label hist_line)
@@ -549,6 +557,23 @@
     (use ac_id @376357840eff6c0a89e9eb8ea6cb5e49)
     (and (eq (call ac_len value) (u32 33)) (call ac_id value (u32 0) (u32 33)))))
 
+(fn @2ee1c155d8549d13d6597a9e5ac1420b
+  (label hist_recent_note)
+  (export)
+  (contract
+    (in (events (array u8 1048576)) (count u32) (key (array u8 8192)))
+    (out bool)
+    (require (le count (u32 2048)))
+    (ensure true))
+  (body
+    (use hist_key_at @4a3ce3fbd43b0d5e7f6ea3bebaed344f)
+    (loop
+      (absent false)
+      (i (range (if (gt count (u32 16)) (u32 16) count)))
+      (let index (sub count (add i (u32 1)))
+        (if (call hist_key_at events index (u32 225) key) (stop true) (next absent)))
+      (finish absent))))
+
 (fn @392f24f0b97a6dcbb237315739eb55ee
   (label hist_slot)
   (export)
@@ -964,6 +989,22 @@
                     23 101)
                   24 100))
               1)))))))))
+
+(fn @4a3ce3fbd43b0d5e7f6ea3bebaed344f
+  (label hist_key_at)
+  (export)
+  (contract
+    (in (events (array u8 1048576)) (index u32) (field_start u32) (key (array u8 8192)))
+    (out bool)
+    (require (and (le index (u32 2047)) (le field_start (u32 437))))
+    (ensure true))
+  (body
+    (let offset (add (mul index (u32 512)) field_start)
+      (loop
+        (ok true)
+        (j (range (u32 75)))
+        (if (eq (at key j) (at events (add offset j))) (next ok) (stop false))
+        (finish ok)))))
 
 (fn @4aba2c914841b3685077ad1a5faae7fb
   (label hist_broken)
@@ -1507,6 +1548,29 @@
           (next (put event i (at events (add start i))))
           (finish event))))))
 
+(fn @689590d2cc2cb586de1d25e370313ceb
+  (label hist_recent)
+  (export)
+  (contract
+    (in (memo (array u32 16417)) (events (array u8 1048576)) (count u32) (key (array u8 8192)))
+    (out u32)
+    (require (le count (u32 2048)))
+    (ensure (le result (u32 15391))))
+  (body
+    (use hist_key_at @4a3ce3fbd43b0d5e7f6ea3bebaed344f)
+    (loop
+      (absent (u32 0))
+      (i (range (u32 16)))
+      (let row (add (u32 1) (mul i (u32 1026)))
+      (let event (at memo row)
+        (if
+          (and
+            (and (gt event (u32 0)) (le event count))
+            (call hist_key_at events (sub event (u32 1)) (u32 335) key))
+          (stop row)
+          (next absent))))
+      (finish absent))))
+
 (fn @691ac3b7789a2b8c0e68d39f6c923683
   (label hist_resolve)
   (export)
@@ -1774,6 +1838,60 @@
                       committed)
                     0 1)))))))))))))
 
+(fn @6d1837f119452498afdb264160a55855
+  (label hist_revisit)
+  (export)
+  (contract
+    (in
+      (ids (array @4500acfe21f25682ba8c86ff5371dad3 8193))
+      (packet (array u8 2875))
+      (revisions u32)
+      (code u8)
+      (cached bool)
+      (memo (array u32 16417))
+      (row u32))
+    (out (array @4500acfe21f25682ba8c86ff5371dad3 8193))
+    (require (and (le revisions (u32 2048)) (le row (u32 15391))))
+    (ensure true))
+  (body
+    (use hist_broken @4aba2c914841b3685077ad1a5faae7fb)
+    (use hist_prior_kind @cef4e113a17076825f09ffbbfe0ad697)
+    (use decide @3ba784b9558a5009ec77a60534773e8b)
+    (let count (at memo (add row (u32 1)))
+      (if (gt count (u32 1024))
+        (call hist_broken 10)
+        (loop
+          (s (pair ids packet))
+          (i (range count))
+          (let packed (at memo (add (add row (u32 2)) i))
+          (let slot (shr packed (u32 2))
+          (let kind (convert u8 (band packed (u32 3)))
+            (if (or (gt slot (u32 8191)) (or (eq kind 0) (gt kind 2)))
+              (stop (call hist_broken 10))
+              (let prev (at (first s) slot)
+                (if (or (not (eq (field prev kind) kind)) (gt (field prev last) revisions))
+                  (stop (call hist_broken 10))
+                  (let item
+                    (make @4500acfe21f25682ba8c86ff5371dad3
+                      (word_a (field prev word_a))
+                      (word_b (field prev word_b))
+                      (word_c (field prev word_c))
+                      (word_d (field prev word_d))
+                      (kind kind)
+                      (last (add revisions (u32 1))))
+                  (let byte (add (u32 827) (mul i (u32 2)))
+                  (let prior (call hist_prior_kind prev revisions)
+                    (next
+                      (pair
+                        (put (first s) slot item)
+                        (put (put (second s) byte prior) (add byte (u32 1)) kind))))))))))))
+          (finish
+            (let verdict
+              (if (or cached (eq count (u32 0)))
+                code
+                (call decide (second s) (add (u32 827) (mul count (u32 2)))))
+              (if (eq verdict code) (first s) (call hist_broken verdict)))))))))
+
 (fn @7b9116a2f3ddd24c4837c296eb05b9e1
   (label hist_insert)
   (export)
@@ -1840,12 +1958,14 @@
     (let head (call hist_slot head_event (u32 410))
       (if (gt op 5)
         (let candidate
-          (call hist_transition dir events count head_event revisions ids request false false)
+          (call hist_transition dir events count head_event revisions ids request
+            false false
+            (fill u32 16417 (u32 0)))
         (let event (first candidate)
           (if
             (or
               (eq (at event (u32 301)) 0)
-              (not (eq (field (at (second candidate) (u32 8192)) kind) 0)))
+              (not (eq (field (at (first (second candidate)) (u32 8192)) kind) 0)))
             (pair 3 (fill u8 8192 0))
           (if (eq (at event (u32 487)) 1)
             (let remembered
@@ -2142,23 +2262,32 @@
   (label hist_read_event)
   (export)
   (contract
-    (in (dir u32) (project (array u8 8192)) (key (array u8 8192)) (n u32))
+    (in
+      (dir u32)
+      (project (array u8 8192))
+      (key (array u8 8192))
+      (n u32)
+      (events (array u8 1048576))
+      (count u32))
     (out (array u8 8192))
-    (require true)
+    (require (le count (u32 2048)))
     (ensure true))
   (body
     (use obj_load @77625234e04cc10733aaa4ec7f229448)
     (use hist_error @bacf911022115296e85a4b6a3f72b99d)
     (use hr_decode @4ab4fef145797d38d0b348a67bf11921)
-    (use hist_note_valid @075bb1003fcccdea618d776b136ee881)
     (use hist_slot @392f24f0b97a6dcbb237315739eb55ee)
+    (use hist_recent_note @2ee1c155d8549d13d6597a9e5ac1420b)
+    (use hist_note_valid @075bb1003fcccdea618d776b136ee881)
     (let raw (call obj_load dir key n)
       (if (gt (second raw) (u32 512))
         (let reported (call hist_error key) (fill u8 8192 0))
         (let event (call hr_decode project key (first raw) (second raw))
           (if (eq (at event (u32 301)) 0)
             (let reported (call hist_error key) (fill u8 8192 0))
-          (if (call hist_note_valid dir (call hist_slot event (u32 225)))
+          (if
+            (let note (call hist_slot event (u32 225))
+              (or (call hist_recent_note events count note) (call hist_note_valid dir note)))
             event
             (fill u8 8192 0))))))))
 
@@ -2196,8 +2325,10 @@
       (packet (array u8 2875))
       (revisions u32)
       (code u8)
-      (cached bool))
-    (out (array @4500acfe21f25682ba8c86ff5371dad3 8193))
+      (cached bool)
+      (memo (array u32 16417))
+      (count u32))
+    (out (pair (array @4500acfe21f25682ba8c86ff5371dad3 8193) (array u32 16417)))
     (require true)
     (ensure true))
   (body
@@ -2211,8 +2342,11 @@
     (let program (call sn_program dir key kn)
     (let verified (call sn_read_known dir key kn (first program) (second program))
       (if (gt (call ac_get verified (u32 0)) (u32 1024))
-        (call hist_broken 10)
-        (call hist_identities ids (first program) (second program) packet revisions code cached)))))))
+        (pair (call hist_broken 10) memo)
+        (call hist_identities ids
+          (first program)
+          (second program)
+          packet revisions code cached memo count)))))))
 
 (fn @bacf911022115296e85a4b6a3f72b99d
   (label hist_error)
@@ -2781,8 +2915,10 @@
       (packet (array u8 2875))
       (revisions u32)
       (code u8)
-      (cached bool))
-    (out (array @4500acfe21f25682ba8c86ff5371dad3 8193))
+      (cached bool)
+      (memo (array u32 16417))
+      (count u32))
+    (out (pair (array @4500acfe21f25682ba8c86ff5371dad3 8193) (array u32 16417)))
     (require true)
     (ensure true))
   (body
@@ -2793,43 +2929,60 @@
     (use hist_binding_slot @d5a032abc34cef8feeacf22102e471de)
     (use hist_prior_kind @cef4e113a17076825f09ffbbfe0ad697)
     (if (or (gt n (len program)) (or (gt (u32 10) n) (gt revisions (u32 2048))))
-      (call hist_broken 10)
-      (loop
-        (s (pair ids (pair packet (u32 10))))
-        (i (range (u32 1025)))
-        (let pos (second (second s))
-        (let byte (add (u32 827) (mul i (u32 2)))
-          (if (eq pos n)
-            (let verdict
-              (if (or cached (eq i (u32 0))) code (call decide (first (second s)) byte))
-              (if (eq verdict code) (stop (first s)) (stop (call hist_broken verdict))))
-          (if (or (eq i (u32 1024)) (gt (add pos (u32 2)) n))
-            (stop (call hist_broken 10))
-            (let kind (if (eq (at program (add pos (u32 1))) 102) 1 2)
-            (let start (add pos (if (eq kind 1) (u32 5) (u32 7)))
-              (if (gt (add start (u32 32)) n)
-                (stop (call hist_broken 10))
-                (let end (call hist_line program (add start (u32 32)) n)
-                  (if (gt end n)
-                    (stop (call hist_broken 10))
-                    (let item (call hist_binding_for program start kind (add revisions (u32 1)))
-                    (let slot (call hist_binding_slot (first s) item)
-                      (if (eq slot (u32 8192))
-                        (stop (call hist_broken 12))
-                        (let prev (at (first s) slot)
-                          (if (gt (field prev last) revisions)
-                            (stop (call hist_broken 10))
-                            (let prior (call hist_prior_kind prev revisions)
-                              (next
-                                (pair
-                                  (put (first s) slot item)
+      (pair (call hist_broken 10) memo)
+      (let row (add (u32 1) (mul (band (at memo (u32 0)) (u32 15)) (u32 1026)))
+        (loop
+          (s (pair ids (pair packet (pair (u32 10) memo))))
+          (i (range (u32 1025)))
+          (let pos (first (second (second s)))
+          (let byte (add (u32 827) (mul i (u32 2)))
+            (if (eq pos n)
+              (let verdict
+                (if (or cached (eq i (u32 0))) code (call decide (first (second s)) byte))
+                (if (eq verdict code)
+                  (stop
+                    (pair
+                      (first s)
+                      (put
+                        (put
+                          (put (second (second (second s))) row (add count (u32 1)))
+                          (add row (u32 1))
+                          i)
+                        (u32 0)
+                        (band (add (at memo (u32 0)) (u32 1)) (u32 15)))))
+                  (stop (pair (call hist_broken verdict) memo))))
+            (if (or (eq i (u32 1024)) (gt (add pos (u32 2)) n))
+              (stop (pair (call hist_broken 10) memo))
+              (let kind (if (eq (at program (add pos (u32 1))) 102) 1 2)
+              (let start (add pos (if (eq kind 1) (u32 5) (u32 7)))
+                (if (gt (add start (u32 32)) n)
+                  (stop (pair (call hist_broken 10) memo))
+                  (let end (call hist_line program (add start (u32 32)) n)
+                    (if (gt end n)
+                      (stop (pair (call hist_broken 10) memo))
+                      (let item
+                        (call hist_binding_for program start kind (add revisions (u32 1)))
+                      (let slot (call hist_binding_slot (first s) item)
+                        (if (eq slot (u32 8192))
+                          (stop (pair (call hist_broken 12) memo))
+                          (let prev (at (first s) slot)
+                            (if (gt (field prev last) revisions)
+                              (stop (pair (call hist_broken 10) memo))
+                              (let prior (call hist_prior_kind prev revisions)
+                                (next
                                   (pair
-                                    (put
-                                      (put (first (second s)) byte prior)
-                                      (add byte (u32 1))
-                                      kind)
-                                    end))))))))))))))))))
-        (finish (call hist_broken 10))))))
+                                    (put (first s) slot item)
+                                    (pair
+                                      (put
+                                        (put (first (second s)) byte prior)
+                                        (add byte (u32 1))
+                                        kind)
+                                      (pair end
+                                        (put
+                                          (second (second (second s)))
+                                          (add (add row (u32 2)) i)
+                                          (add (mul slot (u32 4)) (convert u32 kind))))))))))))))))))))))
+          (finish (pair (call hist_broken 10) memo)))))))
 
 (fn @cf5921ce6918d90c64a0f320cc8bd44c
   (label hist_option)
@@ -3010,7 +3163,9 @@
               (pair
                 (fill u8 1048576 0)
                 (pair
-                  (fill @4500acfe21f25682ba8c86ff5371dad3 8193 (call hist_blank 0))
+                  (pair
+                    (fill @4500acfe21f25682ba8c86ff5371dad3 8193 (call hist_blank 0))
+                    (fill u32 16417 (u32 0)))
                   (pair start (pair (u32 2048) (u32 0))))))
             (i (range (u32 2049)))
             (let events (first s)
@@ -3025,7 +3180,9 @@
                   (stop (pair 1 (fill u8 8192 0)))
                   (stop
                     (call hist_done dir project image n op events i head revisions
-                      reused ids request)))
+                      reused
+                      (first ids)
+                      request)))
               (if (or (eq i (u32 2048)) (gt pos n))
                 (stop (pair 1 (fill u8 8192 0)))
                 (let length (call ac_big_key image pos n)
@@ -3035,17 +3192,20 @@
                       (if (or (le n end) (not (eq (at image end) 10)))
                         (stop (pair 1 (fill u8 8192 0)))
                         (let key (call ac_big_slice image pos length)
-                        (let event (call hist_read_event dir project key length)
+                        (let event (call hist_read_event dir project key length events i)
                           (if (eq (at event (u32 301)) 0)
                             (stop (pair 3 (fill u8 8192 0)))
                             (let checked
                               (call hist_transition dir events i head revisions
-                                ids event true
-                                (gt reused i))
+                                (first ids)
+                                event true
+                                (gt reused i)
+                                (second ids))
                               (if
                                 (or
                                   (eq (at (first checked) (u32 301)) 0)
-                                  (not (eq (field (at (second checked) (u32 8192)) kind) 0)))
+                                  (not
+                                    (eq (field (at (first (second checked)) (u32 8192)) kind) 0)))
                                 (stop (pair 3 (fill u8 8192 0)))
                                 (let changed (eq (at event (u32 486)) 0)
                                   (next

@@ -130,6 +130,23 @@ reject_record checkpoint "$edited" "$last" "$(id)"
 grep -q 'retired' "$tmp/error"
 record restore "$first" "$last" "$(id)" > /dev/null
 test "$(./accord resolve "$db" "$project" "$(head_key)")" = "$type"
+# The snapshot appeared before the deletion. During replay its verified
+# membership can be reused, but the retired-ID rule still depends on the
+# current revision. A plain edit in place of the restore must fail.
+catalog=$db/objects/.checkpoints-$project/catalog
+saved=$(head_key)
+cp "$catalog" "$tmp/good"
+bad=$(sed "s/(restore $first)/(edit)/" "$db/objects/$saved" | ./accord put "$db")
+test "$bad" != "$saved"
+tail -n +2 "$catalog" | sed "s/$saved/$bad/" > "$tmp/rows"
+{ ./accord key "$tmp/rows"; cat "$tmp/rows"; } > "$tmp/bad"
+chmod 400 "$tmp/bad"
+mv -f "$tmp/bad" "$catalog"
+reject verify-history "$db" "$project" --full
+grep -q retired "$tmp/error"
+reject head "$db" "$project"
+mv -f "$tmp/good" "$catalog"
+test "$(head_key)" = "$saved"
 printf 'Checkpoint links, receipts, restore, offline history and retired IDs passed.\n'
 
 # Two different changes against one parent cannot both advance the head.
