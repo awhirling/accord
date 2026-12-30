@@ -8,7 +8,14 @@ Accord is a local version control system under development for [Apace](https://g
 
 All commands run in one Apace program. Use a trusted checkout of [Apace `385fab5`](https://github.com/awhirling/apace/tree/385fab5fb9fdfb43290d415e01da5df04576245a03aef5082d4ea8e5aeb7c276) or a compatible newer version and a native compiler B for [Apple silicon](https://github.com/awhirling/apace/blob/main/compiler/macos/readme.md#first-build-with-docker) or [Linux x86-64](https://github.com/awhirling/apace/blob/main/compiler/readme.md#rebuild-from-source). Apace's [process target](https://github.com/awhirling/apace/blob/main/compiler/process/readme.md) uses Apple's command line tools on macOS, or a native assembler and linker through `cc` with glibc on Linux.
 
-If you built `apace-author` in a sibling Apace checkout, you can use its copy of compiler B. Run these commands from the Accord checkout.
+If you have a [portable Apace installation](https://github.com/awhirling/apace/tree/3769af53e54d668e5cb46eeb4476d27ef4cceb2a6cb288944ce262822efbe833#use-apace-in-another-project), pass the directory printed by `apps/build.sh`. You can then build and test Accord without an Apace checkout.
+
+```sh
+./build.sh --tools "$HOME/apace-tools"
+./tests/run.sh
+```
+
+If you built `apace-author` in a sibling Apace checkout, you can use its copy of compiler B directly.
 
 ```sh
 ./build.sh ../apace/apps/author/.build/compiler
@@ -113,7 +120,7 @@ The version 0 object and checkpoint formats are unchanged. Older builds cannot v
 
 ## Development
 
-The [build](build.sh) assembles the root Apace programs and [source files](src) into one program. Apace supplies the [platform assembly](https://github.com/awhirling/apace/blob/main/compiler/process/readme.md#implementation-and-tests) for operating system calls. The build includes a copy of [`apace-author`](https://github.com/awhirling/apace/blob/main/apps/author/readme.md).
+The [build](build.sh) assembles the root Apace programs and [source files](src) into one program. Apace supplies the [platform assembly](https://github.com/awhirling/apace/blob/main/compiler/process/readme.md#implementation-and-tests) for operating system calls. The build keeps the matching compilers and a copy of [`apace-author`](https://github.com/awhirling/apace/blob/main/apps/author/readme.md). The [portable build test](tests/portable.sh) moves the original tools and checks that a failed rebuild leaves the installed command and stored snapshots usable.
 
 After building, `./build.sh --readable` prints the complete program with quoted messages and command names. Use `./build.sh --source` to get the same program in canonical form. Both omit the installation-specific cache path. This example shows how Accord publishes a checkpoint.
 

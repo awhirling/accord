@@ -2,7 +2,7 @@
 set -eu
 here=$(CDPATH='' cd -P "$(dirname "$0")" && pwd)
 if [ ! -x "$here/.build/accord" ]; then
-    echo 'Build Accord first with ./build.sh PATH_TO_COMPILER_B [APACE_CHECKOUT]' >&2
+    echo 'Build Accord first with ./build.sh --tools DIRECTORY or ./build.sh PATH_TO_COMPILER_B [APACE_CHECKOUT]' >&2
     exit 1
 fi
 exec "$here/.build/accord" "$@"
