@@ -35,10 +35,24 @@ for unit in store graph compare history; do
         *) echo "Use Apple silicon or Linux x86-64 with native compiler B." >&2; exit 1 ;;
     esac
 done
+chmod 700 "$tmp/graph" "$tmp/store" "$tmp/compare" "$tmp/history"
+# A new rule set must never inherit decisions from an older verifier.
+printf 'K\000' > "$tmp/profile"
+for file in "$tmp/graph" "$tmp/history" "$tmp/store" "$here/build.sh" \
+    "$here/host.c" "$here/host.h" "$here/record.c" "$here/record.h" \
+    "$here/snapshot.c" "$here/snapshot.h" "$here/files.c" \
+    "$here/catalog.c" "$here/catalog.h" "$here/history.c" \
+    "$here/verification.c" "$here/verification.h"; do
+    printf '%s\n' "$(wc -c < "$file")" >> "$tmp/profile"
+    cat "$file" >> "$tmp/profile"
+done
+profile=$("$tmp/store" < "$tmp/profile")
+mkdir -p "$out/verified"
 "${CC:-cc}" -std=c11 -O2 -Wall -Wextra -Werror "$here/host.c" "$here/snapshot.c" \
+    "-DACCORD_PROFILE=\"$profile\"" "$here/verification.c" \
     "$here/record.c" "$here/catalog.c" "$here/history.c" \
     "$here/compare.c" "$here/files.c" -o "$tmp/host"
-chmod 700 "$tmp/graph" "$tmp/store" "$tmp/compare" "$tmp/history" "$tmp/host"
+chmod 700 "$tmp/host"
 mv "$tmp/history" "$out/history"
 mv "$tmp/compare" "$out/compare"
 mv "$tmp/graph" "$out/graph"

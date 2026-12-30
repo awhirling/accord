@@ -11,7 +11,7 @@ trap 'exit 1' HUP INT TERM
 db="$tmp/store"
 mkdir "$db"
 "${CC:-cc}" -std=c11 -O2 -Wall -Wextra -Werror -DACCORD_TEST_CRASH \
-    host.c files.c record.c snapshot.c compare.c catalog.c history.c -o "$tmp/interrupt"
+    host.c files.c record.c snapshot.c compare.c catalog.c history.c verification.c -o "$tmp/interrupt"
 p=$(./accord id)
 a=$(./accord id)
 s0=$(./accord snapshot "$db" .)

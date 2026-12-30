@@ -147,3 +147,4 @@ sh tests/snapshots.sh
 sh tests/comparison.sh
 sh tests/history.sh
 sh tests/recovery.sh
+sh tests/incremental.sh

@@ -126,7 +126,7 @@
   (contract
     (in (data (array u8 16777292)) (start u32) (size u32))
     (out (array u32 8))
-    (require (and (le start (u32 76)) (le size (u32 16777216))))
+    (require (and (le size (u32 16777216)) (le start (sub (len data) size))))
     (ensure true))
   (body
     (use constants @ca40af2d3490776e6d68578ea71497e8)
@@ -152,12 +152,15 @@
     (require (le used (len data)))
     (ensure
       (if (eq (first result) 0)
-        (and (le (u32 67) (second (second result))) (le (second (second result)) (u32 74)))
+        (if (eq (at data 0) 66)
+          (eq (second (second result)) (u32 1))
+          (and (le (u32 67) (second (second result))) (le (second (second result)) (u32 74))))
         (eq (second (second result)) (u32 0)))))
   (body
     (use key_for @fd9648dd74340eb3b918e4a68e36558d)
     (use valid_key @00f33baf1798017faffb271285555ae1)
     (use matches @a392a47a1b64815999049c4a7efa82bb)
+    (use batch @b37f9b0ec4557e6525a996b3e65182ad)
     (let op (at data 0)
     (let n (convert u32 (at data 1))
     (let start (add n (u32 2))
@@ -167,6 +170,8 @@
         (let size (sub used start)
           (if (gt size (u32 16777216))
             reject
+          (if (and (eq op 66) (eq n (u32 0)))
+            (if (call batch data used) (pair 0 (pair (fill u8 74 1) (u32 1))) reject)
           (if (and (eq op 75) (eq n (u32 0)))
             (pair 0 (call key_for data start size))
           (if (or (gt (u32 67) n) (not (call valid_key data n)))
@@ -182,8 +187,8 @@
                 n))
           (if (eq op 86)
             (let actual (call key_for data start size)
-              (if (call matches data n actual) (pair 0 actual) reject))
-            reject)))))))))))))
+              (if (call matches data (u32 2) n actual) (pair 0 actual) reject))
+            reject))))))))))))))
 
 (fn @4e485d69b4042668c3b7711a8111a083
   (label plus)
@@ -201,9 +206,9 @@
   (label matches)
   (export)
   (contract
-    (in (data (array u8 16777292)) (n u32) (actual (pair (array u8 74) u32)))
+    (in (data (array u8 16777292)) (start u32) (n u32) (actual (pair (array u8 74) u32)))
     (out bool)
-    (require (le n (u32 74)))
+    (require (and (le n (u32 74)) (le start (sub (len data) n))))
     (ensure true))
   (body
     (and
@@ -211,8 +216,44 @@
       (loop
         (ok true)
         (i (range n))
-        (if (eq (at data (add (u32 2) i)) (at (first actual) i)) (next ok) (stop false))
+        (if (eq (at data (add start i)) (at (first actual) i)) (next ok) (stop false))
         (finish ok)))))
+
+(fn @b37f9b0ec4557e6525a996b3e65182ad
+  (label batch)
+  (export)
+  (contract
+    (in (data (array u8 16777292)) (used u32))
+    (out bool)
+    (require (and (le (u32 2) used) (le used (len data))))
+    (ensure true))
+  (body
+    (use matches @a392a47a1b64815999049c4a7efa82bb)
+    (use key_for @fd9648dd74340eb3b918e4a68e36558d)
+    (loop
+      (p (u32 2))
+      (i (range (u32 4096)))
+      (if (eq p used)
+        (stop (gt i (u32 0)))
+      (if (gt (u32 5) (sub used p))
+        (stop false)
+        (let size
+          (loop
+            (s (u32 0))
+            (j (range (u32 4)))
+            (next (bor (shl s (u32 8)) (convert u32 (at data (add p j)))))
+            (finish s))
+        (let n (convert u32 (at data (add p (u32 4))))
+        (let key (add p (u32 5))
+        (let start (add key n)
+          (if (or (gt (u32 67) n) (or (gt n (u32 74)) (gt start used)))
+            (stop false)
+          (if (or (gt size (u32 16777216)) (gt size (sub used start)))
+            (stop false)
+          (if (call matches data key n (call key_for data start size))
+            (next (add start size))
+            (stop false))))))))))
+      (finish (eq p used)))))
 
 (fn @ca40af2d3490776e6d68578ea71497e8
   (label constants)
@@ -355,7 +396,7 @@
   (contract
     (in (data (array u8 16777292)) (start u32) (size u32))
     (out (pair (array u8 74) u32))
-    (require (and (le start (u32 76)) (le size (u32 16777216))))
+    (require (and (le size (u32 16777216)) (le start (sub (len data) size))))
     (ensure (and (le (u32 67) (second result)) (le (second result) (u32 74)))))
   (body
     (use sha256 @2f163b669996b2f249767614b96af2c4)

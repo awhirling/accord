@@ -73,6 +73,8 @@ printf 'Update the guide.\n' | ./accord checkpoint "$store" "$project" "$next" \
 
 Each save checks the revision you started from. If you lose the reply, use `./accord receipt "$store" "$project" "$edit"`. See [local checkpoints](docs/checkpoints.md) for retries, restore and offline recovery.
 
+History commands automatically reuse verified events. Run `./accord verify-history "$store" "$project"` to see how many events were reused and replayed. Append `--full` to [check every transition again](docs/checkpoints.md#incremental-verification).
+
 ## Store and recover a file
 
 ```sh

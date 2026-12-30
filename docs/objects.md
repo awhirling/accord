@@ -12,13 +12,16 @@ The [repository format](repository.md#object-keys) allows a 32-bit byte count. T
 
 ## Who handles each step
 
-[store.apace](../store.apace) runs under compiler B's bounded stream interface. The [host adapter](../host.c) invokes it with one operation byte, one unsigned byte giving the key length, the key without a terminator and the raw payload. The maximum input is 2 + 74 + 16,777,216 bytes. A successful response contains just the full key. Discard any response on a failed exit.
+[store.apace](../store.apace) runs under compiler B's bounded stream interface. The [host adapter](../host.c) invokes it with one operation byte, one unsigned byte giving the key length, the key without a terminator and the raw payload. The maximum input is 2 + 74 + 16,777,216 bytes. Single-object operations return the full key. Discard any response on a failed exit.
 
 | Operation | Inputs | Apace decision |
 |---|---|---|
 | `K` | No key, captured payload | Compute the canonical key for this payload. |
 | `L` | Requested key, no payload | Accept only canonical keys within capacity before opening a file. |
 | `V` | Requested key and captured payload | Recompute the key and require an exact match before releasing bytes. |
+| `B` | No outer key, one to 4,096 framed objects | Verify every key in order. Return one byte of value 1 only on complete success. |
+
+Each batch entry contains a four-byte big-endian content length, one key-length byte, the full key and the exact contents. The whole batch payload fits in 16 MiB. A single object too large for the framing uses `V`. [Incremental history verification](checkpoints.md#incremental-verification) falls back to individual reads on a batch mismatch so the diagnostic identifies the affected role and key.
 
 The digest uses checked unsigned words. `plus` implements addition modulo 2³² by testing the available headroom before adding. `padded` supplies the final bit, zeroes and bit length as the schedule reads each block. The top four length bytes are always zero within this capacity. Only the bytes following the request header and key enter the digest.
 

@@ -16,6 +16,7 @@
 #include <unistd.h>
 
 #include "host.h"
+#include "verification.h"
 static const char *graph;
 static const char *worker;
 static const char *comparison;
@@ -135,6 +136,11 @@ int history_decision(const void *data, size_t size) {
     return (unsigned char)reply[0];
 }
 
+int verify_batch(const void *bytes, size_t size) {
+    char reply[2];
+    return exchange(worker, "B\0", 2, bytes, size, reply, sizeof reply) == 1 && reply[0] == 1;
+}
+
 static void run(char op, const char *key, const void *bytes, size_t size, char *reply) {
     size_t len = strlen(key);
     if (len > MAX_KEY) fail("invalid object key");
@@ -251,26 +257,47 @@ static struct {
     unsigned char data[MAX_BYTES];
 } *held;
 
+static Verification *tracking;
+
+void track_reads(Verification *v) {
+    tracking = v;
+}
+
 void hold_objects(int dir) {
     held = calloc(1, sizeof *held);
     if (held) held->dir = dir;
 }
 
 void release_objects(void) {
+    tracking = NULL;
     free(held);
     held = NULL;
 }
 
+static Held *lookup(int dir, const char *key) {
+    if (!held || dir != held->dir) return NULL;
+    unsigned index = 0;
+    for (const char *p = key; *p; p++) index = index * 31 + (unsigned char)*p;
+    return &held->slots[index % SLOTS];
+}
+
+void retain_object(int dir, const char *key, const void *bytes, size_t size) {
+    Held *slot = lookup(dir, key);
+    if (slot && size <= MAX_BYTES - held->used) {
+        strcpy(slot->key, key);
+        slot->offset = held->used;
+        slot->size = size;
+        memcpy(held->data + held->used, bytes, size);
+        held->used += size;
+    }
+}
+
 size_t load_object(int dir, const char *key, void *bytes, const char *expected) {
-    Held *slot = NULL;
-    if (held && dir == held->dir) {
-        unsigned index = 0;
-        for (const char *p = key; *p; p++) index = index * 31 + (unsigned char)*p;
-        slot = &held->slots[index % SLOTS];
-        if (*slot->key && !strcmp(slot->key, key)) {
-            memcpy(bytes, held->data + slot->offset, slot->size);
-            return slot->size;
-        }
+    Held *slot = lookup(dir, key);
+    if (slot && *slot->key && !strcmp(slot->key, key)) {
+        if (tracking) verification_track(tracking, key);
+        memcpy(bytes, held->data + slot->offset, slot->size);
+        return slot->size;
     }
     Key name, checked;
     run('L', key, NULL, 0, name);
@@ -279,13 +306,8 @@ size_t load_object(int dir, const char *key, void *bytes, const char *expected) 
     size_t size = read_object(dir, name, bytes);
     run('V', name, bytes, size, checked);
     reading = NULL;
-    if (slot && size <= MAX_BYTES - held->used) {
-        strcpy(slot->key, name);
-        slot->offset = held->used;
-        slot->size = size;
-        memcpy(held->data + held->used, bytes, size);
-        held->used += size;
-    }
+    if (tracking) verification_track(tracking, name);
+    retain_object(dir, name, bytes, size);
     return size;
 }
 
@@ -310,6 +332,7 @@ int main(int argc, char **argv) {
     worker = argv[2];
     comparison = argv[3];
     history = argv[4];
+    verification_init(argv[0]);
     argv += 5;
     argc -= 5;
     const char *op = argv[0];
@@ -366,6 +389,7 @@ usage:
           "       accord checkpoint STORE PROJECT 'SNAPSHOT' --parent 'REVISION'|none --author ID --event ID [--note FILE|-]\n"
           "       accord restore STORE PROJECT 'TARGET' --parent 'REVISION' --author ID --event ID [--note FILE|-]\n"
           "       accord head|log STORE PROJECT\n"
+          "       accord verify-history STORE PROJECT [--full]\n"
           "       accord receipt STORE PROJECT EVENT\n"
           "       accord resolve STORE PROJECT 'REVISION'\n"
           "       accord checkout STORE 'KEY' DEST\n", stderr);

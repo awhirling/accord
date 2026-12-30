@@ -2,7 +2,7 @@
 // unchanged records in commit order. Replay checks every transition with
 // the same Apace decision used to prepare a new publication.
 #define _POSIX_C_SOURCE 200809L
-#include "catalog.h"
+#include "verification.h"
 #include <fcntl.h>
 #include <stdio.h>
 #include <stdlib.h>
@@ -20,14 +20,9 @@ typedef struct {
 } EntryRecord;
 
 typedef struct {
-    Id id;
-    unsigned char kind;
-    size_t last;
-} Identity;
-
-typedef struct {
     EntryRecord *events, *head;
-    size_t count, revisions;
+    Verification *verification;
+    size_t count, revisions, reused;
     Identity *ids;
     size_t id_count;
 } History;
@@ -96,6 +91,7 @@ static void identities(History *h, const Snapshot *s, Decision *d) {
             d->definitions[i][0] = id->kind + (id->last == h->revisions ? 0 : 2);
         } else {
             id = &ids[h->id_count++];
+            memset(id, 0, sizeof *id);
             strcpy(id->id, def->id);
             id->kind = kind;
         }
@@ -150,7 +146,9 @@ static const EntryRecord *transition(int dir, History *h, EntryRecord *e, int re
     e->action = action;
     e->unchanged = result == UNCHANGED;
     if (!e->unchanged) {
+        track_reads(h->verification);
         Snapshot *s = read_snapshot(dir, e->snapshot);
+        track_reads(NULL);
         identities(h, s, &d);
         if (s->def_count && decide(&d, s->def_count) != result) fail("inconsistent history response");
         release_snapshot(s);
@@ -158,8 +156,7 @@ static const EntryRecord *transition(int dir, History *h, EntryRecord *e, int re
     return NULL;
 }
 
-static void read_entry(int dir, const char *project, const char *key, EntryRecord *e) {
-    size_t n = load_object(dir, key, scratch, "checkpoint record");
+static void parse_entry(const char *project, const char *key, EntryRecord *e, size_t n) {
     if (n > 512 || memchr(scratch, 0, n)) fail("invalid checkpoint record");
     scratch[n] = 0;
     strcpy(e->key, key);
@@ -181,7 +178,6 @@ static void read_entry(int dir, const char *project, const char *key, EntryRecor
     }
     expect(&p, " (checkpoint "); read_key(&p, e->note); expect(&p, ")");
     finish(p);
-    load_object(dir, e->note, scratch, "checkpoint note");
 }
 
 static void save_entry(int dir, const char *project, EntryRecord *e) {
@@ -195,14 +191,38 @@ static void save_entry(int dir, const char *project, EntryRecord *e) {
     save_object(dir, line, (size_t)n, e->key);
 }
 
-static History read_history(int dir, const char *project, const Catalog *c) {
-    History h = {0};
+typedef struct {
+    const char *project;
+    EntryRecord *next;
+} Decoder;
+
+static void decode(void *context, const char *key, const char *bytes, size_t n) {
+    Decoder *decoder = context;
+    if (n > 512) fail("invalid checkpoint record");
+    memcpy(scratch, bytes, n);
+    parse_entry(decoder->project, key, decoder->next++, n);
+}
+
+static History read_history(int dir, const char *project, const Catalog *c, Verification *v, int full) {
+    History h = {.verification = v};
     h.events = calloc(c->count + 1, sizeof *h.events);
     if (!h.events) io_error("allocate checkpoint history");
+    Decoder decoder = {project, h.events};
+    if (!full)
+        h.reused = verification_resume(v, dir, c, &h.ids, &h.id_count, decode, &decoder);
+    // Even a reused prefix gets its event bindings and head directly from
+    // the verified records in this catalog. Only the suffix needs decisions.
     for (size_t i = 0; i < c->count; i++) {
         EntryRecord *e = &h.events[i];
-        read_entry(dir, project, c->keys[i], e);
-        transition(dir, &h, e, 1);
+        if (i >= h.reused) {
+            // A later batch can invalidate an already decoded partial prefix.
+            memset(e, 0, sizeof *e);
+            size_t n = load_object(dir, c->keys[i], scratch, "checkpoint record");
+            parse_entry(project, c->keys[i], e, n);
+            load_object(dir, e->note, scratch, "checkpoint note");
+            verification_track(v, e->note);
+            transition(dir, &h, e, 1);
+        }
         if (!e->unchanged) {
             h.head = e;
             h.revisions++;
@@ -276,8 +296,10 @@ static const char *request_args(int argc, char **argv, EntryRecord *e) {
 
 static int publish(int dir, const char *project, const Catalog *c, History *h,
                    EntryRecord request, const Bytes *note) {
+    Verification *v = h->verification;
     const EntryRecord *prior = transition(dir, h, &request, 0);
     if (prior) {
+        if (h->reused < c->count) verification_save(v, c, NULL, h->ids, h->id_count);
         receipt(prior, h->head->key);
         return 1;
     }
@@ -286,6 +308,8 @@ static int publish(int dir, const char *project, const Catalog *c, History *h,
     save_entry(dir, project, &request);
     interrupt_at("record");
     if (!commit_catalog(dir, project, c, request.key)) return 0;
+    verification_track(v, request.note);
+    verification_save(v, c, request.key, h->ids, h->id_count);
     receipt(&request, request.unchanged ? request.parent : request.key);
     return 1;
 }
@@ -298,7 +322,9 @@ int history_command(int argc, char **argv) {
         if (fflush(stdout) || ferror(stdout)) io_error("write ID");
         return 1;
     }
-    if (!((write && (argc == 10 || argc == 12)) ||
+    int verify = !strcmp(op, "verify-history");
+    int full = verify && argc == 4 && !strcmp(argv[3], "--full");
+    if (!(full || (verify && argc == 3) || (write && (argc == 10 || argc == 12)) ||
           (argc == 3 && (!strcmp(op, "head") || !strcmp(op, "log"))) ||
           (argc == 4 && (!strcmp(op, "resolve") || !strcmp(op, "receipt"))))) return 0;
     Id project;
@@ -315,11 +341,17 @@ int history_command(int argc, char **argv) {
     int done;
     do {
         Catalog c = dir < 0 ? (Catalog){0} : read_catalog(dir, project);
+        Verification v;
+        verification_open(&v, dir, project);
         hold_objects(dir);
-        History h = read_history(dir, project, &c);
+        History h = read_history(dir, project, &c, &v, full);
+        if (!write && h.reused < c.count) verification_save(&v, &c, NULL, h.ids, h.id_count);
         done = 1;
         if (write) done = publish(dir, project, &c, &h, request, &note);
-        else if (!strcmp(op, "log")) show_log(&h);
+        else if (verify) {
+            printf("{\"head\":\"%s\",\"events\":%zu,\"revisions\":%zu,\"reused\":%zu,\"replayed\":%zu}\n",
+                   h.head ? h.head->key : "none", h.count, h.revisions, h.reused, h.count - h.reused);
+        } else if (!strcmp(op, "log")) show_log(&h);
         else if (!strcmp(op, "head")) puts(h.head ? h.head->key : "none");
         else if (!strcmp(op, "receipt")) {
             const EntryRecord *e = by_event(&h, argv[3]);
@@ -331,6 +363,7 @@ int history_command(int argc, char **argv) {
             puts(e->snapshot);
         }
         release_objects();
+        verification_close(&v);
         free(h.ids);
         free(h.events);
         free_catalog(&c);
