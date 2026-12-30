@@ -1,0 +1,213 @@
+(fn @43ddb52194479b63b31de1f80bd70340
+  (label pr_verify)
+  (export)
+  (contract
+    (in (dir u32) (ids (array u8 33792)) (count u32))
+    (out (pair (array u8 1048576) u32))
+    (require (le count (u32 1024)))
+    (ensure true))
+  (body
+    (use hist_run @1757847da89c937c6adf6e10f76684ae)
+    (use ac_len @e70ce6b80ebeb7bf542834e26edf0732)
+    (use hist_error @bacf911022115296e85a4b6a3f72b99d)
+    (loop
+      (s (pair (bytes 1048576 "[") (u32 1)))
+      (i (range count))
+      (let project
+        (loop
+          (buf (fill u8 8192 0))
+          (j (range (u32 33)))
+          (next (put buf j (at ids (add (mul i (u32 33)) j))))
+          (finish buf))
+      (let checked (call hist_run dir project 0 true (fill u8 8192 0))
+      (let row (first (second checked))
+      (let size (call ac_len row)
+      (let sep (if (eq i (u32 0)) (u32 0) (u32 1))
+        (if (or (not (eq (first checked) 0)) (gt size (u32 720)))
+          (let reported (call hist_error project) (stop (pair (first s) (u32 0))))
+          (let n (add size sep)
+            (next
+              (pair
+                (loop
+                  (buf (first s))
+                  (j (range n))
+                  (next (put buf (add (second s) j) (if (gt sep j) 44 (at row (sub j sep)))))
+                  (finish buf))
+                (add (second s) n))))))))))
+      (finish
+        (pair
+          (put (put (first s) (second s) 93) (add (second s) (u32 1)) 10)
+          (add (second s) (u32 2)))))))
+
+(fn @7cbe986bfb32bfc3b6522f2b106a368c
+  (label pr_scan)
+  (export)
+  (contract (in) (out (pair (array u8 33792) u32)) (require true) (ensure true))
+  (body
+    (use io_next @e0584ffa803d5c7d53cfa508c58e43e3)
+    (use ac_eq @7f9b626c092baf6eb191e48bd42d95ba)
+    (use ac_id @376357840eff6c0a89e9eb8ea6cb5e49)
+    (use hist_error @bacf911022115296e85a4b6a3f72b99d)
+    (use pr_position @839c03b14ecf89c947fa50971c62062f)
+    (use pr_add @f43b926a07c0df010bd9725d97da30fe)
+    (let prefix
+      (bytes 8192 ".checkpoints-")
+    (let fail (pair (fill u8 33792 0) (u32 1025))
+      (loop
+        (s (pair (fill u8 33792 0) (u32 0)))
+        (i (range (u32 4294967295)))
+        (let entry (call io_next)
+        (let name (first entry)
+        (let n (second entry)
+          (if (eq n (u32 0))
+            (stop s)
+          (if (gt n (len name))
+            (stop fail)
+          (if (not (call ac_eq name prefix (u32 13)))
+            (next s)
+          (if (not (and (eq n (u32 46)) (call ac_id name (u32 13) n)))
+            (stop fail)
+          (if (eq (second s) (u32 1024))
+            (let reported
+              (call hist_error
+                (bytes 8192 "cannot list more than 1024 projects"))
+              (stop fail))
+            (let pos (call pr_position (first s) (second s) name)
+              (if (gt pos (second s))
+                (stop fail)
+                (next
+                  (pair (call pr_add (first s) (second s) name pos) (add (second s) (u32 1))))))))))))))
+        (finish fail))))))
+
+(fn @839c03b14ecf89c947fa50971c62062f
+  (label pr_position)
+  (export)
+  (contract
+    (in (ids (array u8 33792)) (count u32) (name (array u8 8192)))
+    (out u32)
+    (require (le count (u32 1024)))
+    (ensure true))
+  (body
+    (loop
+      (end count)
+      (i (range count))
+      (let order
+        (loop
+          (equal_so_far 0)
+          (j (range (u32 33)))
+          (let a (at ids (add (mul i (u32 33)) j))
+          (let b (at name (add (u32 13) j))
+            (if (eq a b) (next equal_so_far) (stop (if (gt a b) 1 2)))))
+          (finish equal_so_far))
+        (if (eq order 0) (stop (u32 1025)) (if (eq order 1) (stop i) (next end))))
+      (finish end))))
+
+(fn @944991faed97862031a4fabfc9dca766
+  (label pr_row)
+  (export)
+  (contract
+    (in (project (array u8 8192)) (head (array u8 8192)) (count u32) (revisions u32))
+    (out (array u8 8192))
+    (require (and (le count (u32 2048)) (le revisions count)))
+    (ensure true))
+  (body
+    (use ev_slot @a2a83442659d881c1049029b4b775d00)
+    (use ev_statistics @0183a607c43e73c93d9db0ae0f663a0c)
+    (use ev_size @de17ba36df98c1645464718f70ee2421)
+    (loop
+      (s (pair (fill u8 8192 0) (u32 0)))
+      (step (range 9))
+      (let part
+        (if (eq step 0)
+          (bytes 80 "{\"project\":\"")
+        (if (eq step 1)
+          (call ev_slot project (u32 0))
+        (if (eq step 2)
+          (bytes 80 "\",\"head\":\"")
+        (if (eq step 8)
+          (bytes 80 "}")
+          (call ev_statistics (sub step 2) head count revisions (u32 0))))))
+      (let size (call ev_size part)
+        (next
+          (pair
+            (loop
+              (dst (first s))
+              (j (range size))
+              (next (put dst (add (second s) j) (at part j)))
+              (finish dst))
+            (add (second s) size)))))
+      (finish (first s)))))
+
+(fn @ee524adc287d6b2e391f5d81c1fa0963
+  (label pr_names)
+  (export)
+  (contract (in (dir u32)) (out (pair (array u8 33792) u32)) (require true) (ensure true))
+  (body
+    (use io_lock @8ff928813a189f8e285a1528c37fe063)
+    (use io_open @8f8cc1f0a53e920baad2d8ed8a5d9f34)
+    (use io_names @e326b3efe3f19dd9af409e0009c29f10)
+    (use pr_scan @7cbe986bfb32bfc3b6522f2b106a368c)
+    (use io_end @8573c47d0ccdcad9ef6314b820c4709e)
+    (use io_close @83e2a299af2cb9c3ea00f0f1c56d6e02)
+    (let fail (pair (fill u8 33792 0) (u32 1025))
+      (if (not (call io_lock dir (u32 1)))
+        fail
+        (let fd (call io_open dir (bytes 8192 ".") (u32 1))
+        (let result_set
+          (if (eq fd (u32 4294967295))
+            fail
+          (if (call io_names fd)
+            (let found (call pr_scan) (if (call io_end) found fail))
+            (let closed (call io_close fd) fail)))
+          (if (call io_lock dir (u32 8)) result_set fail)))))))
+
+(fn @f43b926a07c0df010bd9725d97da30fe
+  (label pr_add)
+  (export)
+  (contract
+    (in (ids (array u8 33792)) (count u32) (name (array u8 8192)) (position u32))
+    (out (array u8 33792))
+    (require (and (le position count) (gt (u32 1024) count)))
+    (ensure true))
+  (body
+    (let start (mul position (u32 33))
+      (loop
+        (data ids)
+        (j (range (mul (add (sub count position) (u32 1)) (u32 33))))
+        (let at_pos (add start j)
+          (next
+            (put data at_pos
+              (if (le (u32 33) j) (at ids (sub at_pos (u32 33))) (at name (add (u32 13) j))))))
+        (finish data)))))
+
+(fn @f50e249334c47d1f97d286c6da53d99f
+  (label pr_command)
+  (export)
+  (contract (in) (out bool) (require true) (ensure true))
+  (body
+    (use io_arg @f4959dbe862690799e492d24ddb84d77)
+    (use hist_absent @9ccad3455d309c45b7fd4260db4a55bc)
+    (use io_write @d6e8d024efe18688765e0d8fb2bbbfc2)
+    (use obj_dir @25656f081addab67e8c823725993fb35)
+    (use pr_names @ee524adc287d6b2e391f5d81c1fa0963)
+    (use pr_verify @43ddb52194479b63b31de1f80bd70340)
+    (use io_close @83e2a299af2cb9c3ea00f0f1c56d6e02)
+    (use ac_print_program @e23574b38e66b61fe1facdc72c73892b)
+    (let root (call io_arg (u32 2))
+      (and
+        (le (second root) (u32 8191))
+        (if (call hist_absent (first root))
+          (call io_write (u32 1) (bytes 8192 "[]\n") (u32 3))
+          (let dir (call obj_dir (first root) false)
+            (and
+              (not (eq dir (u32 4294967295)))
+              (let names (call pr_names dir)
+              (let data
+                (if (le (second names) (u32 1024))
+                  (call pr_verify dir (first names) (second names))
+                  (pair (fill u8 1048576 0) (u32 0)))
+                (and
+                  (call io_close dir)
+                (and
+                  (gt (second data) (u32 0))
+                  (call ac_print_program (first data) (second data)))))))))))))

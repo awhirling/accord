@@ -35,6 +35,7 @@
     (use object_cli @e5b0373b973119a842f436c3e40cae3f)
     (use ac_history @46a249580f3ee800c3471ff65a2eb2ed)
     (use ac_id_command @78e1ce901dcec37731515cde078684a0)
+    (use pr_command @f50e249334c47d1f97d286c6da53d99f)
     (use ac_file_command @90f07b311ce51149ddb64542e61cb921)
     (use ac_error @4f118c3d2097e2cd9cfbba7da46be7f9)
     (let argc (call io_argc)
@@ -48,7 +49,10 @@
                 (let history_code (call ac_history)
                   (if (eq history_code 2) (call ac_help) history_code))
                 code))
-          (if (if (eq mode 6) (call ac_id_command) (call ac_file_command mode argc))
+          (if
+            (if (eq mode 6)
+              (call ac_id_command)
+            (if (eq mode 7) (call pr_command) (call ac_file_command mode argc)))
             0
             (let warning
               (call ac_error
@@ -146,7 +150,13 @@
         (call ac_matches op n (bytes 8192 "diff")))
       5
     (if (and (eq argc (u32 2)) (call ac_matches op n (bytes 8192 "id")))
-      6 0))))))))
+      6
+    (if
+      (and
+        (eq argc (u32 3))
+        (call ac_matches op n
+          (bytes 8192 "projects")))
+      7 0)))))))))
 
 (fn @78e1ce901dcec37731515cde078684a0
   (label ac_id_command)
@@ -181,7 +191,7 @@
     (use ac_error @4f118c3d2097e2cd9cfbba7da46be7f9)
     (let warning
       (call ac_error
-        (bytes 8192 "Usage: accord COMMAND [ARGUMENTS]\nObjects: key put get verify\nProjects: snapshot verify-snapshot program checkout diff\nHistory: id checkpoint restore head log resolve receipt verify-history\n"))
+        (bytes 8192 "Usage: accord COMMAND [ARGUMENTS]\nObjects: key put get verify\nProjects: snapshot verify-snapshot program checkout diff\nHistory: projects id checkpoint restore head log resolve receipt verify-history\n"))
       2)))
 
 (fn @90f07b311ce51149ddb64542e61cb921

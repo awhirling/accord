@@ -892,12 +892,17 @@
     (ensure true))
   (body
     (use hist_slot @392f24f0b97a6dcbb237315739eb55ee)
+    (use pr_row @944991faed97862031a4fabfc9dca766)
     (use hist_transition @04e822acba0ab6606b7a2b793912d663)
     (use ac_remember @85878c4ed3e8f16ac7308748313d8f47)
     (use hr_report @d2f6e6531ad904aa0761f9a53efe9754)
     (use hist_fail @7d5b1891ca43dd313b892a2de460c6b4)
     (use hist_report @12bb83bd8039235cd3e2c6fcaf48f63b)
     (let head (call hist_slot head_event (u32 410))
+      (if (eq op 0)
+        (if (eq count (u32 0))
+          (pair 1 (fill u8 8192 0))
+          (pair 0 (call pr_row project head count revisions)))
       (if (gt op 5)
         (let candidate
           (call hist_transition dir events count head_event revisions ids request
@@ -923,7 +928,7 @@
             (pair 4 event))))))
         (let remembered
           (and (gt count reused) (call ac_remember dir project image n (fill u8 8192 0)))
-          (pair (call hist_report op events count head revisions reused) (fill u8 8192 0)))))))
+          (pair (call hist_report op events count head revisions reused) (fill u8 8192 0))))))))
 
 (fn @8bd5e7d4633a5ffff02964dfcc23b7b2
   (label hist_note)

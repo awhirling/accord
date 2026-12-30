@@ -77,6 +77,8 @@ report 2047 999
 submit 2048 > last
 report 2048 2048
 report 2048 0 --full
+test "$("$ac" projects db)" = \
+    "[{\"project\":\"$project\",\"head\":\"$head\",\"events\":2048,\"revisions\":1}]"
 cp "$catalog" good
 submit 2048 > retry
 cmp last retry
@@ -95,6 +97,7 @@ reject submit 2049
 grep -Fq 2048 err
 cmp good "$catalog"
 install_count 2049
+reject "$ac" projects db
 reject "$ac" head db "$project"
 reject "$ac" log db "$project"
 mv -f good "$catalog"
@@ -130,3 +133,12 @@ submit 129 > last
 "$ac" verify-history db "$project" --full > report
 grep -Fq '"events":129,"revisions":129,"reused":0,"replayed":129' report
 echo '129 revisions with a continuing definition passed.'
+
+# Discovery must stop before publishing a truncated list. No catalog
+# contents are needed to distinguish the discovery limit from replay.
+mkdir -p crowded/objects
+awk 'BEGIN {for(i=1; i<=1025; i++) printf "crowded/objects/.checkpoints-@%032d\n",i}' |
+    xargs -n 64 mkdir
+reject "$ac" projects crowded
+grep -Fq 1024 err
+echo 'Oversized project list refused before replay.'

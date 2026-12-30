@@ -11,6 +11,7 @@ Start with the [two-checkpoint example](../readme.md#keep-local-history). Use fu
 | Command | Result |
 |---|---|
 | `./accord id` | Generate one fresh project, author or event ID. Use a separate ID for each role. |
+| `./accord projects STORE` | Verify every published history and list project IDs, heads and counts in ID order. |
 | `./accord head STORE PROJECT` | Print the current revision key, or `none` for an empty history. |
 | `./accord verify-history STORE PROJECT [--full]` | Verify the history and report the head and event counts as JSON. |
 | `./accord checkpoint STORE PROJECT SNAPSHOT --parent P --author A --event E [--note FILE]` | Save an existing snapshot and print its receipt. Use `none` for the first parent. |
@@ -20,6 +21,14 @@ Start with the [two-checkpoint example](../readme.md#keep-local-history). Use fu
 | `./accord resolve STORE PROJECT REVISION` | Print the snapshot key for a revision in this project. |
 
 The note is an ordinary [object](objects.md) of up to 16 MiB. Omit it for an empty note or pass `--note -` for standard input. Accord preserves every byte, including any final newline. Use `./accord get STORE NOTE_KEY` to read a note from the log.
+
+## Find a project
+
+Run `./accord projects STORE` to recover a project ID or check a copy of a store before an upgrade. It prints a JSON array with one entry per project. Each entry has `project`, `head`, `events` and `revisions`. An empty store returns `[]`.
+
+The [reader](../src/projects.apace) replays each published history from the beginning without using or changing the verification cache. It checks the whole list before printing it. A malformed project name, a damaged history or more than 1,024 projects causes the command to fail without a list. Larger stores can still use `verify-history` for individual projects.
+
+For a consistent inventory, stop writers or use an idle copy. Discovery and each catalog read take separate shared locks. Check the list against independently recorded heads to detect a missing project or an older copy. Use `verify-snapshot` separately for snapshots outside checkpoint history.
 
 ## Read or restore
 

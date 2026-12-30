@@ -6,7 +6,7 @@ Accord is a local version control system under development for [Apace](https://g
 
 ## Build
 
-All 17 commands run in one Apace program. Use a trusted checkout of [Apace `385fab5`](https://github.com/awhirling/apace/tree/385fab5fb9fdfb43290d415e01da5df04576245a03aef5082d4ea8e5aeb7c276) or a compatible newer version and a native compiler B for [Apple silicon](https://github.com/awhirling/apace/blob/main/compiler/macos/readme.md#first-build-with-docker) or [Linux x86-64](https://github.com/awhirling/apace/blob/main/compiler/readme.md#rebuild-from-source). Apace's [process target](https://github.com/awhirling/apace/blob/main/compiler/process/readme.md) uses Apple's command line tools on macOS, or a native assembler and linker through `cc` with glibc on Linux.
+All commands run in one Apace program. Use a trusted checkout of [Apace `385fab5`](https://github.com/awhirling/apace/tree/385fab5fb9fdfb43290d415e01da5df04576245a03aef5082d4ea8e5aeb7c276) or a compatible newer version and a native compiler B for [Apple silicon](https://github.com/awhirling/apace/blob/main/compiler/macos/readme.md#first-build-with-docker) or [Linux x86-64](https://github.com/awhirling/apace/blob/main/compiler/readme.md#rebuild-from-source). Apace's [process target](https://github.com/awhirling/apace/blob/main/compiler/process/readme.md) uses Apple's command line tools on macOS, or a native assembler and linker through `cc` with glibc on Linux.
 
 If you built `apace-author` in a sibling Apace checkout, you can use its copy of compiler B. Run these commands from the Accord checkout.
 
@@ -76,7 +76,9 @@ printf 'Update the guide.\n' | ./accord checkpoint "$store" "$project" "$next" \
 
 Each save checks the revision you started from. If you lose the reply, use `./accord receipt "$store" "$project" "$edit"`. See [local checkpoints](docs/checkpoints.md) for retries, restore and offline recovery.
 
-History commands automatically reuse verified events. Run `./accord verify-history "$store" "$project"` to see how many events were reused and replayed. Append `--full` to [check every transition again](docs/checkpoints.md#incremental-verification).
+Use [`./accord projects STORE`](docs/checkpoints.md#find-a-project) to find a project by its ID or head. It verifies every published history and returns a list with event and revision counts.
+
+Commands for a single project automatically reuse verified events. Run `./accord verify-history "$store" "$project"` to see how many events were reused and replayed. Append `--full` to [check every transition again](docs/checkpoints.md#incremental-verification).
 
 ## Store and recover a file
 
@@ -106,7 +108,7 @@ Use a regular file, or omit `FILE` or pass `-` to read standard input. The limit
 The version 0 object and checkpoint formats are unchanged. Older builds cannot verify a managed file that uses [quoted byte arrays](docs/snapshots.md#selecting-files). Use expanded source if an older installation needs to read new snapshots. The Apace build has [snapshot limits](docs/snapshots.md#implementation-limits) and accepts at most [2,048 events per project](docs/checkpoints.md#storage-and-recovery), including unchanged receipts. A store from an earlier build can exceed these limits.
 
 1. Stop writers. Keep your previous installation and an independent backup. Copy the **whole store** to a private local directory, preserving permissions and hidden directories under `objects`. Leave the installation's verification cache behind.
-2. On the copy, run `./accord verify-history STORE PROJECT --full` for each project. Compare the reported head with the revision you recorded before the copy. Check any separately saved snapshots with `./accord verify-snapshot STORE 'KEY'`.
+2. On the copy, run [`./accord projects STORE`](docs/checkpoints.md#find-a-project). Compare the list with the project IDs and heads you recorded before the copy. For more than 1,024 projects, run `./accord verify-history STORE PROJECT --full` for each known ID. Check any separately saved snapshots with `./accord verify-snapshot STORE 'KEY'`.
 3. Recover a known snapshot into a new directory and compare its bytes and executable modes with the original. If any check fails, preserve the original store and continue using the previous build while you investigate. A rebuild never converts or truncates history.
 
 ## Development

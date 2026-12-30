@@ -90,6 +90,11 @@ reject verify-history "$db" "$project" --invalid
 first_slot=$(new_slot "$first")
 base=$("$left" head "$db" "$project")
 report "$left" "$base" 1 1 1
+# Discovery replays each project without looking up or publishing a marker.
+"$right" projects "$db" > "$scratch/list"
+grep -Fq "$project" "$scratch/list"
+set -- "$second/$project"-*
+test ! -e "$1" && test ! -L "$1" || exit 1
 report "$right" "$base" 1 1 0
 second_slot=$(new_slot "$second")
 receipt_a=$("$right" id)

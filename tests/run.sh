@@ -147,6 +147,7 @@ sh tests/snapshots.sh
 sh tests/comparison.sh
 sh tests/bytes.sh
 sh tests/history.sh
+sh tests/inventory.sh
 
 tools=$(tools/installed.sh)
 tools/compile.sh "$tools" --source > "$tmp/all.apace"
