@@ -63,13 +63,13 @@ The driver then [publishes checkpoints](checkpoints.md) R0 through R3, checking 
 
 To also reproduce edit A under an issued task and check the stale focus, set `APACE_ROOT` to an Apace checkout with [apace-author](https://github.com/awhirling/apace/blob/main/apps/author/readme.md) built with `issue` and `propose` support. These examples make no behavioral claim.
 
-## Tests for the first store
+## Recovery scenarios
 
-The record fixture checks the encoding. The [history](../tests/history.sh) and [interruption](../tests/recovery.sh) suites exercise these cases with disposable local stores.
+The record fixture checks the encoding. The table gives expected outcomes for this project. The [history](../tests/history.sh) and [interruption](../tests/recovery.sh) suites use smaller, disposable local projects to test concurrent changes, offline recovery and process interruption. Accepted history remains a design.
 
 | Exercise | Required observation |
 |---|---|
-| Disconnect, discard indexes and remove the original working files | Recover all four projects from the retained objects and catalog. Compare every byte and mode. |
+| Disconnect, discard verification markers and remove the original working files | Recover all four projects from the retained objects and catalog. Compare every byte and mode. |
 | Interrupt publication of R2 after each object write and at the catalog commit | Recover R1 with no R2 receipt or R2 with its receipt. No reader sees a partial project. |
 | Lose R2's reply, publish R3, then retry the original R2 request | Return the R2 receipt and identify R3 as current. Reusing the event with a changed probe fails. |
 | Prepare two edits against R1 | Only one can advance R1 directly. Reconsider the other against its successor. |

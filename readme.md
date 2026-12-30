@@ -6,23 +6,26 @@ Accord is a local version control system under development for [Apace](https://g
 
 ## Build
 
-Use a native Apace compiler B for [Apple silicon](https://github.com/awhirling/apace/blob/main/compiler/macos/readme.md#rebuild-from-linux-b2) or [Linux x86-64](https://github.com/awhirling/apace/blob/main/compiler/readme.md#rebuild-from-source). The filesystem adapter needs a C11 compiler. On macOS, install Apple's command line tools. The build writes to `.build`. Running Accord needs no Git, compiler, network or Apace checkout.
+All 17 commands run in one Apace program. Use a trusted checkout of [Apace `dddb822`](https://github.com/awhirling/apace/tree/dddb8226859a7cc04ab4eaff1e5093944792b35a658277a5b1cde35812e66fdb) or a compatible newer version and a native compiler B for [Apple silicon](https://github.com/awhirling/apace/blob/main/compiler/macos/readme.md#first-build-with-docker) or [Linux x86-64](https://github.com/awhirling/apace/blob/main/compiler/readme.md#rebuild-from-source). Apace's [process target](https://github.com/awhirling/apace/blob/main/compiler/process/readme.md) uses Apple's command line tools on macOS, or a native assembler and linker through `cc` with glibc on Linux.
 
-If you already built `apace-author` in a sibling Apace checkout, use its copy of compiler B.
+If you built `apace-author` in a sibling Apace checkout, you can use its copy of compiler B. Run these commands from the Accord checkout.
 
 ```sh
 ./build.sh ../apace/apps/author/.build/compiler
 ./tests/run.sh
 ```
 
-Otherwise pass the path to your native compiler directly to `./build.sh`.
+Otherwise run `./build.sh PATH_TO_COMPILER_B PATH_TO_APACE_CHECKOUT`. The second argument defaults to `../apace`. The [launcher](accord) runs `.build/accord`. The executable needs no compiler, other Accord programs, Git, network or Apace checkout at runtime. Rebuild after moving the installation so its [private cache](docs/checkpoints.md#incremental-verification) uses the new location.
+
+**Start with a disposable local store.** For a store created by an earlier build, [check a copy first](#using-an-existing-store).
 
 ## Save and recover a project
 
-From the Accord checkout, save the object store source and this guide.
+From the Accord checkout, save the object store source and this guide. Keep keys quoted, including the space inside each one.
 
 ```sh
 set -eu
+umask 077
 store=$(mktemp -d)
 snapshot=$(./accord snapshot "$store" . --source store.apace --file readme.md)
 ./accord verify-snapshot "$store" "$snapshot"
@@ -79,6 +82,7 @@ History commands automatically reuse verified events. Run `./accord verify-histo
 
 ```sh
 set -eu
+umask 077
 store=$(mktemp -d)
 key=$(./accord put "$store" store.apace)
 ./accord verify "$store" "$key"
@@ -95,11 +99,36 @@ Keep the full key, including the space. Quote it as one argument. Save recovered
 | `./accord get STORE 'KEY'` | Write the verified bytes to standard output. |
 | `./accord verify STORE 'KEY'` | Check the stored bytes and print the key on success. |
 
-Use a regular file, or omit `FILE` or pass `-` to read standard input. The first build accepts up to **16 MiB per object**. Choose an existing local directory for `STORE`. The first write creates its private `objects` directory. A failed lookup or verification exits unsuccessfully and returns no object bytes.
+Use a regular file, or omit `FILE` or pass `-` to read standard input. The limit is **16 MiB per object**. Choose an existing local directory for `STORE`. The first write creates its private `objects` directory. A failed lookup or verification exits unsuccessfully and returns no object bytes.
+
+## Using an existing store
+
+The version 0 object and checkpoint formats are unchanged. The Apace build has [snapshot limits](docs/snapshots.md#implementation-limits) and accepts at most [2,048 events per project](docs/checkpoints.md#storage-and-recovery), including unchanged receipts. A store from an earlier build can exceed these limits.
+
+1. Stop writers. Keep your previous installation and an independent backup. Copy the **whole store** to a private local directory, preserving permissions and hidden directories under `objects`. Leave the installation's verification cache behind.
+2. On the copy, run `./accord verify-history STORE PROJECT --full` for each project. Compare the reported head with the revision you recorded before the copy. Check any separately saved snapshots with `./accord verify-snapshot STORE 'KEY'`.
+3. Recover a known snapshot into a new directory and compare its bytes and executable modes with the original. If any check fails, preserve the original store and continue using the previous build while you investigate. A rebuild never converts or truncates history.
 
 ## Development
 
-- [Object storage](docs/objects.md) describes identity, the host interface and failure handling.
+The [build](build.sh) assembles the root Apace programs and [source files](src) into one program. Apace supplies the [platform assembly](https://github.com/awhirling/apace/blob/main/compiler/process/readme.md#implementation-and-tests) for operating system calls. The build includes a copy of [`apace-author`](https://github.com/awhirling/apace/blob/main/apps/author/readme.md).
+
+After building, inspect the canonical source with the installation-specific cache path left out. This example shows how Accord publishes a checkpoint.
+
+```sh
+tools=$(./tools/installed.sh)
+./build.sh --source | APACE_AUTHOR_BUILD="$tools/lib" "$tools/lib/apace-author" focus - ac_commit
+```
+
+To check an upgrade with two existing builds, run [the compatibility tests](tests/compatibility.sh) with the paths to the older and newer commands. They create private stores and test reads, writes and retries in both directions.
+
+```sh
+./tests/compatibility.sh /path/to/previous/accord .build/accord
+```
+
+Run `./tests/assets.sh .build/accord` and `./tests/long.sh .build/accord` for the larger file and history cases. The history test needs a working private cache. The test suites use `sha256sum` or `shasum`.
+
+- [Object storage](docs/objects.md) describes identity, publication and failure handling.
 - [Repository design](docs/repository.md) describes how definitions, files and history fit together.
 - [Planner example](docs/repository-examples.md) follows a body edit, a binary asset change and a restore through four checkpoints.
 

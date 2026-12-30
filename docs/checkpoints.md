@@ -19,7 +19,7 @@ Start with the [two-checkpoint example](../readme.md#keep-local-history). Use fu
 | `./accord log STORE PROJECT` | Print a JSON array of revisions, newest first. Each entry includes the author, event, parent, snapshot, note key and action. Restores include their target. |
 | `./accord resolve STORE PROJECT REVISION` | Print the snapshot key for a revision in this project. |
 
-The note is an ordinary [object](objects.md). Omit it for an empty note or pass `--note -` for standard input. Accord preserves every byte, including any final newline. Use `./accord get STORE NOTE_KEY` to read a note from the log.
+The note is an ordinary [object](objects.md) of up to 16 MiB. Omit it for an empty note or pass `--note -` for standard input. Accord preserves every byte, including any final newline. Use `./accord get STORE NOTE_KEY` to read a note from the log.
 
 ## Read or restore
 
@@ -54,31 +54,33 @@ Choose the event ID **before** issuing a save and keep it with the exact request
 
 ## Incremental verification
 
-Every history command can reuse the initial sequence of events that this build already verified. If another installation added two events, Accord can replay just those two. It checks the full ordered sequence of record keys, including unchanged receipts. Two catalogs with the same head can contain different receipts.
+Accord can reuse decisions for the initial sequence of events already verified by this installation. If another installation added two events, Accord can replay just those two. It matches the exact order of record keys, including unchanged receipts. Two catalogs with the same head can contain different receipts.
 
 ```sh
 ./accord verify-history "$store" "$project"
 ./accord verify-history "$store" "$project" --full
 ```
 
-Both commands report `head`, `events`, `revisions`, `reused` and `replayed`. An unchanged save counts as one event and zero new revisions. The last two counts add up to `events`. Use `--full` to ignore the index and replay from the root. A successful replay can refresh the index.
+Both commands report `head`, `events`, `revisions`, `reused` and `replayed`. An unchanged save counts as one event and zero new revisions. The last two counts add up to `events`. Use `--full` to replay every transition from the root. A successful full replay can refresh the cache.
 
-Accord still reads the catalog and checks the length and digest of each retained object. It [batches those checks](objects.md#who-handles-each-step) and reads event details from the verified record bytes. For the reused portion it skips reconstructing source graphs and rerunning transition decisions. It resumes with the original definition kinds and the last revision in which each ID appeared, so a deleted ID stays reserved. Verification time still grows with retained bytes, especially for histories with many large, distinct files.
+**What gets reused?** Accord skips the transition decisions for the matching events. It still checks the catalog, event records, notes and snapshot dependencies, reconstructs source graphs and rebuilds the history of definition IDs. A damaged object can block a read even if the entire history was verified before. Verification time still grows with the size of the history.
 
-The [index](../verification.c) lives in the trusted installation's private `.build/verified` directory. Keep that directory under the same control as the executables. It contains object keys and definition identity information. Exclude it when sharing a store. The checksum detects accidental damage. Anyone who can rewrite the verifier's private files can change its decisions.
+The [cache](../src/cache.apace) uses a fresh private directory under `.build` for each installation. A marker names the verified prefix for one store and project. Keep the directory under the same control as the executable, outside stores and tracked projects. Anyone who can rewrite its markers can change which decisions Accord reuses.
 
-Missing, incompatible or damaged indexes cause a replay. A changed verifier build or a different catalog prefix also requires replay. Indexes are optional and limited to 16 MiB of data per store and project. An interrupted refresh can cost a later replay. It cannot select a head. To discard indexes, remove `.build/verified` with Accord idle. No migration or changes to the project store are needed.
+An absent, unusable or mismatched marker causes replay. If the absolute cache path exceeds 252 bytes, the build warns and every command uses full replay. An interrupted cache update can cost a later replay. It cannot move a head. Rebuilding starts with an empty cache and leaves the store untouched. Rebuild after moving the installation because the executable records the cache location.
 
 ## Storage and recovery
 
 Use a trusted local store owned by one account. The author ID records attribution. The account controls storage and can alter it. Keep an independent backup of the whole store, including hidden directories, while writers are idle.
 
-Each project has one checksummed catalog in `objects/.checkpoints-PROJECT/catalog`. Its first line is the object key of the remaining bytes. Those bytes are `(checkpoints 0 PROJECT)` followed by the ordered event record keys, one line each, all terminated with LF. Each key selects an immutable [revision](repository.md#revision-history) or a receipt with the same fields and the leading tag `unchanged`. The last revision determines the head. This version keeps every published object and limits a catalog to 16 MiB.
+A project can retain **2,048 events** and **8,192 distinct definition IDs** over its lifetime. Unchanged saves count toward the event limit. Deleting a definition keeps its ID reserved. At the event limit, reads and exact retries still work. A new event fails without changing the catalog. An oversized history is rejected as a whole.
 
-1. [History verification](../history.c) checks the catalog, parent links, event bindings, notes and snapshots before returning a result. [Apace](../history.apace) checks retries, parent identity, restore eligibility and definition identity on replay and publication.
-2. The writer saves the note and event record and stages the complete next catalog. The [storage adapter](../catalog.c) takes an exclusive directory lock and compares the current catalog byte for byte with the verified one. Any change restarts the decision with the captured request.
-3. A single rename installs the first project directory or replaces its catalog. The writer synchronizes the directories before acknowledging. Readers take a shared lock to capture a complete catalog. This requires a local filesystem supporting advisory locks, atomic rename and file and directory synchronization.
+Each project has one checksummed catalog in `objects/.checkpoints-PROJECT/catalog`. Its first line is the object key of the remaining bytes. Those bytes are `(checkpoints 0 PROJECT)` followed by the ordered event record keys, one line each, all terminated with LF. Each key selects an immutable [revision](repository.md#revision-history) or a receipt with the same fields and the leading tag `unchanged`. The last revision determines the head.
 
-An interrupted writer can leave unreferenced objects or staging directories. They cannot elect a head. If verification fails, preserve the store and recover the damaged objects from an independent copy. Accord never skips a damaged revision. Loss or rollback of an entire project directory requires independent records to detect.
+1. Readers capture a complete catalog under a shared directory lock. [History verification](../src/history.apace) checks parent links, [event records](../src/events.apace), notes and snapshots. The [transition rules](../history.apace) govern retries, required parents, restores and definition identity.
+2. The writer saves the note and event record and prepares the next catalog. Under an exclusive directory lock, [catalog publication](../src/catalog.apace) compares the current catalog byte for byte with the verified one. If another writer won, Accord rechecks the captured request against the new history. Continued contention can end the attempt.
+3. The writer stages the replacement. A single rename installs the first project directory or replaces its catalog. The writer synchronizes the directories before acknowledging. This requires a local filesystem supporting advisory locks, atomic rename and file and directory synchronization.
 
-The [planner fixture](repository-examples.md) checks the revision keys. [History tests](../tests/history.sh) cover competing writers and offline recovery. [Interruption tests](../tests/recovery.sh) stop a test build during publication and check the result from a new process. [Incremental tests](../tests/incremental.sh) compare independent installations with full replay and exercise index loss and object damage.
+An interrupted writer can leave unreferenced objects or staging directories. They cannot elect a head. A lost reply or a failed sync after the rename can leave a complete new catalog. Check the receipt or retry the exact request. If verification fails, preserve the store and recover damaged objects from an independent copy. Accord never skips a damaged revision. Detecting loss or rollback of an entire project directory requires independent records.
+
+The [planner fixture](repository-examples.md) checks the revision keys. [History tests](../tests/history.sh) cover competing writers and offline recovery. [Interruption tests](../tests/recovery.sh) stop a disposable Apace build during publication and check the result from a new process. They cover process interruption only. Persistence after power loss depends on the filesystem and storage device. [Incremental tests](../tests/incremental.sh) compare independent installations and exercise marker loss and object damage. The [long history test](../tests/long.sh) checks a sequence of 129 revisions as well as prefix reuse and exact retries at the 2,048-event limit.

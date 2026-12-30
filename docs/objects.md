@@ -12,18 +12,16 @@ The [repository format](repository.md#object-keys) allows a 32-bit byte count. T
 
 ## Who handles each step
 
-[store.apace](../store.apace) runs under compiler B's bounded stream interface. The [host adapter](../host.c) invokes it with one operation byte, one unsigned byte giving the key length, the key without a terminator and the raw payload. The maximum input is 2 + 74 + 16,777,216 bytes. Single-object operations return the full key. Discard any response on a failed exit.
+The [Apace CLI](../src/cli.apace) handles arguments and dispatches all four object commands within the same process. [Object storage](../src/objects.apace) reads the input, checks its size and uses [store.apace](../store.apace) to compute or verify the key.
 
-| Operation | Inputs | Apace decision |
-|---|---|---|
-| `K` | No key, captured payload | Compute the canonical key for this payload. |
-| `L` | Requested key, no payload | Accept only canonical keys within capacity before opening a file. |
-| `V` | Requested key and captured payload | Recompute the key and require an exact match before releasing bytes. |
-| `B` | No outer key, one to 4,096 framed objects | Verify every key in order. Return one byte of value 1 only on complete success. |
+| Command | What Accord checks |
+|---|---|
+| `key` | Capture the complete input and compute its canonical key. |
+| `put` | Capture and key the input, publish it and return the key. |
+| `get` | Validate the requested key and verify all the stored bytes before sending them to stdout. |
+| `verify` | Perform the same checks as `get` and return the key. |
 
-Each batch entry contains a four-byte big-endian content length, one key-length byte, the full key and the exact contents. The whole batch payload fits in 16 MiB. A single object too large for the framing uses `V`. [Incremental history verification](checkpoints.md#incremental-verification) falls back to individual reads on a batch mismatch so the diagnostic identifies the affected role and key.
-
-The digest uses checked unsigned words. `plus` implements addition modulo 2³² by testing the available headroom before adding. `padded` supplies the final bit, zeroes and bit length as the schedule reads each block. The top four length bytes are always zero within this capacity. Only the bytes following the request header and key enter the digest.
+The [build](../tools/store.sh) specializes the same Apace definitions for smaller buffers so that a short record can be checked without filling a 16 MiB buffer. Only the object bytes enter the digest. The buffer size and the command that selected the bytes have no effect on the result.
 
 ## Publication
 
@@ -36,8 +34,8 @@ Use a trusted local store directory with ordinary filesystem semantics for priva
 
 A killed writer can leave a staging file. Accord ignores those names. A read opens the requested object once and verifies the same buffer it will return. Damage blocks that read. A write never repairs damaged bytes in place. Read-only modes help prevent accidental edits, but the local account controls the store and can remove its files. Keep independent backups.
 
-Publication here covers one object. The [checkpoint catalog](checkpoints.md#storage-and-recovery) publishes the head and receipt together after these objects are durable. Include the hidden checkpoint directories when copying the store.
+Publication here covers one object. The [checkpoint catalog](checkpoints.md#storage-and-recovery) publishes the head and receipt together after synchronizing the required objects. Include the hidden checkpoint directories when copying the store.
 
 ## Checks
 
-Run `./tests/run.sh` from the checkout. The [suite](../tests/run.sh) checks digest vectors against the host's `sha256sum` or `shasum`, binary round trips, competing writers, damaged objects, invalid names, size limits and an interrupted staging write. The [planner fixture](repository-examples.md#replay-the-records) exercises the same store with known keys for parts, definitions, file maps, snapshots and revisions.
+Run `./tests/run.sh` from the checkout. The [suite](../tests/run.sh) checks digest vectors against `sha256sum` or `shasum`, binary round trips, competing writers, damaged objects, invalid names, size limits and an interrupted staging write. The [planner fixture](repository-examples.md#replay-the-records) exercises the same store with known keys for parts, definitions, file maps, snapshots and revisions.

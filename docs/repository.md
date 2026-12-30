@@ -97,7 +97,7 @@ Start with flat ordered maps to make equality and reconstruction easy to check. 
 
 ## Revision history
 
-The local catalog has up to two heads per project, one for private checkpoints and one for accepted work. Each starts empty. Select a history by project ID and kind. Agents can pin as many draft snapshots as they need without moving either head.
+The current implementation provides one local checkpoint head per project. The design adds a second head for accepted work. Each starts empty. Select a history by project ID and kind. Agents can pin as many draft snapshots as they need without moving either head.
 
 Each head names a **revision**. Each revision selects one complete snapshot and records how the project got there. A snapshot contains no parent, author, task, approval, timestamp or cache. History can differ even when every tracked byte agrees.
 
@@ -141,7 +141,7 @@ Keep every published revision, its ancestors, snapshots and all required objects
 
 ## Publishing one revision
 
-Require a trusted local adapter that can retain immutable bytes and durably commit a conditional change to a small catalog. The native Apace code defines identities, graph and history rules. The host supplies storage operations. A platform unable to provide the required transaction must refuse publication.
+Accord implements local storage, locking and [catalog publication](checkpoints.md#storage-and-recovery) in Apace. The [Apace process target](https://github.com/awhirling/apace/blob/main/compiler/process/readme.md) provides access to the operating system. Publication requires a trusted local filesystem that supports the necessary locking, renames and synchronization. The design extends these rules to accepted revisions.
 
 1. Look up the event in this history before checking for a stale parent. Bind it to the caller and complete request, including the expected parent. After a lost reply, an identical retry returns the original receipt with the current head reported separately. A different request reusing that event is a conflict. Use a fresh event for a newly prepared transition.
 2. Read and hold the expected head. Stage and verify new objects, including any proposed revision, outside the commit. Require the entire referenced set to be available. Refuse incomplete captures, exceeded limits and storage failures.

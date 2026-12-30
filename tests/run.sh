@@ -146,5 +146,58 @@ sh docs/fixtures/repository/check.sh
 sh tests/snapshots.sh
 sh tests/comparison.sh
 sh tests/history.sh
-sh tests/recovery.sh
-sh tests/incremental.sh
+
+tools=$(tools/installed.sh)
+tools/compile.sh "$tools" --source > "$tmp/all.apace"
+APACE_AUTHOR_BUILD="$tools/lib" "$tools/lib/apace-author" canon "$tmp/all.apace" > "$tmp/round"
+cmp "$tmp/all.apace" "$tmp/round"
+sh tests/recovery.sh "$tools" "$tmp/all.apace" .build/accord
+tools/compile.sh "$tools" "$tmp/one"
+tools/compile.sh "$tools" "$tmp/two"
+sh tests/incremental.sh "$tmp/one" "$tmp/two" tests/flip.apace
+sh tests/projects.sh .build/accord "$tmp/all.apace" "$tools"
+
+# Keep the original standalone worker's batch tests. No worker executable
+# is installed with the application.
+mkdir "$tmp/stream"
+cp "$tools/lib/author" "$tmp/stream/author"
+cp "$tools/b" "$tmp/stream/compiler"
+APACE_AUTHOR_BUILD="$tmp/stream" "$tools/lib/apace-author" build store.apace "$tmp/stream/store"
+# Exercise the Apace batch reader directly at its row limit.
+empty_key=$(./accord key </dev/null)
+printf '\000\000\000\000\103%s' "$empty_key" > "$tmp/row"
+cp "$tmp/row" "$tmp/rows"
+for i in 1 2 3 4 5 6 7 8 9 10 11 12; do
+    cat "$tmp/rows" "$tmp/rows" > "$tmp/double"
+    mv "$tmp/double" "$tmp/rows"
+done
+{ printf 'B\000'; cat "$tmp/rows"; } > "$tmp/request"
+"$tmp/stream/store" < "$tmp/request" > "$tmp/reply"
+printf '\001' | cmp - "$tmp/reply"
+cat "$tmp/row" >> "$tmp/request"
+if "$tmp/stream/store" < "$tmp/request" > "$tmp/reply"; then exit 1; fi
+test ! -s "$tmp/reply"
+for invalid in 'B\000' 'B\000\377\377\377\377\103' 'B\000\000\000\000\001\103'; do
+    if printf '%b' "$invalid" | "$tmp/stream/store" > "$tmp/reply"; then exit 1; fi
+    test ! -s "$tmp/reply"
+done
+printf 'Batch verification framing and limits passed.\n'
+
+# Selecting a directory inside objects must fail even several levels down.
+mkdir "$tmp/project"
+key=$(./accord snapshot "$db" "$tmp/project")
+within=$db/objects/nested/deeper
+mkdir -p "$within"
+reject snapshot "$db" "$within"
+reject checkout "$db" "$key" "$within/checkout"
+test ! -e "$within/checkout"
+
+# Exercise the large-file path even in the short suite.
+dd if=/dev/zero of="$tmp/project/file" bs=1048576 count=2 2>/dev/null
+key=$(./accord snapshot "$db" "$tmp/project" --file file)
+./accord checkout "$db" "$key" "$tmp/complete"
+cmp "$tmp/project/file" "$tmp/complete/file"
+printf x | dd of="$tmp/project/file" bs=1 seek=16777216 conv=notrunc 2>/dev/null
+reject snapshot "$db" "$tmp/project" --file file
+test "$(./accord verify-snapshot "$db" "$key")" = "$key"
+echo 'Accord tests passed.'
