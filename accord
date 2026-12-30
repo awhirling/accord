@@ -1,0 +1,8 @@
+#!/bin/sh
+set -eu
+here=$(CDPATH='' cd -P "$(dirname "$0")" && pwd)
+if [ ! -x "$here/.build/host" ] || [ ! -x "$here/.build/store" ]; then
+    echo "Build Accord first with ./build.sh PATH_TO_COMPILER_B" >&2
+    exit 1
+fi
+exec "$here/.build/host" "$here/.build/store" "$@"

@@ -1,0 +1,145 @@
+#!/bin/sh
+# Run from any directory after building Accord.
+set -eu
+umask 077
+export LC_ALL=C
+cd "$(dirname "$0")/.."
+tmp=$(mktemp -d "${TMPDIR:-/tmp}/accord-tests.XXXXXXXX")
+trap 'rm -rf "$tmp"' EXIT
+trap 'exit 1' HUP INT TERM
+db="$tmp/store with spaces"
+mkdir "$db"
+
+reject() {
+    if ./accord "$@" > "$tmp/unexpected" 2> "$tmp/error"; then
+        echo "Unexpected success for $*" >&2
+        exit 1
+    fi
+    test ! -s "$tmp/unexpected"
+    test -s "$tmp/error"
+}
+
+reference() {
+    if command -v sha256sum >/dev/null; then
+        digest=$(sha256sum < "$1")
+    else
+        digest=$(shasum -a 256 < "$1")
+    fi
+    printf '%s h%s\n' "$(wc -c < "$1" | tr -d ' ')" "${digest%% *}"
+}
+
+check_file() {
+    expected=$(reference "$1")
+    actual=$(./accord put "$db" "$1")
+    test "$actual" = "$expected"
+    ./accord get "$db" "$actual" > "$tmp/output"
+    cmp "$1" "$tmp/output"
+}
+
+# Both streams and regular files preserve every byte. Empty is an object.
+empty='0 he3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855'
+abc='3 hba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad'
+test "$(./accord put "$db" < /dev/null)" = "$empty"
+./accord get "$db" "$empty" > "$tmp/empty"
+test ! -s "$tmp/empty"
+test "$(printf abc | ./accord key -)" = "$abc"
+reject get "$db" "$abc"
+test "$(printf abc | ./accord put "$db")" = "$abc"
+test "$(./accord verify "$db" "$abc" <&-)" = "$abc"
+printf '\000\377\r\n\000\001\012\200' > "$tmp/raw"
+check_file "$tmp/raw"
+printf 'replacement' > "$tmp/raw"
+./accord get "$db" "$actual" > "$tmp/output"
+printf '\000\377\r\n\000\001\012\200' > "$tmp/original"
+cmp "$tmp/original" "$tmp/output"
+
+# Exercise both padding cases and decimal width changes.
+for n in 1 9 10 55 56 57 63 64 65 99 100 119 120 127 128 129 999 1000; do
+    dd if=store.apace of="$tmp/prefix" bs=1 count="$n" 2>/dev/null
+    check_file "$tmp/prefix"
+done
+reject key "$tmp"
+ln -s "$tmp/original" "$tmp/link"
+reject put "$db" "$tmp/link"
+mkfifo "$tmp/fifo"
+reject put "$db" "$tmp/fifo"
+for invalid in '' '3' '../outside' "0$abc" "${abc%?}" "${abc}0" "${abc%?}G" \
+    "3  ${abc#* }" "3 H${abc#*h}" "16777217 ${abc#* }" "3 ${abc#*h}/"; do
+    reject get "$db" "$invalid"
+    grep -q 'invalid object key' "$tmp/error"
+done
+
+# Eight simultaneous creators must all receive the same object. A later
+# duplicate must leave even the inode of that object unchanged.
+race="$tmp/concurrent"
+mkdir "$race"
+target=$(reference store.apace)
+pids=''
+for i in 1 2 3 4 5 6 7 8; do
+    ./accord put "$race" store.apace > "$tmp/result$i" &
+    pids="$pids $!"
+done
+for pid in $pids; do wait "$pid"; done
+for result in "$tmp"/result*; do test "$(cat "$result")" = "$target"; done
+test "$(find "$race/objects" -type f | wc -l)" -eq 1
+ln "$race/objects/$target" "$tmp/pinned"
+test "$(./accord put "$race" store.apace)" = "$target"
+test "$tmp/pinned" -ef "$race/objects/$target"
+./accord get "$race" "$target" > "$tmp/output"
+cmp store.apace "$tmp/output"
+
+# An existing wrong object must never be served, silently replaced or
+# followed through a link. Simulate damage on a disposable store.
+object="$db/objects/$abc"
+chmod 600 "$object"
+printf abd > "$object"
+reject get "$db" "$abc"
+reject verify "$db" "$abc"
+printf abc > "$tmp/abc"
+reject put "$db" "$tmp/abc"
+test "$(cat "$object")" = abd
+printf ab > "$object"
+reject get "$db" "$abc"
+rm "$object"
+ln -s "$tmp/abc" "$object"
+reject get "$db" "$abc"
+reject put "$db" "$tmp/abc"
+test -L "$object"
+rm "$object"
+mkfifo "$object"
+reject get "$db" "$abc"
+reject put "$db" "$tmp/abc"
+rm "$object"
+mkdir "$object"
+reject get "$db" "$abc"
+reject put "$db" "$tmp/abc"
+mkdir "$tmp/bad"
+ln -s "$db/objects" "$tmp/bad/objects"
+reject put "$tmp/bad" store.apace
+reject get "$tmp/bad" "$empty"
+
+# Force a partial staging write. No key or partial object can escape.
+limited="$tmp/limited"
+mkdir "$limited"
+(
+    trap '' XFSZ
+    ulimit -f 1
+    reject put "$limited" store.apace
+    grep -q 'write:' "$tmp/error"
+)
+test "$(find "$limited/objects" -type f | wc -l)" -eq 0
+reject get "$limited" "$target"
+printf invalid > "$limited/objects/.stage-orphan"
+test "$(./accord put "$limited" store.apace)" = "$target"
+reject get "$limited" .stage-orphan
+./accord get "$limited" "$target" > "$tmp/output"
+cmp store.apace "$tmp/output"
+
+# The capacity is inclusive. Never save a truncated prefix on overflow.
+dd if=/dev/zero of="$tmp/full" bs=1048576 count=16 2>/dev/null
+check_file "$tmp/full"
+printf x >> "$tmp/full"
+reject put "$db" "$tmp/full"
+reject key - < "$tmp/full"
+printf 'Object keys, round trips, concurrent writes, corruption, failed writes and limits passed.\n'
+sh docs/fixtures/repository/check.sh

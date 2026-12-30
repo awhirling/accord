@@ -1,0 +1,390 @@
+(apace 0)
+
+(fn @00f33baf1798017faffb271285555ae1
+  (label valid_key)
+  (export)
+  (contract
+    (in (data (array u8 16777292)) (n u32))
+    (out bool)
+    (require (and (le (u32 67) n) (le n (u32 74))))
+    (ensure true))
+  (body
+    (let digits (sub n (u32 66))
+    (let size
+      (loop
+        (value (u32 0))
+        (i (range digits))
+        (let c (at data (add i (u32 2)))
+          (if (and (le 48 c) (le c 57))
+            (next (add (mul value (u32 10)) (convert u32 (sub c 48))))
+            (stop (u32 16777217))))
+        (finish value))
+    (let prefix
+      (and
+        (or (eq digits (u32 1)) (not (eq (at data 2) 48)))
+      (and (eq (at data (add digits (u32 2))) 32) (eq (at data (add digits (u32 3))) 104)))
+      (and
+        (and prefix (le size (u32 16777216)))
+        (loop
+          (ok true)
+          (i (range (u32 64)))
+          (let x (at data (add (add digits (u32 4)) i))
+            (if (or (and (le 48 x) (le x 57)) (and (le 97 x) (le x 102)))
+              (next ok)
+              (stop false)))
+          (finish ok))))))))
+
+(fn @0143af22b398b63bb96239935ec7abe0
+  (label schedule)
+  (export)
+  (contract
+    (in (data (array u8 16777292)) (start u32) (size u32) (total u32) (base u32))
+    (out (array u32 64))
+    (require true)
+    (ensure true))
+  (body
+    (use padded @199e6330121a066e0165de36ca3ea787)
+    (use rotate @96b0bd7d91547457d4a4c34c6dae07df)
+    (use plus @4e485d69b4042668c3b7711a8111a083)
+    (loop
+      (w (fill u32 64 (u32 0)))
+      (i (range 64))
+      (if (le i 15)
+        (let offset (add base (mul (convert u32 i) (u32 4)))
+        (let word
+          (loop
+            (v (u32 0))
+            (j (range (u32 4)))
+            (next (bor (shl v 8) (call padded data start size total (add offset j))))
+            (finish v))
+          (next (put w i word))))
+        (let x (at w (sub i 15))
+        (let y (at w (sub i 2))
+        (let s0 (bxor (bxor (call rotate x 7) (call rotate x 18)) (shr x 3))
+        (let s1 (bxor (bxor (call rotate y 17) (call rotate y 19)) (shr y 10))
+          (next
+            (put w i
+              (call plus (call plus (at w (sub i 16)) s0) (call plus (at w (sub i 7)) s1)))))))))
+      (finish w))))
+
+(fn @15397e761ec2c29ade0a95924a26d192
+  (label initial)
+  (export)
+  (contract (in) (out (array u32 8)) (require true) (ensure true))
+  (body
+    (put
+      (put
+        (put
+          (put
+            (put
+              (put
+                (put (put (fill u32 8 (u32 0)) 0 (u32 1779033703)) 1 (u32 3144134277))
+                2
+                (u32 1013904242))
+              3
+              (u32 2773480762))
+            4
+            (u32 1359893119))
+          5
+          (u32 2600822924))
+        6
+        (u32 528734635))
+      7
+      (u32 1541459225))))
+
+(fn @1810d37566ddd02ffd6336984f57d9d9
+  (label lower_hex)
+  (export)
+  (contract
+    (in (digit u8))
+    (out u8)
+    (require (le digit 15))
+    (ensure (or (and (le 48 result) (le result 57)) (and (le 97 result) (le result 102)))))
+  (body (if (le digit 9) (add 48 digit) (add 87 digit))))
+
+(fn @199e6330121a066e0165de36ca3ea787
+  (label padded)
+  (export)
+  (contract
+    (in (data (array u8 16777292)) (start u32) (size u32) (total u32) (index u32))
+    (out u32)
+    (require (and (le size (u32 16777216)) (gt total index)))
+    (ensure (le result (u32 255))))
+  (body
+    (if (gt size index)
+      (convert u32 (at data (add start index)))
+    (if (eq index size)
+      (u32 128)
+      (let left (sub total index)
+        (if (gt left (u32 4))
+          (u32 0)
+          (band (shr (mul size (u32 8)) (mul (sub left (u32 1)) (u32 8))) (u32 255))))))))
+
+(fn @2f163b669996b2f249767614b96af2c4
+  (label sha256)
+  (export)
+  (contract
+    (in (data (array u8 16777292)) (start u32) (size u32))
+    (out (array u32 8))
+    (require (and (le start (u32 76)) (le size (u32 16777216))))
+    (ensure true))
+  (body
+    (use constants @ca40af2d3490776e6d68578ea71497e8)
+    (use initial @15397e761ec2c29ade0a95924a26d192)
+    (use schedule @0143af22b398b63bb96239935ec7abe0)
+    (use compress @cce2370f49ba32ea37e07f872ada24a2)
+    (let blocks (div (add size (u32 72)) (u32 64))
+    (let total (mul blocks (u32 64))
+    (let k (call constants)
+      (loop
+        (digest (call initial))
+        (i (range blocks))
+        (let w (call schedule data start size total (mul i (u32 64)))
+          (next (call compress digest w k)))
+        (finish digest)))))))
+
+(fn @3f9a0247bd820d75c27b0d5c20e3de91
+  (label main)
+  (export run)
+  (contract
+    (in (data (array u8 16777292)) (used u32))
+    (out (pair u8 (pair (array u8 74) u32)))
+    (require (le used (len data)))
+    (ensure
+      (if (eq (first result) 0)
+        (and (le (u32 67) (second (second result))) (le (second (second result)) (u32 74)))
+        (eq (second (second result)) (u32 0)))))
+  (body
+    (use key_for @fd9648dd74340eb3b918e4a68e36558d)
+    (use valid_key @00f33baf1798017faffb271285555ae1)
+    (use matches @a392a47a1b64815999049c4a7efa82bb)
+    (let op (at data 0)
+    (let n (convert u32 (at data 1))
+    (let start (add n (u32 2))
+    (let reject (pair 1 (pair (fill u8 74 0) (u32 0)))
+      (if (or (gt start used) (gt n (u32 74)))
+        reject
+        (let size (sub used start)
+          (if (gt size (u32 16777216))
+            reject
+          (if (and (eq op 75) (eq n (u32 0)))
+            (pair 0 (call key_for data start size))
+          (if (or (gt (u32 67) n) (not (call valid_key data n)))
+            reject
+          (if (and (eq op 76) (eq size (u32 0)))
+            (pair 0
+              (pair
+                (loop
+                  (bytes (fill u8 74 0))
+                  (i (range n))
+                  (next (put bytes i (at data (add i (u32 2)))))
+                  (finish bytes))
+                n))
+          (if (eq op 86)
+            (let actual (call key_for data start size)
+              (if (call matches data n actual) (pair 0 actual) reject))
+            reject)))))))))))))
+
+(fn @4e485d69b4042668c3b7711a8111a083
+  (label plus)
+  (export)
+  (contract (in (x u32) (y u32)) (out u32) (require true) (ensure true))
+  (body (if (gt y (bnot x)) (sub (sub y (bnot x)) (u32 1)) (add x y))))
+
+(fn @96b0bd7d91547457d4a4c34c6dae07df
+  (label rotate)
+  (export)
+  (contract (in (x u32) (n u8)) (out u32) (require (and (gt n 0) (le n 31))) (ensure true))
+  (body (bor (shr x n) (shl x (sub 32 n)))))
+
+(fn @a392a47a1b64815999049c4a7efa82bb
+  (label matches)
+  (export)
+  (contract
+    (in (data (array u8 16777292)) (n u32) (actual (pair (array u8 74) u32)))
+    (out bool)
+    (require (le n (u32 74)))
+    (ensure true))
+  (body
+    (and
+      (eq n (second actual))
+      (loop
+        (ok true)
+        (i (range n))
+        (if (eq (at data (add (u32 2) i)) (at (first actual) i)) (next ok) (stop false))
+        (finish ok)))))
+
+(fn @ca40af2d3490776e6d68578ea71497e8
+  (label constants)
+  (export)
+  (contract (in) (out (array u32 64)) (require true) (ensure true))
+  (body
+    (let k3
+      (put
+        (put
+          (put (put (fill u32 64 (u32 0)) 0 (u32 1116352408)) 1 (u32 1899447441))
+          2
+          (u32 3049323471))
+        3
+        (u32 3921009573))
+    (let k7
+      (put
+        (put (put (put k3 4 (u32 961987163)) 5 (u32 1508970993)) 6 (u32 2453635748))
+        7
+        (u32 2870763221))
+    (let k11
+      (put
+        (put (put (put k7 8 (u32 3624381080)) 9 (u32 310598401)) 10 (u32 607225278))
+        11
+        (u32 1426881987))
+    (let k15
+      (put
+        (put (put (put k11 12 (u32 1925078388)) 13 (u32 2162078206)) 14 (u32 2614888103))
+        15
+        (u32 3248222580))
+    (let k19
+      (put
+        (put (put (put k15 16 (u32 3835390401)) 17 (u32 4022224774)) 18 (u32 264347078))
+        19
+        (u32 604807628))
+    (let k23
+      (put
+        (put (put (put k19 20 (u32 770255983)) 21 (u32 1249150122)) 22 (u32 1555081692))
+        23
+        (u32 1996064986))
+    (let k27
+      (put
+        (put (put (put k23 24 (u32 2554220882)) 25 (u32 2821834349)) 26 (u32 2952996808))
+        27
+        (u32 3210313671))
+    (let k31
+      (put
+        (put (put (put k27 28 (u32 3336571891)) 29 (u32 3584528711)) 30 (u32 113926993))
+        31
+        (u32 338241895))
+    (let k35
+      (put
+        (put (put (put k31 32 (u32 666307205)) 33 (u32 773529912)) 34 (u32 1294757372))
+        35
+        (u32 1396182291))
+    (let k39
+      (put
+        (put (put (put k35 36 (u32 1695183700)) 37 (u32 1986661051)) 38 (u32 2177026350))
+        39
+        (u32 2456956037))
+    (let k43
+      (put
+        (put (put (put k39 40 (u32 2730485921)) 41 (u32 2820302411)) 42 (u32 3259730800))
+        43
+        (u32 3345764771))
+    (let k47
+      (put
+        (put (put (put k43 44 (u32 3516065817)) 45 (u32 3600352804)) 46 (u32 4094571909))
+        47
+        (u32 275423344))
+    (let k51
+      (put
+        (put (put (put k47 48 (u32 430227734)) 49 (u32 506948616)) 50 (u32 659060556))
+        51
+        (u32 883997877))
+    (let k55
+      (put
+        (put (put (put k51 52 (u32 958139571)) 53 (u32 1322822218)) 54 (u32 1537002063))
+        55
+        (u32 1747873779))
+    (let k59
+      (put
+        (put (put (put k55 56 (u32 1955562222)) 57 (u32 2024104815)) 58 (u32 2227730452))
+        59
+        (u32 2361852424))
+      (put
+        (put (put (put k59 60 (u32 2428436474)) 61 (u32 2756734187)) 62 (u32 3204031479))
+        63
+        (u32 3329325298)))))))))))))))))))
+
+(fn @cce2370f49ba32ea37e07f872ada24a2
+  (label compress)
+  (export)
+  (contract
+    (in (previous (array u32 8)) (w (array u32 64)) (k (array u32 64)))
+    (out (array u32 8))
+    (require true)
+    (ensure true))
+  (body
+    (use rotate @96b0bd7d91547457d4a4c34c6dae07df)
+    (use plus @4e485d69b4042668c3b7711a8111a083)
+    (let mixed
+      (loop
+        (state previous)
+        (i (range 64))
+        (let a (at state 0)
+        (let b (at state 1)
+        (let c (at state 2)
+        (let d (at state 3)
+        (let e (at state 4)
+        (let f (at state 5)
+        (let g (at state 6)
+        (let h (at state 7)
+        (let choose (bxor (band e f) (band (bnot e) g))
+        (let majority (bxor (band a b) (band (bxor a b) c))
+        (let s0 (bxor (bxor (call rotate a 2) (call rotate a 13)) (call rotate a 22))
+        (let s1 (bxor (bxor (call rotate e 6) (call rotate e 11)) (call rotate e 25))
+        (let t1 (call plus (call plus h s1) (call plus choose (call plus (at k i) (at w i))))
+        (let t2 (call plus s0 majority)
+          (next
+            (put
+              (put
+                (put
+                  (put
+                    (put (put (put (put state 0 (call plus t1 t2)) 1 a) 2 b) 3 c)
+                    4
+                    (call plus d t1))
+                  5 e)
+                6 f)
+              7 g))))))))))))))))
+        (finish state))
+      (loop
+        (digest previous)
+        (j (range 8))
+        (next (put digest j (call plus (at previous j) (at mixed j))))
+        (finish digest)))))
+
+(fn @fd9648dd74340eb3b918e4a68e36558d
+  (label key_for)
+  (export)
+  (contract
+    (in (data (array u8 16777292)) (start u32) (size u32))
+    (out (pair (array u8 74) u32))
+    (require (and (le start (u32 76)) (le size (u32 16777216))))
+    (ensure (and (le (u32 67) (second result)) (le (second result) (u32 74)))))
+  (body
+    (use sha256 @2f163b669996b2f249767614b96af2c4)
+    (use lower_hex @1810d37566ddd02ffd6336984f57d9d9)
+    (let digest (call sha256 data start size)
+    (let digits
+      (loop
+        (n size)
+        (i (range (u32 8)))
+        (if (le n (u32 9)) (stop (add i (u32 1))) (next (div n (u32 10))))
+        (finish (u32 8)))
+    (let decimal
+      (loop
+        (s (pair (fill u8 74 0) size))
+        (i (range digits))
+        (let digit (convert u8 (rem (second s) (u32 10)))
+          (next
+            (pair
+              (put (first s) (sub (sub digits i) (u32 1)) (add 48 digit))
+              (div (second s) (u32 10)))))
+        (finish (first s)))
+    (let prefix (put (put decimal digits 32) (add digits (u32 1)) 104)
+    (let text
+      (loop
+        (bytes prefix)
+        (i (range 64))
+        (let word (at digest (div i 8))
+        (let bits (mul (sub 7 (rem i 8)) 4)
+        (let digit (convert u8 (band (shr word bits) (u32 15)))
+          (next (put bytes (add (add digits (u32 2)) (convert u32 i)) (call lower_hex digit))))))
+        (finish bytes))
+      (pair text (add digits (u32 66))))))))))
