@@ -440,7 +440,9 @@
     (use sb_inputs @3d657b7e42570632014cd6436a428aee)
     (use sb_failure @f4c8eca126847da5a17c96aa88922023)
     (use sb_sources @166ea4c4f3adb4cada6b008e675293ff)
+    (use expand_literals @8f2f15fee55e2ada438573d93bd33daa)
     (use project @6ac3bdea7a9f18867a1afbc533cc621a)
+    (use error_reply @9a10df9036100aaecd7dc99e564e3267)
     (use sb_root @6cc5f3279a12b39d40aad52edddded0b)
     (let count (call ac_get pack (u32 0))
       (if (not (call sb_inputs pack count))
@@ -448,12 +450,24 @@
         (let input (call sb_sources pack count)
           (if (gt (second input) (u32 1048576))
             (call sb_failure)
-            (let projection (call project (first input) (second input))
+            (let quoted
+              (loop
+                (found false)
+                (i (range (second input)))
+                (if (eq (at (first input) i) 34) (stop true) (next found))
+                (finish found))
+            (let projection
+              (if quoted
+                (let expanded (call expand_literals (first input) (second input))
+                  (if (eq (first expanded) 0)
+                    (call project (first (second expanded)) (second (second expanded)))
+                    (call error_reply 1)))
+                (call project (first input) (second input)))
               (if (not (eq (first projection) 0))
                 (call sb_failure)
                 (call sb_root dir publish pack count
                   (first (second projection))
-                  (second (second projection)))))))))))
+                  (second (second projection))))))))))))
 
 (fn @443c767d17d905b9dd061c9a69c4954c
   (label sb_large)

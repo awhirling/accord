@@ -15,6 +15,11 @@ author=$tools/lib/apace-author
 work=$(mktemp -d "${TMPDIR:-/tmp}/accord-build.XXXXXXXX")
 trap 'rm -rf "$work"' EXIT
 trap 'exit 1' HUP INT TERM
+if [ ! -f "$tools/lib/expand.apace" ]; then
+    echo 'Build Accord with Apace process tools that support quoted byte arrays.' >&2
+    exit 2
+fi
+"$author" canon "$tools/lib/expand.apace" > "$work/expand"
 for name in store graph compare history; do
     "$author" canon "$root/$name.apace" > "$work/$name"
 done
@@ -24,6 +29,17 @@ done
     printf '(apace 0)\n'
     cat "$tools/lib/library.apace"
     "$here/store.sh" "$work/store"
+    # Use Apace's byte-literal reader at the graph reader's 1 MiB capacity.
+    # The source offset mapper is only needed by interactive authoring tools.
+    sed '
+        1d
+        /(label literal_origin)/d
+        s/(export run)/(export)/
+        s/(label scan)/(label expand_scan)/
+        s/(label space)/(label expand_space)/
+        s/ 4194304)/ 1048576)/g
+        s/(fill u8 4194304 /(fill u8 1048576 /g
+    ' "$work/expand"
     sed '1d;s/(export run)/(export)/' "$work/graph"
     sed '1d;s/(export run)/(export)/' "$work/history"
     sed '1d;s/(export run)/(export)/;s/16777216/8388608/g' "$work/compare"

@@ -16,6 +16,8 @@ Accord saves ordinary file contents as [objects](objects.md) and keeps only thei
 
 The graph stores each part separately. A canonical source file needs only its ordered list of members in the file map. For any other layout Accord also stores the original bytes. Moving a definition or changing just one line ending can change the project key while leaving the graph key unchanged. The root object is saved last. If capture fails, complete objects can remain in the store without a published snapshot key.
 
+Managed sources can use [quoted byte arrays](https://github.com/awhirling/apace/blob/main/apps/author/readme.md#prepare-a-short-byte-array) such as `(bytes 6 "Hi\n")`. Accord expands the literal when building the graph. Switching to the equivalent `fill` and `put` expression changes only the file layout and bytes. `checkout` restores the exact text you saved and `program` emits the expanded expression.
+
 ## Recovery
 
 `verify-snapshot`, `program` and `checkout` all walk the complete set of references, including ordinary files. A missing or damaged object blocks recovery. A valid digest alone cannot establish that an object is a function body or that a particular layout belongs to the selected graph.
@@ -61,7 +63,7 @@ Comparison describes direct changes. It grants no write permission and does not 
 | Project-relative path and component | 4,095 and 255 UTF-8 bytes, subject to filesystem and command line limits |
 | Ordinary file or standalone object | 16 MiB each |
 | Selected file contents, including managed sources | 64 MiB in total, counting each path even when contents repeat |
-| Combined managed source | 1 MiB including one separator byte per source file |
+| Combined managed source | 1 MiB before and after expanding byte literals, including one separator byte per source file |
 | Canonical program, file map, graph or individual source part | 1 MiB each |
 | Combined path bytes, ordinary file keys and original source bytes | 2,076,668 bytes |
 | Graph reader | 131,060 tokens counting atoms, parentheses and separators between source files, 256 nested lists, 128 bytes per atom and 256 bindings per body |
@@ -74,4 +76,4 @@ All limits apply together. A project of small files with long names can fill its
 - [Construction](../src/construct.apace) turns graph parts and file entries into records. [Recovery](../src/recover.apace) follows their keys, reassembles the program and checks the recovered project.
 - [Comparison](../src/diff.apace) prepares verified indexes, [compare.apace](../compare.apace) merges them and [reporting](../src/diff-report.apace) emits text or JSON.
 
-The [planner fixtures](repository-examples.md#replay-the-records) check the published keys and expected changes. The [snapshot](../tests/snapshots.sh) and [comparison](../tests/comparison.sh) tests also split a [record and two functions](../tests/flip.apace) across files, adapted from [Apace's authoring example](https://github.com/awhirling/apace/blob/main/apps/author/tests/flip.draft).
+The [planner fixtures](repository-examples.md#replay-the-records) check the published keys and expected changes. The [byte literal tests](../tests/bytes.sh) cover layout changes, exact recovery and invalid input. The [snapshot](../tests/snapshots.sh) and [comparison](../tests/comparison.sh) tests also split a [record and two functions](../tests/flip.apace) across files, adapted from [Apace's authoring example](https://github.com/awhirling/apace/blob/main/apps/author/tests/flip.draft).

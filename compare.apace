@@ -26,19 +26,30 @@
   (contract
     (in (data (array u8 16777216)) (p u32) (limit u32))
     (out u32)
-    (require (gt limit p))
-    (ensure true))
+    (require (and (gt limit p) (le limit (len data))))
+    (ensure (and (gt result p) (le result limit))))
   (body
     (loop
-      (depth (u32 0))
+      (s (pair (u32 0) (pair false false)))
       (i (range (sub limit p)))
+      (let depth (first s)
+      (let quoted (first (second s))
+      (let escaped (second (second s))
       (let pos (add p i)
       (let c (at data pos)
+        (if escaped
+          (next (pair depth (pair true false)))
+        (if (eq c 34)
+          (next (pair depth (pair (not quoted) false)))
+        (if quoted
+          (next (pair depth (pair true (eq c 92))))
         (if (eq c 40)
-          (next (add depth (u32 1)))
+          (next (pair (add depth (u32 1)) (second s)))
         (if (eq c 41)
-          (if (eq depth (u32 1)) (stop (add pos (u32 1))) (next (sub depth (u32 1))))
-          (next depth)))))
+          (if (le depth (u32 1))
+            (stop (add pos (u32 1)))
+            (next (pair (sub depth (u32 1)) (second s))))
+          (next s)))))))))))
       (finish limit))))
 
 (fn @165b9cbd34cde6db5927d6632195a72d
@@ -134,8 +145,8 @@
     (require true)
     (ensure true))
   (body
-    (use equal_part @6faa9b1ded128f7f1a091771e20a1040)
     (use part_end @1551448e535c2752ed55e96fff1a534f)
+    (use equal_part @6faa9b1ded128f7f1a091771e20a1040)
     (loop
       (s
         (make @c59d28dba424a2689bdfc0b1a0b33eba
@@ -154,20 +165,29 @@
         (if (eq c 0)
           (stop false)
         (if (and (eq c 40) (eq depth (u32 1)))
-          (let advance (add offset (u32 74))
-            (if (call equal_part data (add (field a three) offset) (add (field b three) offset))
+          (let x_end (call part_end data x (field a three))
+          (let y_end (call part_end data y (field b three))
+          (let width (sub x_end x)
+          (let unchanged
+            (call equal_part data (add (field a three) offset) (add (field b three) offset))
+            (if
+              (and unchanged
+                (or
+                  (not (eq width (sub y_end y)))
+                  (loop
+                    (different false)
+                    (i (range width))
+                    (if (eq (at data (add x i)) (at data (add y i)))
+                      (next different)
+                      (stop true))
+                    (finish different))))
+              (stop true)
               (next
                 (make @c59d28dba424a2689bdfc0b1a0b33eba
-                  (x (add x (u32 1)))
-                  (y (add y (u32 1)))
-                  (depth (u32 2))
-                  (offset advance)))
-              (next
-                (make @c59d28dba424a2689bdfc0b1a0b33eba
-                  (x (call part_end data x (field a three)))
-                  (y (call part_end data y (field b three)))
+                  (x x_end)
+                  (y y_end)
                   (depth depth)
-                  (offset advance)))))
+                  (offset (add offset (u32 74))))))))))
           (next
             (make @c59d28dba424a2689bdfc0b1a0b33eba
               (x (add x (u32 1)))
