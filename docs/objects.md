@@ -33,7 +33,7 @@ Use a trusted local store directory with ordinary filesystem semantics for priva
 
 A killed writer can leave a staging file. Accord ignores those names. A read opens the requested object once and verifies the same buffer it will return. Damage blocks that read. A write never repairs damaged bytes in place. Read-only modes help prevent accidental edits, but the local account controls the store and can remove its files. Keep independent backups.
 
-Publication here covers one object. The [history transaction](repository.md#publishing-one-revision) still needs separate durable coordination for revision heads and receipts.
+Publication here covers one object. The [checkpoint catalog](checkpoints.md#storage-and-recovery) publishes the head and receipt together after these objects are durable. Include the hidden checkpoint directories when copying the store.
 
 ## Checks
 

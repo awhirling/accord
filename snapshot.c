@@ -68,49 +68,6 @@ static Bytes project(const Snapshot *s) {
     return out;
 }
 
-static int take(const char **cursor, const char *prefix) {
-    size_t n = strlen(prefix);
-    if (strncmp(*cursor, prefix, n)) return 0;
-    *cursor += n;
-    return 1;
-}
-
-static void expect(const char **cursor, const char *prefix) {
-    if (!take(cursor, prefix)) fail("malformed snapshot record");
-}
-
-static void finish(const char *p) {
-    expect(&p, ")\n");
-    if (*p) fail("trailing data in snapshot record");
-}
-
-static int digit(char c) {
-    if (c >= '0' && c <= '9') return c - '0';
-    if (c >= 'a' && c <= 'f') return c - 'a' + 10;
-    return -1;
-}
-
-static void read_id(const char **cursor, char *id) {
-    const char *p = *cursor;
-    if (*p != '@') fail("expected definition ID");
-    for (int i = 1; i < ID_LEN; i++)
-        if (digit(p[i]) < 0) fail("invalid definition ID");
-    memcpy(id, p, ID_LEN);
-    id[ID_LEN] = 0;
-    *cursor += ID_LEN;
-}
-
-// Read one framed field. The store validates the full key before any lookup.
-static void read_key(const char **cursor, Key key) {
-    const char *start = *cursor, *p = start;
-    while (*p >= '0' && *p <= '9' && p - start < 8) p++;
-    expect(&p, " h");
-    for (int i = 0; i < 64; i++) if (digit(*p++) < 0) fail("invalid object reference");
-    memcpy(key, start, (size_t)(p - start));
-    key[p - start] = 0;
-    *cursor = p;
-}
-
 static void path_atom(Bytes *map, const char *path) {
     static const char hex[] = "0123456789abcdef";
     text(map, "p");
@@ -127,8 +84,8 @@ static char *read_path(const char **cursor) {
     expect(cursor, "p");
     const char *p = *cursor;
     while (*p != ' ') {
-        if (n == PATH_LIMIT || digit(*p) < 0 || digit(p[1]) < 0) fail("invalid path encoding");
-        int c = 16 * digit(*p) + digit(p[1]);
+        if (n == PATH_LIMIT || hex_digit(*p) < 0 || hex_digit(p[1]) < 0) fail("invalid path encoding");
+        int c = 16 * hex_digit(*p) + hex_digit(p[1]);
         if (!c) fail("zero in path");
         path[n++] = (char)c;
         p += 2;
@@ -242,8 +199,8 @@ static void construct(int dir, Snapshot *s) {
     free(graph.p); free(map.p); free(root.p);
 }
 
-static Bytes record(int dir, const char *key, size_t limit) {
-    size_t n = load_object(dir, key, scratch);
+static Bytes record(int dir, const char *key, size_t limit, const char *role) {
+    size_t n = load_object(dir, key, scratch, role);
     if (n > limit || memchr(scratch, 0, n)) fail("invalid record size or embedded zero");
     Bytes copy = {0};
     append(&copy, scratch, n);
@@ -251,7 +208,7 @@ static Bytes record(int dir, const char *key, size_t limit) {
 }
 
 static void load_graph(int dir, const char *key, Snapshot *s) {
-    Bytes graph = record(dir, key, DEF_LIMIT * 128);
+    Bytes graph = record(dir, key, DEF_LIMIT * 128, "graph");
     const char *p = graph.p;
     size_t remaining = PROJECTION_MAX;
     expect(&p, "(graph 0 (apace 0)");
@@ -262,7 +219,7 @@ static void load_graph(int dir, const char *key, Snapshot *s) {
         if (s->def_count && by_id(d - 1, d) >= 0) fail("duplicate or unordered definition");
         s->def_count++;
         expect(&p, " "); read_key(&p, d->key); expect(&p, ")");
-        Bytes def = record(dir, d->key, 512);
+        Bytes def = record(dir, d->key, 512, "definition");
         const char *q = def.p;
         expect(&q, "(definition 0 ");
         int fn = take(&q, "fn");
@@ -274,7 +231,7 @@ static void load_graph(int dir, const char *key, Snapshot *s) {
             const char *tag = tags[i];
             expect(&q, " ("); expect(&q, tag); expect(&q, " ");
             read_key(&q, d->parts[i]); expect(&q, ")");
-            size_t n = load_object(dir, d->parts[i], scratch);
+            size_t n = load_object(dir, d->parts[i], scratch, tags[i]);
             if (n > remaining || memchr(scratch, 0, n)) fail("invalid source part");
             remaining -= n;
             part(d, scratch, n);
@@ -296,7 +253,7 @@ static void load_graph(int dir, const char *key, Snapshot *s) {
 
 static void load_files(int dir, const char *key, Snapshot *s, int checkout) {
     size_t member_count = 0;
-    Bytes map = record(dir, key, MAX_BYTES), expected = {0};
+    Bytes map = record(dir, key, MAX_BYTES, "file map"), expected = {0};
     const char *p = map.p;
     size_t remaining = PROJECT_LIMIT;
     expect(&p, "(files 0");
@@ -329,7 +286,7 @@ static void load_files(int dir, const char *key, Snapshot *s, int checkout) {
             else {
                 e->verbatim = 1;
                 expect(&p, "(verbatim "); read_key(&p, e->key); expect(&p, ")");
-                e->contents = record(dir, e->key, SOURCE_MAX);
+                e->contents = record(dir, e->key, SOURCE_MAX, "verbatim source");
                 if (equal(e->contents, rendered)) fail("redundant verbatim layout");
                 free(rendered.p);
             }
@@ -339,7 +296,7 @@ static void load_files(int dir, const char *key, Snapshot *s, int checkout) {
             e->executable = take(&p, " executable ");
             if (!e->executable) expect(&p, " plain ");
             read_key(&p, e->key);
-            size_t n = load_object(dir, e->key, scratch);
+            size_t n = load_object(dir, e->key, scratch, "file");
             if (n > remaining) fail("snapshot exceeds project capacity");
             if (checkout) append(&e->contents, scratch, n);
             remaining -= n;
@@ -359,7 +316,7 @@ static void load_files(int dir, const char *key, Snapshot *s, int checkout) {
 }
 
 static void reconstruct(int dir, const char *key, Snapshot *s, int checkout) {
-    Bytes root = record(dir, key, 256);
+    Bytes root = record(dir, key, 256, "snapshot");
     const char *p = root.p;
     Key graph, map;
     expect(&p, "(snapshot 0 (graph "); read_key(&p, graph);
@@ -377,7 +334,7 @@ static Snapshot *allocate_snapshot(void) {
     return s;
 }
 
-static void release(Snapshot *s) {
+void release_snapshot(Snapshot *s) {
     for (size_t i = 0; i < s->file_count; i++) {
         free(s->files[i].contents.p);
         free(s->files[i].path);
@@ -387,6 +344,12 @@ static void release(Snapshot *s) {
         free(s->defs[i].projection.p);
     }
     free(s);
+}
+
+Snapshot *read_snapshot(int dir, const char *key) {
+    Snapshot *s = allocate_snapshot();
+    reconstruct(dir, key, s, 0);
+    return s;
 }
 
 void snapshot_command(int argc, char **argv) {
@@ -414,11 +377,10 @@ void snapshot_command(int argc, char **argv) {
     if (!strcmp(op, "diff")) {
         Snapshot *after = s;
         if (strcmp(argv[2], argv[3])) {
-            after = allocate_snapshot();
-            reconstruct(dir, argv[3], after, 0);
+            after = read_snapshot(dir, argv[3]);
         }
         compare_snapshots(s, after, argc == 5);
-        if (after != s) release(after);
+        if (after != s) release_snapshot(after);
     } else if (checkout) {
         materialize(dir, argv[3], s->files, s->file_count);
     } else if (!strcmp(op, "program")) {
@@ -430,5 +392,5 @@ void snapshot_command(int argc, char **argv) {
         send_all(STDOUT_FILENO, "\n", 1);
     }
     close(dir);
-    release(s);
+    release_snapshot(s);
 }

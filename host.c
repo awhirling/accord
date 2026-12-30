@@ -19,18 +19,20 @@
 static const char *graph;
 static const char *worker;
 static const char *comparison;
+static const char *history;
 static const char *reading;
+static const char *role;
 extern char **environ;
 
 _Noreturn void fail(const char *message) {
     fprintf(stderr, "accord: %s\n", message);
-    if (reading) fprintf(stderr, "While reading %s\n", reading);
+    if (reading) fprintf(stderr, "While reading %s %s\n", role, reading);
     exit(1);
 }
 
 _Noreturn void io_error(const char *action) {
     fprintf(stderr, "accord: %s: %s\n", action, strerror(errno));
-    if (reading) fprintf(stderr, "While reading %s\n", reading);
+    if (reading) fprintf(stderr, "While reading %s %s\n", role, reading);
     exit(1);
 }
 
@@ -126,6 +128,13 @@ size_t compare_rows(const char *data, size_t size, unsigned char *out, size_t ca
     return exchange(comparison, NULL, 0, data, size, (char *)out, capacity);
 }
 
+int history_decision(const void *data, size_t size) {
+    char reply[2];
+    if (exchange(history, NULL, 0, data, size, reply, sizeof reply) != 1)
+        fail("invalid history response");
+    return (unsigned char)reply[0];
+}
+
 static void run(char op, const char *key, const void *bytes, size_t size, char *reply) {
     size_t len = strlen(key);
     if (len > MAX_KEY) fail("invalid object key");
@@ -139,13 +148,17 @@ static void run(char op, const char *key, const void *bytes, size_t size, char *
     reply[n] = 0;
 }
 
-int objects(const char *root, int create) {
+static int open_objects(const char *root, int create, int optional) {
     int flags = O_DIRECTORY | O_RDONLY | O_NOFOLLOW | O_CLOEXEC;
     int parent = open(root, flags);
     if (parent < 0) io_error("open store directory");
     if (create && mkdirat(parent, "objects", 0700) && errno != EEXIST)
         io_error("create objects directory");
     int dir = openat(parent, "objects", flags);
+    if (dir < 0 && optional && errno == ENOENT) {
+        close(parent);
+        return -1;
+    }
     if (dir < 0) io_error("open objects directory");
     struct stat st;
     if (fstat(dir, &st)) io_error("inspect objects directory");
@@ -154,6 +167,14 @@ int objects(const char *root, int create) {
     if (create && fsync(parent)) io_error("sync store directory");
     close(parent);
     return dir;
+}
+
+int objects(const char *root, int create) {
+    return open_objects(root, create, 0);
+}
+
+int existing_objects(const char *root) {
+    return open_objects(root, 0, 1);
 }
 
 static size_t read_object(int dir, const char *name, void *bytes) {
@@ -215,29 +236,89 @@ void save_object(int dir, const void *bytes, size_t size, Key key) {
     publish(dir, key, bytes, size);
 }
 
-size_t load_object(int dir, const char *key, void *bytes) {
+// During one history replay, retain verified immutable inputs shared across
+// revisions. A collision or full buffer just causes another verified read.
+typedef struct {
+    Key key;
+    size_t offset, size;
+} Held;
+
+enum { SLOTS = 4096 };
+static struct {
+    int dir;
+    Held slots[SLOTS];
+    size_t used;
+    unsigned char data[MAX_BYTES];
+} *held;
+
+void hold_objects(int dir) {
+    held = calloc(1, sizeof *held);
+    if (held) held->dir = dir;
+}
+
+void release_objects(void) {
+    free(held);
+    held = NULL;
+}
+
+size_t load_object(int dir, const char *key, void *bytes, const char *expected) {
+    Held *slot = NULL;
+    if (held && dir == held->dir) {
+        unsigned index = 0;
+        for (const char *p = key; *p; p++) index = index * 31 + (unsigned char)*p;
+        slot = &held->slots[index % SLOTS];
+        if (*slot->key && !strcmp(slot->key, key)) {
+            memcpy(bytes, held->data + slot->offset, slot->size);
+            return slot->size;
+        }
+    }
     Key name, checked;
     run('L', key, NULL, 0, name);
     reading = name;
+    role = expected;
     size_t size = read_object(dir, name, bytes);
     run('V', name, bytes, size, checked);
     reading = NULL;
+    if (slot && size <= MAX_BYTES - held->used) {
+        strcpy(slot->key, name);
+        slot->offset = held->used;
+        slot->size = size;
+        memcpy(held->data + held->used, bytes, size);
+        held->used += size;
+    }
+    return size;
+}
+
+size_t input_bytes(const char *path, void *bytes) {
+    int fd = STDIN_FILENO;
+    if (path && strcmp(path, "-")) {
+        fd = open(path, O_RDONLY | O_NOFOLLOW | O_CLOEXEC | O_NONBLOCK);
+        if (fd < 0) io_error("open input");
+        struct stat st;
+        if (fstat(fd, &st)) io_error("inspect input");
+        if (!S_ISREG(st.st_mode)) fail("expected a regular input file or stdin");
+    }
+    size_t size = capture(fd, bytes, MAX_BYTES + 1);
+    if (fd != STDIN_FILENO && close(fd)) io_error("close input");
+    if (size > MAX_BYTES) fail("object exceeds the 16 MiB limit");
     return size;
 }
 
 int main(int argc, char **argv) {
-    if (argc < 5) goto usage;
+    if (argc < 6) goto usage;
     graph = argv[1];
     worker = argv[2];
     comparison = argv[3];
-    argv += 4;
-    argc -= 4;
+    history = argv[4];
+    argv += 5;
+    argc -= 5;
     const char *op = argv[0];
     int put = !strcmp(op, "put"), get = !strcmp(op, "get");
     int key = !strcmp(op, "key"), verify = !strcmp(op, "verify");
     umask(077);
     signal(SIGPIPE, SIG_IGN);
     if (atexit(discard)) fail("cannot register staging cleanup");
+    if (history_command(argc, argv)) return 0;
     if ((!strcmp(op, "snapshot") && argc >= 3 && (argc - 3) % 2 == 0) ||
         (!strcmp(op, "diff") && (argc == 4 || (argc == 5 && !strcmp(argv[4], "--json")))) ||
         (!strcmp(op, "checkout") && argc == 4) ||
@@ -252,18 +333,7 @@ int main(int argc, char **argv) {
     char name[MAX_KEY + 1];
     size_t size;
     if (key || put) {
-        const char *path = argv[put ? 2 : 1];
-        int fd = STDIN_FILENO;
-        if (path && strcmp(path, "-")) {
-            fd = open(path, O_RDONLY | O_NOFOLLOW | O_CLOEXEC | O_NONBLOCK);
-            if (fd < 0) io_error("open input");
-            struct stat st;
-            if (fstat(fd, &st)) io_error("inspect input");
-            if (!S_ISREG(st.st_mode)) fail("expected a regular input file or stdin");
-        }
-        size = capture(fd, bytes, MAX_BYTES + 1);
-        if (fd != STDIN_FILENO && close(fd)) io_error("close input");
-        if (size > MAX_BYTES) fail("object exceeds the 16 MiB limit");
+        size = input_bytes(argv[put ? 2 : 1], bytes);
         if (put) {
             int dir = objects(argv[1], 1);
             save_object(dir, bytes, size, name);
@@ -271,7 +341,7 @@ int main(int argc, char **argv) {
         } else object_key(bytes, size, name);
     } else {
         int dir = objects(argv[1], 0);
-        size = load_object(dir, argv[2], bytes);
+        size = load_object(dir, argv[2], bytes, "object");
         close(dir);
         strcpy(name, argv[2]);
     }
@@ -292,6 +362,12 @@ usage:
           "       accord verify-snapshot STORE 'KEY'\n"
           "       accord diff STORE 'BEFORE' 'AFTER' [--json]\n"
           "       accord program STORE 'KEY'\n"
+          "       accord id\n"
+          "       accord checkpoint STORE PROJECT 'SNAPSHOT' --parent 'REVISION'|none --author ID --event ID [--note FILE|-]\n"
+          "       accord restore STORE PROJECT 'TARGET' --parent 'REVISION' --author ID --event ID [--note FILE|-]\n"
+          "       accord head|log STORE PROJECT\n"
+          "       accord receipt STORE PROJECT EVENT\n"
+          "       accord resolve STORE PROJECT 'REVISION'\n"
           "       accord checkout STORE 'KEY' DEST\n", stderr);
     return 2;
 }

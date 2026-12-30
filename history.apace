@@ -1,0 +1,93 @@
+(apace 0)
+
+(fn @3ba784b9558a5009ec77a60534773e8b
+  (label decide)
+  (export)
+  (contract
+    (in (data (array u8 2875)) (used u32))
+    (out u8)
+    (require (le used (len data)))
+    (ensure (le result 10)))
+  (body
+    (use equal @c1b78a8b7d9eab888d9bf97ca28ea801)
+    (use identities @d42669bdb284375dd88394dfe3a69df5)
+    (if (or (gt (u32 827) used) (gt (at data (u32 300)) 1))
+      10
+    (if (not (eq (at data (u32 451)) 0))
+      (if (call equal data (u32 0) (u32 301) (u32 301)) 5 6)
+    (if (not (call equal data (u32 0) (u32 602) (u32 75)))
+      7
+      (let restore (eq (at data (u32 300)) 1)
+      (let first_entry (eq (at data (u32 602)) 0)
+        (if
+          (and restore
+            (or first_entry
+            (or (eq (at data (u32 752)) 0) (call equal data (u32 75) (u32 602) (u32 75)))))
+          0
+          (let error (call identities data used restore)
+            (if (not (eq error 0))
+              error
+            (if first_entry 1
+            (if (call equal data (if restore (u32 752) (u32 75)) (u32 677) (u32 75))
+              4
+            (if restore 3 2)))))))))))))
+
+(fn @673a79bbec9b7aa29d1f094eb1231105
+  (label history)
+  (export run)
+  (contract
+    (in (data (array u8 2875)) (used u32))
+    (out (pair u8 (pair (array u8 1) u32)))
+    (require (le used (len data)))
+    (ensure (eq (second (second result)) (u32 1))))
+  (body
+    (use decide @3ba784b9558a5009ec77a60534773e8b)
+    (pair 0 (pair (fill u8 1 (call decide data used)) (u32 1)))))
+
+(fn @c1b78a8b7d9eab888d9bf97ca28ea801
+  (label equal)
+  (export)
+  (contract
+    (in (data (array u8 2875)) (left u32) (right u32) (width u32))
+    (out bool)
+    (require
+      (and
+        (le width (len data))
+      (and (le left (sub (len data) width)) (le right (sub (len data) width)))))
+    (ensure true))
+  (body
+    (loop
+      (ok true)
+      (i (range width))
+      (if (eq (at data (add left i)) (at data (add right i))) (next ok) (stop false))
+      (finish ok))))
+
+(fn @d42669bdb284375dd88394dfe3a69df5
+  (label identities)
+  (export)
+  (contract
+    (in (data (array u8 2875)) (used u32) (restore bool))
+    (out u8)
+    (require (and (le (u32 827) used) (le used (len data))))
+    (ensure (le result 10)))
+  (body
+    (loop
+      (ok 0)
+      (i (range (u32 1024)))
+      (let pos (add (u32 827) (mul i (u32 2)))
+        (if (eq pos used)
+          (stop 0)
+        (if (le used (add pos (u32 1)))
+          (stop 10)
+          (let prior (at data pos)
+          (let kind (at data (add pos (u32 1)))
+            (if (or (gt prior 4) (or (eq kind 0) (gt kind 2)))
+              (stop 10)
+            (if (and (gt prior 2) (not restore))
+              (stop 9)
+            (if (and restore (eq prior 0))
+              (stop 8)
+            (if (and (not (eq prior 0)) (not (eq kind (if (gt prior 2) (sub prior 2) prior))))
+              (stop 8)
+              (next ok))))))))))
+      (finish ok))))

@@ -2,8 +2,9 @@
 set -eu
 here=$(CDPATH='' cd -P "$(dirname "$0")" && pwd)
 if [ ! -x "$here/.build/graph" ] || [ ! -x "$here/.build/host" ] ||
-   [ ! -x "$here/.build/store" ] || [ ! -x "$here/.build/compare" ]; then
+   [ ! -x "$here/.build/store" ] || [ ! -x "$here/.build/compare" ] ||
+   [ ! -x "$here/.build/history" ]; then
     echo "Build Accord first with ./build.sh PATH_TO_COMPILER_B" >&2
     exit 1
 fi
-exec "$here/.build/host" "$here/.build/graph" "$here/.build/store" "$here/.build/compare" "$@"
+exec "$here/.build/host" "$here/.build/graph" "$here/.build/store" "$here/.build/compare" "$here/.build/history" "$@"

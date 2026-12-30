@@ -60,9 +60,13 @@ static int same_version(struct stat a, struct stat b) {
            x.tv_sec == y.tv_sec && x.tv_nsec == y.tv_nsec;
 }
 
-// Never select the object directory, even through a different root spelling.
+// Protect both the object directory and its private catalog directories,
+// even when a caller selects a catalog directory directly as a root.
 static void outside_store(int dir, int store) {
-    if (same_file(metadata(dir), metadata(store))) fail("object storage is outside the project");
+    struct stat parent, objects = metadata(store);
+    if (fstatat(dir, "..", &parent, 0)) io_error("inspect project parent");
+    if (same_file(metadata(dir), objects) || same_file(parent, objects))
+        fail("object storage is outside the project");
 }
 
 // Check the actual directory entry, including on a case-insensitive or

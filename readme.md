@@ -2,7 +2,7 @@
 
 Accord is a local version control system under development for [Apace](https://github.com/awhirling/apace) projects. The goal is for people and agents to work from independent snapshots and combine verified changes without managing branches by hand.
 
-**Accord can save, compare and recover project snapshots.** Each snapshot combines an Apace program with its source layout and ordinary files. Keep the returned key to recover that exact project offline. Revision history and verified acceptance are still [designs](docs/repository.md#revision-history).
+**Accord can save, compare and recover project snapshots and keep local checkpoint history.** Each snapshot combines an Apace program with its source layout and ordinary files. Checkpoints let you revisit an earlier version or restore it as a new revision. [Verified acceptance](docs/repository.md#revision-history) is still a design.
 
 ## Build
 
@@ -53,6 +53,25 @@ next=$(./accord snapshot "$store" "$store/recovered" --source store.apace --file
 ```
 
 This prints `~ file "readme.md" bytes`. An Apace body edit also names the function and its stable ID. Use [`--json`](docs/snapshots.md#comparison) for the old and new keys of each changed part, file details and ordered source members.
+
+## Keep local history
+
+Start a project with the two snapshots from the example above. Keep the project and author IDs for future sessions. Choose a fresh event before each new save.
+
+```sh
+project=$(./accord id)
+author=$(./accord id)
+event=$(./accord id)
+./accord checkpoint "$store" "$project" "$snapshot" --parent none --author "$author" --event "$event"
+first=$(./accord head "$store" "$project")
+
+edit=$(./accord id)
+printf 'Update the guide.\n' | ./accord checkpoint "$store" "$project" "$next" \
+    --parent "$first" --author "$author" --event "$edit" --note -
+./accord log "$store" "$project"
+```
+
+Each save checks the revision you started from. If you lose the reply, use `./accord receipt "$store" "$project" "$edit"`. See [local checkpoints](docs/checkpoints.md) for retries, restore and offline recovery.
 
 ## Store and recover a file
 

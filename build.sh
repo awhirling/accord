@@ -14,7 +14,7 @@ tmp=$(mktemp -d "$out/build.XXXXXXXX")
 trap 'rm -rf "$tmp"' EXIT
 trap 'exit 1' HUP INT TERM
 
-for unit in store graph compare; do
+for unit in store graph compare history; do
     # apace-author format starts each top-level list in column one.
     awk '
         /^\(/ && length(record) { print record; record = "" }
@@ -36,8 +36,10 @@ for unit in store graph compare; do
     esac
 done
 "${CC:-cc}" -std=c11 -O2 -Wall -Wextra -Werror "$here/host.c" "$here/snapshot.c" \
+    "$here/record.c" "$here/catalog.c" "$here/history.c" \
     "$here/compare.c" "$here/files.c" -o "$tmp/host"
-chmod 700 "$tmp/graph" "$tmp/store" "$tmp/compare" "$tmp/host"
+chmod 700 "$tmp/graph" "$tmp/store" "$tmp/compare" "$tmp/history" "$tmp/host"
+mv "$tmp/history" "$out/history"
 mv "$tmp/compare" "$out/compare"
 mv "$tmp/graph" "$out/graph"
 mv "$tmp/store" "$out/store"

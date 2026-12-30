@@ -171,3 +171,36 @@ if ./accord checkout "$db" "$mixed" "$root" 2> "$work/error"; then exit 1; fi
 grep -q 'disagrees with graph' "$work/error"
 test ! -e "$root"
 printf 'All four planner snapshots reconstructed and compared from their keys.\n'
+
+# Publish the actual history in the independent store. Match every byte
+# of the fixture, including the LF at the end of each intent note.
+publish() {
+    event=$(printf '@%032d' "$2")
+    actor=$(printf '@%032d' "$5")
+    printf '%s\n' "$7" | ./accord "$6" "$db" "$project" "$4" --event "$event" \
+        --author "$actor" --parent "$3" --note - > "$work/receipt"
+    test "$(./accord head "$db" "$project")" = "$(key "$1")"
+    ./accord get "$db" "$(key "$1")" > "$work/revision"
+    cmp "$work/$1" "$work/revision"
+}
+r0=$(key r0)
+r1=$(key r1)
+r2=$(key r2)
+r3=$(key r3)
+publish r0 10 none "$s0" 2 checkpoint 'Start the planner.'
+publish r1 11 "$r0" "$s1" 3 checkpoint 'Remove the redundant guard.'
+publish r2 12 "$r1" "$s2" 2 checkpoint 'Change one probe byte.'
+publish r3 13 "$r2" "$r0" 2 restore 'Restore the starting project.'
+test "$(./accord resolve "$db" "$project" "$r1")" = "$s1"
+test "$(./accord resolve "$db" "$project" "$r2")" = "$s2"
+test "$(./accord resolve "$db" "$project" "$r3")" = "$s0"
+event=$(printf '@%032d' 12)
+printf 'Change one probe byte.\n' | ./accord checkpoint "$db" "$project" "$s2" --parent "$r1" \
+    --event "$event" --author "$actor" --note - > "$work/retry"
+test "$(cat "$work/retry")" = \
+    "{\"event\":\"$event\",\"status\":\"committed\",\"revision\":\"$r2\",\"snapshot\":\"$s2\",\"head\":\"$r3\"}"
+if ./accord checkpoint "$db" "$project" "$s1" --event "$(printf '@%032d' 14)" \
+    --author "$actor" --parent "$r0" > "$work/stale" 2> "$work/error"; then exit 1; fi
+test ! -s "$work/stale"
+grep -q 'stale parent' "$work/error"
+printf 'Published planner checkpoints and restore match all four revision keys.\n'

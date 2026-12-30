@@ -57,13 +57,15 @@ After [building Accord](../readme.md#build), run from the repository root.
 sh docs/fixtures/repository/check.sh
 ```
 
-The driver reconstructs both programs from parts, rebuilds every reference in a temporary object store and checks the two final keys. In a second empty store it captures S0, S1, S2 and Sp with [the snapshot commands](snapshots.md), checks their exact keys and deletes the working files. It recovers each tree and compares both the original bytes and the canonical program. It checks the [comparison reports](snapshots.md#comparison) for the body edit, probe change, restore and alternative layout. A deliberately mismatched G1 and Fp must fail before checkout or comparison. Revision records are still fixtures.
+The driver reconstructs both programs from parts, rebuilds every reference in a temporary object store and checks the two final keys. In a second empty store it captures S0, S1, S2 and Sp with [the snapshot commands](snapshots.md), checks their exact keys and deletes the working files. It recovers each tree and compares both the original bytes and the canonical program. It checks the [comparison reports](snapshots.md#comparison) for the body edit, probe change, restore and alternative layout. A deliberately mismatched G1 and Fp must fail before checkout or comparison.
+
+The driver then [publishes checkpoints](checkpoints.md) R0 through R3, checking each revision against the exact fixture bytes. Retrying R2 must return R2 and identify R3 as current. An edit still based on R0 must fail.
 
 To also reproduce edit A under an issued task and check the stale focus, set `APACE_ROOT` to an Apace checkout with [apace-author](https://github.com/awhirling/apace/blob/main/apps/author/readme.md) built with `issue` and `propose` support. These examples make no behavioral claim.
 
 ## Tests for the first store
 
-The record fixture checks the encoding. A durable implementation must also pass these cases.
+The record fixture checks the encoding. The [history](../tests/history.sh) and [interruption](../tests/recovery.sh) suites exercise these cases with disposable local stores.
 
 | Exercise | Required observation |
 |---|---|

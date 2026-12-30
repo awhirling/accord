@@ -145,3 +145,5 @@ printf 'Object keys, round trips, concurrent writes, corruption, failed writes a
 sh docs/fixtures/repository/check.sh
 sh tests/snapshots.sh
 sh tests/comparison.sh
+sh tests/history.sh
+sh tests/recovery.sh
