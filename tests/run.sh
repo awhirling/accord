@@ -164,7 +164,24 @@ sh tests/projects.sh .build/accord "$tmp/all.apace" "$tools"
 mkdir "$tmp/stream"
 cp "$tools/lib/author" "$tmp/stream/author"
 cp "$tools/b" "$tmp/stream/compiler"
-APACE_AUTHOR_BUILD="$tmp/stream" "$tools/lib/apace-author" build store.apace "$tmp/stream/store"
+(
+    export APACE_AUTHOR_BUILD="$tmp/stream"
+    author=$tools/lib/apace-author
+    "$author" build store.apace "$tmp/stream/store"
+    # Replace the CLI entry in a private draft. Compare the actual helper
+    # with repeated division, including zero and the largest allowed file.
+    "$author" focus "$tmp/all.apace" fs_key_length > "$tmp/focus"
+    base=$(awk 'NR == 1 {print $2}' "$tmp/focus")
+    {
+        printf '(change %s\n' "$base"
+        cat tests/key-parts.edit
+        printf ')\n'
+    } > "$tmp/proposal"
+    "$author" change "$tmp/all.apace" < "$tmp/proposal" > "$tmp/keys.apace"
+    "$author" build "$tmp/keys.apace" "$tmp/stream/keys"
+    "$tmp/stream/keys" < /dev/null
+    echo 'All 16,777,217 file sizes and 256 character encodings passed.'
+)
 # Exercise the Apace batch reader directly at its row limit.
 empty_key=$(./accord key </dev/null)
 printf '\000\000\000\000\103%s' "$empty_key" > "$tmp/row"

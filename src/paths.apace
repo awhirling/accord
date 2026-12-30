@@ -19,13 +19,32 @@
     (in (n u32))
     (out u32)
     (require (le n (u32 16777216)))
-    (ensure (and (le (u32 67) result) (le result (u32 74)))))
+    (ensure
+      (and
+        (le (u32 67) result)
+      (and
+        (le result (u32 74))
+      (and
+        (eq (le result (u32 67)) (le n (u32 9)))
+      (and
+        (eq (le result (u32 68)) (le n (u32 99)))
+      (and
+        (eq (le result (u32 69)) (le n (u32 999)))
+      (and
+        (eq (le result (u32 70)) (le n (u32 9999)))
+      (and
+        (eq (le result (u32 71)) (le n (u32 99999)))
+      (and
+        (eq (le result (u32 72)) (le n (u32 999999)))
+        (eq (le result (u32 73)) (le n (u32 9999999)))))))))))))
   (body
-    (loop
-      (rest n)
-      (i (range (u32 8)))
-      (if (le rest (u32 9)) (stop (add (u32 67) i)) (next (div rest (u32 10))))
-      (finish (u32 74)))))
+    (if (gt (u32 10000) n)
+      (if (gt (u32 100) n)
+        (if (gt (u32 10) n) (u32 67) (u32 68))
+      (if (gt (u32 1000) n) (u32 69) (u32 70)))
+    (if (gt (u32 1000000) n)
+      (if (gt (u32 100000) n) (u32 71) (u32 72))
+    (if (gt (u32 10000000) n) (u32 73) (u32 74))))))
 
 (fn @0b97adb48bee4b0dda86bc3d5789593f
   (label fs_order)

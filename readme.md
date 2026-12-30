@@ -135,6 +135,14 @@ To check an upgrade with two existing builds, run [the compatibility tests](test
 ./tests/compatibility.sh /path/to/previous/accord .build/accord
 ```
 
+The standard suite [compares the length calculation](tests/key-parts.edit) with repeated division for every allowed file size. With `apace-author` on your path, you can also check its contract and the two hexadecimal conversions directly.
+
+```sh
+for name in fs_key_length ac_digit ac_hex; do
+    ./build.sh --source | apace-author scalar - "$name"
+done
+```
+
 Run `./tests/assets.sh .build/accord` and `./tests/long.sh .build/accord` for the larger file and history cases. The history test needs a working private cache. The test suites use `sha256sum` or `shasum`.
 
 - [Object storage](docs/objects.md) describes identity, publication and failure handling.

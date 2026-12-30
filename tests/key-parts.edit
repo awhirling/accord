@@ -1,0 +1,36 @@
+ (set ac_main (export))
+ (add (fn decimal_width (export)
+    (contract (in (n u32)) (out u32)
+      (require (le n (u32 16777216)))
+      (ensure (and (le (u32 67) result) (le result (u32 74)))))
+    (body
+      (loop
+        (rest n)
+        (i (range (u32 8)))
+        (if (le rest (u32 9)) (stop (add (u32 67) i)) (next (div rest (u32 10))))
+        (finish (u32 74))))))
+ (add (fn round_trip_hex (export)
+    (contract (in (code u8)) (out bool) (require true) (ensure true))
+    (body
+      (let numeric (or (and (le 48 code) (le code 57))
+                       (and (le 97 code) (le code 102)))
+      (let encoded (call ac_digit code)
+      (let decoded (call ac_hex code)
+        (and (if numeric (and (le decoded 15) (eq (call ac_digit decoded) code))
+                         (eq decoded 255))
+             (if (le code 15) (eq (call ac_hex encoded) code) (eq encoded 255)))))))))
+ (add (fn length_tests (export run)
+   (contract
+     (in (input (array u8 0)) (used u32))
+     (out (pair u8 (pair (array u8 0) u32)))
+     (require true) (ensure true))
+   (body
+     (let valid_hex
+        (loop (ok true) (i (range (u32 256)))
+          (if (call round_trip_hex (convert u8 i)) (next ok) (stop false))
+          (finish ok))
+     (let valid_length
+        (loop (ok true) (n (range (u32 16777217)))
+          (if (eq (call fs_key_length n) (call decimal_width n)) (next ok) (stop false))
+          (finish ok))
+       (pair (if valid_hex (if valid_length 0 1) 2) (pair input (u32 0))))))))

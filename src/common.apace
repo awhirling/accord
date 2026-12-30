@@ -114,7 +114,17 @@
 (fn @5fd6c8efe6c0985c0bf3a4edf718958c
   (label ac_hex)
   (export)
-  (contract (in (c u8)) (out u8) (require true) (ensure true))
+  (contract
+    (in (c u8))
+    (out u8)
+    (require true)
+    (ensure
+      (let low (band c 15)
+      (let high (shr c 4)
+        (eq result
+          (if (and (eq high 3) (le low 9))
+            low
+          (if (and (eq high 6) (and (gt low 0) (le low 6))) (add low 9) 255)))))))
   (body
     (if (and (le 48 c) (le c 57)) (sub c 48) (if (and (le 97 c) (le c 102)) (sub c 87) 255))))
 
@@ -197,7 +207,11 @@
 (fn @817c4e902aa7ffe883faaa1b8894d956
   (label ac_digit)
   (export)
-  (contract (in (d u8)) (out u8) (require true) (ensure true))
+  (contract
+    (in (d u8))
+    (out u8)
+    (require true)
+    (ensure (eq result (if (le d 15) (add d (if (le d 9) 48 87)) 255))))
   (body (if (le d 9) (add 48 d) (if (le d 15) (add 87 d) 255))))
 
 (fn @9cc677aa87ad5f5942c1a437bdd55c00
