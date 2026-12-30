@@ -1,6 +1,6 @@
 # Accord · Repository design
 
-Design for local version control. [Snapshot commands](snapshots.md) implement the storage and reconstruction rules below. The [worked history](repository-examples.md) follows the write planner, a guide and a binary asset through an edit and a restore.
+Design for local version control. [Snapshot commands](snapshots.md) implement storage, reconstruction and comparison. The [worked history](repository-examples.md) follows the write planner, a guide and a binary asset through an edit and a restore.
 
 **A task needs to recover the project it started from, even after other people have changed it.** Keep the contents and the events that selected them separately. Restoring Monday's project on Friday yields Monday's bytes and a new entry in Friday's history. A proposal prepared against Monday's head must still notice the intervening work.
 
@@ -86,7 +86,7 @@ Materialize into an empty private destination. Check the destination's path rule
 
 ### Comparing two snapshots
 
-Return two views of the same change.
+[`accord diff`](snapshots.md#comparison) returns two views of the same change. Acceptance will separately need to check the consequences for callers and task scope.
 
 1. **Program.** Join by stable ID. Report creation, removal or changed parts with both keys. For equal definition keys skip all part comparisons. Recompute affected checks from the [dependency rules](https://github.com/awhirling/apace/blob/main/docs/verification.md#incremental-checking). An unchanged caller can need a new check.
 2. **Files.** Join by exact path. Show added and removed paths, role, mode, membership, layout and materialized byte changes. A move of an ordinary file is a removal and an addition. Matching bytes can suggest a move for display. They grant no write permission at the destination.
@@ -152,4 +152,4 @@ After interruption, recover the old complete state or the new complete state. Ob
 
 ## First implementation boundary
 
-The [immutable object store](objects.md) holds the [planner vectors](repository-examples.md). Accord constructs and reconstructs snapshots by key. Comparison and local checkpoint history come next. Require offline reconstruction, comparison, restore and interrupted publication tests before entrusting the store with accepted work. Then add the protected decision path and automatic integration. Synchronization, distributed histories, storage compaction and optional Git interchange can follow independently. No existing checkout needs to migrate to exercise these rules.
+The [immutable object store](objects.md) holds the [planner vectors](repository-examples.md). Accord constructs, reconstructs and compares snapshots by key. Local checkpoint history comes next. Require offline reconstruction, comparison, restore and interrupted publication tests before entrusting the store with accepted work. Then add the protected decision path and automatic integration. Synchronization, distributed histories, storage compaction and optional Git interchange can follow independently. No existing checkout needs to migrate to exercise these rules.

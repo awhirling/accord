@@ -144,3 +144,4 @@ reject key - < "$tmp/full"
 printf 'Object keys, round trips, concurrent writes, corruption, failed writes and limits passed.\n'
 sh docs/fixtures/repository/check.sh
 sh tests/snapshots.sh
+sh tests/comparison.sh

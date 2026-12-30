@@ -18,6 +18,7 @@
 #include "host.h"
 static const char *graph;
 static const char *worker;
+static const char *comparison;
 static const char *reading;
 extern char **environ;
 
@@ -65,7 +66,7 @@ static void spawn_check(int error) {
     }
 }
 
-// Both bounded programs read their full request before sending a response.
+// The bounded programs read their full request before sending a response.
 static size_t exchange(const char *program, const void *prefix, size_t prefix_size,
                        const void *bytes, size_t size, char *reply, size_t capacity) {
     int input[2], output[2];
@@ -104,6 +105,10 @@ static size_t exchange(const char *program, const void *prefix, size_t prefix_si
         case 6: fail("invalid reference or call binding");
         }
     }
+    if (WEXITSTATUS(status) == 1 && program == comparison) {
+        if (n) fail("invalid comparison input");
+        fail("cannot compare snapshots with different kinds for the same definition ID");
+    }
     if (WEXITSTATUS(status) == 1) return 0;
     if (WEXITSTATUS(status) || n >= capacity) fail("Apace worker failed");
     return n;
@@ -115,6 +120,10 @@ size_t project_source(const void *data, size_t size, char *output) {
     if (!n || memchr(output, 0, n)) fail("invalid source response");
     output[n] = 0;
     return n;
+}
+
+size_t compare_rows(const char *data, size_t size, unsigned char *out, size_t capacity) {
+    return exchange(comparison, NULL, 0, data, size, (char *)out, capacity);
 }
 
 static void run(char op, const char *key, const void *bytes, size_t size, char *reply) {
@@ -196,9 +205,13 @@ static void publish(int dir, const char *name, const void *bytes, size_t size) {
     if (fsync(dir)) io_error("sync objects directory");
 }
 
-void save_object(int dir, const void *bytes, size_t size, Key key) {
+void object_key(const void *bytes, size_t size, Key key) {
     if (size > MAX_BYTES) fail("object exceeds the 16 MiB limit");
     run('K', "", bytes, size, key);
+}
+
+void save_object(int dir, const void *bytes, size_t size, Key key) {
+    object_key(bytes, size, key);
     publish(dir, key, bytes, size);
 }
 
@@ -213,11 +226,12 @@ size_t load_object(int dir, const char *key, void *bytes) {
 }
 
 int main(int argc, char **argv) {
-    if (argc < 4) goto usage;
+    if (argc < 5) goto usage;
     graph = argv[1];
     worker = argv[2];
-    argv += 3;
-    argc -= 3;
+    comparison = argv[3];
+    argv += 4;
+    argc -= 4;
     const char *op = argv[0];
     int put = !strcmp(op, "put"), get = !strcmp(op, "get");
     int key = !strcmp(op, "key"), verify = !strcmp(op, "verify");
@@ -225,6 +239,7 @@ int main(int argc, char **argv) {
     signal(SIGPIPE, SIG_IGN);
     if (atexit(discard)) fail("cannot register staging cleanup");
     if ((!strcmp(op, "snapshot") && argc >= 3 && (argc - 3) % 2 == 0) ||
+        (!strcmp(op, "diff") && (argc == 4 || (argc == 5 && !strcmp(argv[4], "--json")))) ||
         (!strcmp(op, "checkout") && argc == 4) ||
         ((!strcmp(op, "program") || !strcmp(op, "verify-snapshot")) && argc == 3)) {
         snapshot_command(argc, argv);
@@ -253,7 +268,7 @@ int main(int argc, char **argv) {
             int dir = objects(argv[1], 1);
             save_object(dir, bytes, size, name);
             close(dir);
-        } else run('K', "", bytes, size, name);
+        } else object_key(bytes, size, name);
     } else {
         int dir = objects(argv[1], 0);
         size = load_object(dir, argv[2], bytes);
@@ -275,6 +290,7 @@ usage:
           "       accord verify STORE 'KEY'\n"
           "       accord snapshot STORE ROOT [--source PATH | --file PATH]...\n"
           "       accord verify-snapshot STORE 'KEY'\n"
+          "       accord diff STORE 'BEFORE' 'AFTER' [--json]\n"
           "       accord program STORE 'KEY'\n"
           "       accord checkout STORE 'KEY' DEST\n", stderr);
     return 2;

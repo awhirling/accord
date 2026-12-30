@@ -141,9 +141,33 @@ recover s1 edit old
 recover s2 edit new
 recover sp layout old base
 
+# The same file map F0 renders different bytes under G0 and G1.
+s0=$(key s0)
+s1=$(key s1)
+s2=$(key s2)
+sp=$(key sp)
+printf '~ fn plan_write.body %s\n~ source "src/plan.apace" bytes\n' "$caller" > "$work/expected"
+./accord diff "$db" "$s0" "$s1" > "$work/changes"
+cmp "$work/expected" "$work/changes"
+./accord diff "$db" "$s0" "$s1" --json > "$work/report"
+grep -Fq "\"parts\":{\"body\":{\"before\":\"$(key guarded)\",\"after\":\"$(key unguarded)\"}}" "$work/report"
+grep -Fq "\"key\":\"$(key base)\",\"layout\":\"canonical\"" "$work/report"
+grep -Fq "\"key\":\"$(key edit)\",\"layout\":\"canonical\"" "$work/report"
+test "$(./accord diff "$db" "$s1" "$s2")" = '~ file "assets/probe.bin" bytes'
+test "$(./accord diff "$db" "$s0" "$sp")" = '~ source "src/plan.apace" layout canonical -> verbatim bytes'
+printf '~ fn plan_write.body %s\n~ file "assets/probe.bin" bytes\n~ source "src/plan.apace" bytes\n' \
+    "$caller" > "$work/expected"
+./accord diff "$db" "$s2" "$s0" > "$work/changes"
+cmp "$work/expected" "$work/changes"
+./accord diff "$db" "$s0" "$s0" > "$work/changes"
+test ! -s "$work/changes"
+
 # All references are valid keys but the verbatim file still has the guard.
 mixed=$(printf '(snapshot 0 (graph %s) (files %s))\n' "$(key g1)" "$(key fp)" | ./accord put "$db")
+if ./accord diff "$db" "$s1" "$mixed" --json > "$work/changes" 2> "$work/error"; then exit 1; fi
+test ! -s "$work/changes"
+grep -q 'disagrees with graph' "$work/error"
 if ./accord checkout "$db" "$mixed" "$root" 2> "$work/error"; then exit 1; fi
 grep -q 'disagrees with graph' "$work/error"
 test ! -e "$root"
-printf 'All four planner snapshots reconstructed from their keys.\n'
+printf 'All four planner snapshots reconstructed and compared from their keys.\n'

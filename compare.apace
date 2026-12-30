@@ -1,0 +1,318 @@
+(apace 0)
+
+(fn @08102dfde8c8322e5050e74778bea2d6
+  (label compare)
+  (export run)
+  (contract
+    (in (data (array u8 16777216)) (used u32))
+    (out (pair u8 (pair (array u8 2048) u32)))
+    (require (le used (len data)))
+    (ensure (le (second (second result)) (u32 2048))))
+  (body
+    (use rows @198f0214b83249b658bc69518ca2850f)
+    (use merge @622e42e082ddaff37b579329c9b35bde)
+    (let a (call rows data (u32 0) used)
+    (let b (call rows data (first (second a)) used)
+      (if
+        (or
+          (eq (first (second a)) (u32 0))
+        (or (eq (first (second b)) (u32 0)) (not (eq (first (second b)) used))))
+        (pair 1 (pair (fill u8 2048 1) (u32 1)))
+        (call merge data (first a) (second (second a)) (first b) (second (second b))))))))
+
+(fn @1551448e535c2752ed55e96fff1a534f
+  (label part_end)
+  (export)
+  (contract
+    (in (data (array u8 16777216)) (p u32) (limit u32))
+    (out u32)
+    (require (gt limit p))
+    (ensure true))
+  (body
+    (loop
+      (depth (u32 0))
+      (i (range (sub limit p)))
+      (let pos (add p i)
+      (let c (at data pos)
+        (if (eq c 40)
+          (next (add depth (u32 1)))
+        (if (eq c 41)
+          (if (eq depth (u32 1)) (stop (add pos (u32 1))) (next (sub depth (u32 1))))
+          (next depth)))))
+      (finish limit))))
+
+(fn @165b9cbd34cde6db5927d6632195a72d
+  (label definition_changes)
+  (export)
+  (contract
+    (in
+      (data (array u8 16777216))
+      (a @4dc7bbece9c9ef23b61f3ea3c0c76505)
+      (b @4dc7bbece9c9ef23b61f3ea3c0c76505))
+    (out u8)
+    (require true)
+    (ensure true))
+  (body
+    (use order @5f764c16b15ece9d849f9217b5ea64f8)
+    (if (not (eq (field a kind) (field b kind)))
+      255
+    (if (not (eq (call order data (field a key) (field b key)) 0))
+      (bor
+        (if (not (eq (call order data (field a one) (field b one)) 0)) 1 0)
+        (bor
+          (if (not (eq (call order data (field a two) (field b two)) 0)) 2 0)
+          (bor
+            (if (not (eq (call order data (field a three) (field b three)) 0)) 4 0)
+            (if (not (eq (call order data (field a four) (field b four)) 0)) 8 0))))
+      0))))
+
+(fn @198f0214b83249b658bc69518ca2850f
+  (label rows)
+  (export)
+  (contract
+    (in (data (array u8 16777216)) (start u32) (used u32))
+    (out (pair (array @4dc7bbece9c9ef23b61f3ea3c0c76505 1024) (pair u32 u32)))
+    (require (le used (len data)))
+    (ensure true))
+  (body
+    (use boundary @73337d63f5da83392e206234562a13b1)
+    (loop
+      (s
+        (pair
+          (fill @4dc7bbece9c9ef23b61f3ea3c0c76505 1024
+            (make @4dc7bbece9c9ef23b61f3ea3c0c76505
+              (name (u32 0))
+              (kind 0)
+              (key (u32 0))
+              (one (u32 0))
+              (two (u32 0))
+              (three (u32 0))
+              (four (u32 0))))
+          (pair start (u32 0))))
+      (i (range (u32 1025)))
+      (let p (first (second s))
+        (if (le used p)
+          (stop (pair (first s) (pair (u32 0) used)))
+        (if (eq (at data p) 0)
+          (stop (pair (first s) (pair (add p (u32 1)) i)))
+        (if (eq i (u32 1024))
+          (stop (pair (first s) (pair (u32 0) used)))
+          (let kind_pos (add (call boundary data p used) (u32 1))
+          (let key (add kind_pos (u32 1))
+          (let one (if (gt used key) (add (call boundary data key used) (u32 1)) used)
+          (let two (if (gt used one) (add (call boundary data one used) (u32 1)) used)
+          (let three (if (gt used two) (add (call boundary data two used) (u32 1)) used)
+          (let four (if (gt used three) (add (call boundary data three used) (u32 1)) used)
+          (let end (if (gt used four) (add (call boundary data four used) (u32 1)) used)
+            (if (le used end)
+              (stop (pair (first s) (pair (u32 0) used)))
+              (next
+                (pair
+                  (put
+                    (first s)
+                    i
+                    (make @4dc7bbece9c9ef23b61f3ea3c0c76505
+                      (name p)
+                      (kind (at data kind_pos))
+                      (key key)
+                      (one one)
+                      (two two)
+                      (three three)
+                      (four four)))
+                  (pair end (u32 0))))))))))))))))
+      (finish s))))
+
+(fn @255b852e0c847b3ce407c0923bb5e243
+  (label layout_changed)
+  (export)
+  (contract
+    (in
+      (data (array u8 16777216))
+      (a @4dc7bbece9c9ef23b61f3ea3c0c76505)
+      (b @4dc7bbece9c9ef23b61f3ea3c0c76505))
+    (out bool)
+    (require true)
+    (ensure true))
+  (body
+    (use equal_part @6faa9b1ded128f7f1a091771e20a1040)
+    (use part_end @1551448e535c2752ed55e96fff1a534f)
+    (loop
+      (s
+        (make @c59d28dba424a2689bdfc0b1a0b33eba
+          (x (field a two))
+          (y (field b two))
+          (depth (u32 0))
+          (offset (u32 0))))
+      (tick (range (sub (field a three) (field a two))))
+      (let x (field s x)
+      (let y (field s y)
+      (let c (at data x)
+      (let depth (field s depth)
+      (let offset (field s offset)
+        (if (not (eq c (at data y)))
+          (stop true)
+        (if (eq c 0)
+          (stop false)
+        (if (and (eq c 40) (eq depth (u32 1)))
+          (let advance (add offset (u32 74))
+            (if (call equal_part data (add (field a three) offset) (add (field b three) offset))
+              (next
+                (make @c59d28dba424a2689bdfc0b1a0b33eba
+                  (x (add x (u32 1)))
+                  (y (add y (u32 1)))
+                  (depth (u32 2))
+                  (offset advance)))
+              (next
+                (make @c59d28dba424a2689bdfc0b1a0b33eba
+                  (x (call part_end data x (field a three)))
+                  (y (call part_end data y (field b three)))
+                  (depth depth)
+                  (offset advance)))))
+          (next
+            (make @c59d28dba424a2689bdfc0b1a0b33eba
+              (x (add x (u32 1)))
+              (y (add y (u32 1)))
+              (depth
+                (if (eq c 40) (add depth (u32 1)) (if (eq c 41) (sub depth (u32 1)) depth)))
+              (offset offset)))))))))))
+      (finish true))))
+
+(fn @345399da666611bb98e46eb8ed81909a
+  (label file_changes)
+  (export)
+  (contract
+    (in
+      (data (array u8 16777216))
+      (a @4dc7bbece9c9ef23b61f3ea3c0c76505)
+      (b @4dc7bbece9c9ef23b61f3ea3c0c76505))
+    (out u8)
+    (require true)
+    (ensure true))
+  (body
+    (use order @5f764c16b15ece9d849f9217b5ea64f8)
+    (use layout_changed @255b852e0c847b3ce407c0923bb5e243)
+    (let left (field a kind)
+    (let right (field b kind)
+    (let sources (and (gt left 4) (gt right 4))
+    (let bytes (not (eq (call order data (field a key) (field b key)) 0))
+    (let members (and sources (not (eq (call order data (field a one) (field b one)) 0)))
+    (let layout
+      (if (and sources (and bytes (or (eq left 6) (eq right 6))))
+        (if members true (call layout_changed data a b))
+        false)
+      (bor
+        (if (not (eq (gt left 4) (gt right 4))) 1 0)
+        (bor
+          (if (not (eq (eq left 4) (eq right 4))) 2 0)
+          (bor (if members 4 0) (bor (if layout 8 0) (if bytes 16 0)))))))))))))
+
+(type @4dc7bbece9c9ef23b61f3ea3c0c76505
+  (label row)
+  (shape (record (name u32) (kind u8) (key u32) (one u32) (two u32) (three u32) (four u32))))
+
+(fn @5f764c16b15ece9d849f9217b5ea64f8
+  (label order)
+  (export)
+  (contract
+    (in (data (array u8 16777216)) (a u32) (b u32))
+    (out u8)
+    (require (and (gt (len data) a) (gt (len data) b)))
+    (ensure (le result 2)))
+  (body
+    (loop
+      (equal 0)
+      (i (range (sub (len data) (if (gt a b) a b))))
+      (let x (at data (add a i))
+      (let y (at data (add b i))
+        (if (gt x y) (stop 2) (if (gt y x) (stop 1) (if (eq x 0) (stop 0) (next equal))))))
+      (finish equal))))
+
+(fn @622e42e082ddaff37b579329c9b35bde
+  (label merge)
+  (export)
+  (contract
+    (in
+      (data (array u8 16777216))
+      (left (array @4dc7bbece9c9ef23b61f3ea3c0c76505 1024))
+      (n u32)
+      (right (array @4dc7bbece9c9ef23b61f3ea3c0c76505 1024))
+      (m u32))
+    (out (pair u8 (pair (array u8 2048) u32)))
+    (require (and (le n (len left)) (le m (len right))))
+    (ensure true))
+  (body
+    (use decision @b7966c9642d2455fa430ee455a1162e1)
+    (loop
+      (s (pair (fill u8 2048 0) (pair (u32 0) (u32 0))))
+      (tick (range (u32 2048)))
+      (let i (first (second s))
+      (let j (second (second s))
+        (if (and (eq i n) (eq j m))
+          (stop (pair 0 (pair (first s) tick)))
+          (let code
+            (if (eq i n) 128 (if (eq j m) 64 (call decision data (at left i) (at right j))))
+            (if (eq code 255)
+              (stop (pair 1 (pair (fill u8 2048 0) (u32 0))))
+              (next
+                (pair
+                  (put (first s) tick code)
+                  (pair
+                    (if (eq code 128) i (add i (u32 1)))
+                    (if (eq code 64) j (add j (u32 1)))))))))))
+      (finish (pair 0 (pair (first s) (u32 2048)))))))
+
+(fn @6faa9b1ded128f7f1a091771e20a1040
+  (label equal_part)
+  (export)
+  (contract
+    (in (data (array u8 16777216)) (a u32) (b u32))
+    (out bool)
+    (require true)
+    (ensure true))
+  (body
+    (loop
+      (ok true)
+      (i (range (u32 74)))
+      (if (eq (at data (add a i)) (at data (add b i))) (next ok) (stop false))
+      (finish ok))))
+
+(fn @73337d63f5da83392e206234562a13b1
+  (label boundary)
+  (export)
+  (contract
+    (in (data (array u8 16777216)) (pos u32) (limit u32))
+    (out u32)
+    (require (le pos limit))
+    (ensure (and (le pos result) (le result limit))))
+  (body
+    (loop
+      (missing limit)
+      (i (range (sub limit pos)))
+      (let p (add i pos) (if (eq (at data p) 0) (stop p) (next missing)))
+      (finish missing))))
+
+(fn @b7966c9642d2455fa430ee455a1162e1
+  (label decision)
+  (export)
+  (contract
+    (in
+      (data (array u8 16777216))
+      (a @4dc7bbece9c9ef23b61f3ea3c0c76505)
+      (b @4dc7bbece9c9ef23b61f3ea3c0c76505))
+    (out u8)
+    (require true)
+    (ensure true))
+  (body
+    (use order @5f764c16b15ece9d849f9217b5ea64f8)
+    (use definition_changes @165b9cbd34cde6db5927d6632195a72d)
+    (use file_changes @345399da666611bb98e46eb8ed81909a)
+    (let cmp (call order data (field a name) (field b name))
+      (if (eq cmp 1)
+        64
+      (if (eq cmp 2)
+        128
+      (if (le (field a kind) 2) (call definition_changes data a b) (call file_changes data a b)))))))
+
+(type @c59d28dba424a2689bdfc0b1a0b33eba
+  (label walk)
+  (shape (record (x u32) (y u32) (depth u32) (offset u32))))

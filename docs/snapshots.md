@@ -25,6 +25,32 @@ The reader checks record forms and ordering, follows each part reference and pla
 
 A checkout never runs the recovered files, selects a history head or grants an approval. Treat a lost reply as uncertain and inspect the destination before retrying.
 
+## Comparison
+
+`./accord diff STORE 'BEFORE' 'AFTER'` verifies the complete snapshots before printing anything. It works offline with only the object store and the two keys. Identical keys still require a valid snapshot. A successful comparison exits with status zero, including when it finds changes. An invalid input fails with a diagnostic and no report.
+
+For example, removing the guard from the [planner](repository-examples.md#four-checkpoints) produces two lines.
+
+```text
+~ fn plan_write.body @027378efb0544b6e8ab934f4ae56f098
+~ source "src/plan.apace" bytes
+```
+
+`+` means added, `-` removed and `~` edited. Unchanged entries are omitted. An empty report means both snapshots describe the same project.
+
+- **Definitions** appear in ID order. Matching IDs retain their identity through renames and moves. A function can change its label, export, contract or body. A record can change its label or shape. Changing the kind of an existing ID fails.
+- **Files** appear in path byte order. A move removes one path and adds another. `role` distinguishes managed sources from ordinary files. `mode` distinguishes plain and executable files. `members` covers both membership and declaration order. `bytes` compares the exact contents a checkout would write, even if both snapshots share one file map.
+- **Layout** identifies formatting changes outside replaced parts. When source members match in order, Accord skips only the spans whose canonical part keys changed. It compares everything else, including line endings and whitespace inside unchanged parts. Formatting entirely inside a replacement can switch a file between canonical and verbatim storage without a separate `layout` flag. If membership changes and either side has verbatim layout, Accord conservatively reports layout too.
+
+### JSON output
+
+Append `--json` for one object with the two snapshot keys in `before` and `after` and two ordered arrays, `definitions` and `files`. An unchanged project has two empty arrays. Each entry has a `change` of `add`, `remove` or `edit`. The missing side of an addition or removal is `null`.
+
+- Definition entries have `id`, `kind` and a `before` and `after` with the label and definition key. For edits, `parts` maps each changed part name to its old and new keys. Additions and removals describe the whole definition and leave `parts` empty.
+- File entries have `path` and a `before` and `after` with role, mode and the key of the exact file contents. Each source side also includes `layout` and ordered `members`. The `changes` array lists the flags for edits and is empty for whole-file additions and removals. Accord computes canonical source keys in memory. The corresponding file bytes may have no separate object in the store.
+
+Comparison describes direct changes. It grants no write permission and does not check dependent callers or prove behavior.
+
 ## Implementation limits
 
 | Resource | Limit |
@@ -38,4 +64,4 @@ A checkout never runs the recovered files, selects a history head or grants an a
 
 [graph.apace](../graph.apace) reads the held managed sources separated by zero bytes. It checks headers, definitions, binding targets and call aliases across the full set. It emits the header and each definition's head, canonical parts and closing parenthesis on separate lines. [snapshot.c](../snapshot.c) encodes and reads the versioned records, maps IDs to their parts and matches that projection on recovery. [files.c](../files.c) handles capture and checkout. Both paths use the [immutable object store](objects.md).
 
-The [planner fixtures](repository-examples.md#replay-the-records) check the published keys. The [snapshot tests](../tests/snapshots.sh) also split a [record and two functions](../tests/flip.apace) across files, adapted from [Apace's authoring example](https://github.com/awhirling/apace/blob/main/apps/author/tests/flip.draft).
+[compare.apace](../compare.apace) merges ordered definition and path indexes and classifies changes. [compare.c](../compare.c) supplies the verified inputs and renders the report. The [planner fixtures](repository-examples.md#replay-the-records) check the published keys and expected changes. The [snapshot](../tests/snapshots.sh) and [comparison](../tests/comparison.sh) tests also split a [record and two functions](../tests/flip.apace) across files, adapted from [Apace's authoring example](https://github.com/awhirling/apace/blob/main/apps/author/tests/flip.draft).

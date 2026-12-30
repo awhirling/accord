@@ -2,7 +2,7 @@
 
 Accord is a local version control system under development for [Apace](https://github.com/awhirling/apace) projects. The goal is for people and agents to work from independent snapshots and combine verified changes without managing branches by hand.
 
-**Accord can save and recover project snapshots.** Each snapshot combines an Apace program with its source layout and ordinary files. Keep the returned key to recover that exact project offline. Revision history and verified acceptance are still [designs](docs/repository.md#revision-history).
+**Accord can save, compare and recover project snapshots.** Each snapshot combines an Apace program with its source layout and ordinary files. Keep the returned key to recover that exact project offline. Revision history and verified acceptance are still [designs](docs/repository.md#revision-history).
 
 ## Build
 
@@ -36,10 +36,23 @@ cmp readme.md "$store/recovered/readme.md"
 |---|---|
 | `./accord snapshot STORE ROOT [--source PATH] [--file PATH] …` | Save the selected paths relative to `ROOT` and print one snapshot key. |
 | `./accord verify-snapshot STORE 'KEY'` | Check all referenced objects, source bindings and file layouts. Print the key on success. |
+| `./accord diff STORE 'BEFORE' 'AFTER' [--json]` | Show which definitions and files changed between two snapshots. |
 | `./accord checkout STORE 'KEY' DEST` | Recover exact files and executable modes into a new directory. Its parent must exist. |
 | `./accord program STORE 'KEY'` | Emit one canonical program in definition ID order after verifying the whole snapshot. |
 
 Repeat `--source` for files belonging to one program and `--file` for everything else, including binary assets. Only listed paths are saved. A snapshot records contents without advancing any history. See the [snapshot guide](docs/snapshots.md) for limits and recovery behavior.
+
+## Compare snapshots
+
+Continuing the example above, edit the recovered copy of the guide and save the project again.
+
+```sh
+printf '\nLocal edit.\n' >> "$store/recovered/readme.md"
+next=$(./accord snapshot "$store" "$store/recovered" --source store.apace --file readme.md)
+./accord diff "$store" "$snapshot" "$next"
+```
+
+This prints `~ file "readme.md" bytes`. An Apace body edit also names the function and its stable ID. Use [`--json`](docs/snapshots.md#comparison) for the old and new keys of each changed part, file details and ordered source members.
 
 ## Store and recover a file
 

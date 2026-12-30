@@ -7,17 +7,6 @@
 #include <string.h>
 #include <unistd.h>
 
-enum { DEF_LIMIT = 1024, ID_LEN = 33 };
-typedef struct {
-    char id[ID_LEN + 1];
-    Key key;
-    Bytes text, projection;
-    int assigned;
-} Definition;
-
-static Entry files[FILE_LIMIT];
-static Definition defs[DEF_LIMIT];
-static size_t file_count, def_count;
 static char scratch[MAX_BYTES + 1];
 static const char header[] = "(apace 0)\n";
 static const char *const fn_parts[] = {"label", "export", "contract", "body", NULL};
@@ -25,7 +14,7 @@ static const char *const type_parts[] = {"label", "shape", NULL};
 
 // A terminating zero is for parsing convenience only. Binary contents always
 // travel with their byte count and never through the record parser.
-static void append(Bytes *b, const char *p, size_t n) {
+void append(Bytes *b, const char *p, size_t n) {
     if (n > MAX_BYTES - b->n) fail("snapshot record exceeds capacity");
     if (!b->p || b->n + n + 1 > b->cap) {
         b->cap = 2 * (b->n + n + 1);
@@ -51,7 +40,7 @@ static int by_path(const void *a, const void *b) {
     return strcmp(((const Entry *)a)->path, ((const Entry *)b)->path);
 }
 
-static void check_path(size_t i) {
+static void check_path(const Entry *files, size_t i) {
     const char *path = files[i].path;
     validate_path(path);
     if (i && strcmp(files[i - 1].path, path) >= 0) fail("duplicate or unordered path");
@@ -62,11 +51,11 @@ static void check_path(size_t i) {
     }
 }
 
-static Bytes project(void) {
+static Bytes project(const Snapshot *s) {
     Bytes input = {0}, out = {0};
-    for (size_t i = 0; i < file_count; i++) {
-        if (!files[i].source) continue;
-        Bytes src = files[i].contents;
+    for (size_t i = 0; i < s->file_count; i++) {
+        if (!s->files[i].source) continue;
+        Bytes src = s->files[i].contents;
         if (src.n >= SOURCE_MAX - input.n) fail("managed source exceeds 1 MiB");
         if (!src.n || memchr(src.p, 0, src.n)) fail("empty source or embedded zero");
         add(&input, src);
@@ -200,12 +189,12 @@ static void save_definition(int dir, const char **cursor, Definition *d) {
     free(record.p);
 }
 
-static void construct(int dir, Key result) {
-    Bytes projection = project(), map = {0}, graph = {0}, root = {0};
+static void construct(int dir, Snapshot *s) {
+    Bytes projection = project(s), map = {0}, graph = {0}, root = {0};
     const char *cursor = projection.p;
     text(&map, "(files 0");
-    for (size_t i = 0; i < file_count; i++) {
-        const Entry *file = &files[i];
+    for (size_t i = 0; i < s->file_count; i++) {
+        const Entry *file = &s->files[i];
         text(&map, file->source ? " (source " : " (file ");
         path_atom(&map, file->path);
         Key key;
@@ -219,8 +208,8 @@ static void construct(int dir, Key result) {
             text(&rendered, header);
             text(&map, " (members");
             while (!strncmp(cursor, "(fn ", 4) || !strncmp(cursor, "(type ", 6)) {
-                if (def_count == DEF_LIMIT) fail("too many definitions");
-                Definition *d = &defs[def_count++];
+                if (s->def_count == DEF_LIMIT) fail("too many definitions");
+                Definition *d = &s->defs[s->def_count++];
                 save_definition(dir, &cursor, d);
                 add(&rendered, d->text);
                 text(&map, " "); text(&map, d->id);
@@ -237,11 +226,11 @@ static void construct(int dir, Key result) {
     if (*cursor) fail("extra source in projection");
     free(projection.p);
     text(&map, ")\n");
-    qsort(defs, def_count, sizeof *defs, by_id);
+    qsort(s->defs, s->def_count, sizeof *s->defs, by_id);
     text(&graph, "(graph 0 (apace 0)");
-    for (size_t i = 0; i < def_count; i++) {
-        text(&graph, " ("); text(&graph, defs[i].id); text(&graph, " ");
-        text(&graph, defs[i].key); text(&graph, ")");
+    for (size_t i = 0; i < s->def_count; i++) {
+        text(&graph, " ("); text(&graph, s->defs[i].id); text(&graph, " ");
+        text(&graph, s->defs[i].key); text(&graph, ")");
     }
     text(&graph, ")\n");
     Key g, f;
@@ -249,7 +238,7 @@ static void construct(int dir, Key result) {
     save_object(dir, map.p, map.n, f);
     text(&root, "(snapshot 0 (graph "); text(&root, g);
     text(&root, ") (files "); text(&root, f); text(&root, "))\n");
-    save_object(dir, root.p, root.n, result);
+    save_object(dir, root.p, root.n, s->key);
     free(graph.p); free(map.p); free(root.p);
 }
 
@@ -261,32 +250,41 @@ static Bytes record(int dir, const char *key, size_t limit) {
     return copy;
 }
 
-static void load_graph(int dir, const char *key) {
+static void load_graph(int dir, const char *key, Snapshot *s) {
     Bytes graph = record(dir, key, DEF_LIMIT * 128);
     const char *p = graph.p;
     size_t remaining = PROJECTION_MAX;
     expect(&p, "(graph 0 (apace 0)");
     while (take(&p, " (")) {
-        if (def_count == DEF_LIMIT) fail("too many definitions");
-        Definition *d = &defs[def_count];
+        if (s->def_count == DEF_LIMIT) fail("too many definitions");
+        Definition *d = &s->defs[s->def_count];
         read_id(&p, d->id);
-        if (def_count && by_id(d - 1, d) >= 0) fail("duplicate or unordered definition");
-        def_count++;
+        if (s->def_count && by_id(d - 1, d) >= 0) fail("duplicate or unordered definition");
+        s->def_count++;
         expect(&p, " "); read_key(&p, d->key); expect(&p, ")");
         Bytes def = record(dir, d->key, 512);
         const char *q = def.p;
         expect(&q, "(definition 0 ");
         int fn = take(&q, "fn");
         if (!fn) expect(&q, "type");
+        d->fn = fn;
         begin_def(d, fn);
-        for (const char *const *tag = fn ? fn_parts : type_parts; *tag; tag++) {
-            Key child;
-            expect(&q, " ("); expect(&q, *tag); expect(&q, " ");
-            read_key(&q, child); expect(&q, ")");
-            size_t n = load_object(dir, child, scratch);
+        const char *const *tags = fn ? fn_parts : type_parts;
+        for (size_t i = 0; tags[i]; i++) {
+            const char *tag = tags[i];
+            expect(&q, " ("); expect(&q, tag); expect(&q, " ");
+            read_key(&q, d->parts[i]); expect(&q, ")");
+            size_t n = load_object(dir, d->parts[i], scratch);
             if (n > remaining || memchr(scratch, 0, n)) fail("invalid source part");
             remaining -= n;
             part(d, scratch, n);
+            if (i == 0) {
+                // The graph reader also checks the label's syntax on replay.
+                if (n <= 9 || n - 9 >= sizeof d->label || memcmp(scratch, "(label ", 7))
+                    fail("invalid label part");
+                memcpy(d->label, scratch + 7, n - 9);
+                d->label[n - 9] = 0;
+            }
         }
         finish(q);
         end_def(d);
@@ -296,20 +294,21 @@ static void load_graph(int dir, const char *key) {
     free(graph.p);
 }
 
-static void load_files(int dir, const char *key) {
+static void load_files(int dir, const char *key, Snapshot *s, int checkout) {
+    size_t member_count = 0;
     Bytes map = record(dir, key, MAX_BYTES), expected = {0};
     const char *p = map.p;
     size_t remaining = PROJECT_LIMIT;
     expect(&p, "(files 0");
     while (take(&p, " (")) {
-        if (file_count == FILE_LIMIT) fail("too many files");
-        Entry *e = &files[file_count];
+        if (s->file_count == FILE_LIMIT) fail("too many files");
+        Entry *e = &s->files[s->file_count];
         e->source = take(&p, "source ");
         if (!e->source) expect(&p, "file ");
         e->path = read_path(&p);
-        check_path(file_count++);
-        Key child;
+        check_path(s->files, s->file_count++);
         if (e->source) {
+            e->first_member = member_count;
             Bytes rendered = {0};
             text(&rendered, header);
             text(&expected, header);
@@ -317,45 +316,49 @@ static void load_files(int dir, const char *key) {
             while (take(&p, " ")) {
                 Definition target;
                 read_id(&p, target.id);
-                Definition *d = bsearch(&target, defs, def_count, sizeof *defs, by_id);
+                Definition *d = bsearch(&target, s->defs, s->def_count, sizeof *s->defs, by_id);
                 if (!d || d->assigned) fail("unknown or repeated source member");
                 d->assigned = 1;
+                s->members[member_count++] = d;
+                e->member_count++;
                 add(&rendered, d->text);
                 add(&expected, d->projection);
             }
             expect(&p, ") ");
             if (take(&p, "canonical")) e->contents = rendered;
             else {
-                expect(&p, "(verbatim "); read_key(&p, child); expect(&p, ")");
-                e->contents = record(dir, child, SOURCE_MAX);
+                e->verbatim = 1;
+                expect(&p, "(verbatim "); read_key(&p, e->key); expect(&p, ")");
+                e->contents = record(dir, e->key, SOURCE_MAX);
                 if (equal(e->contents, rendered)) fail("redundant verbatim layout");
                 free(rendered.p);
             }
+            if (e->contents.n > remaining) fail("snapshot exceeds project capacity");
+            remaining -= e->contents.n;
         } else {
             e->executable = take(&p, " executable ");
             if (!e->executable) expect(&p, " plain ");
-            read_key(&p, child);
-            size_t n = load_object(dir, child, scratch);
+            read_key(&p, e->key);
+            size_t n = load_object(dir, e->key, scratch);
             if (n > remaining) fail("snapshot exceeds project capacity");
-            append(&e->contents, scratch, n);
+            if (checkout) append(&e->contents, scratch, n);
+            remaining -= n;
         }
         expect(&p, ")");
-        if (e->contents.n > remaining) fail("snapshot exceeds project capacity");
-        remaining -= e->contents.n;
     }
     finish(p);
     free(map.p);
-    for (size_t i = 0; i < def_count; i++)
-        if (!defs[i].assigned) fail("unplaced definition");
+    for (size_t i = 0; i < s->def_count; i++)
+        if (!s->defs[i].assigned) fail("unplaced definition");
 
     // Re-parse every recovered presentation together. This checks references,
     // member order, canonical parts and verbatim layouts against the graph.
-    Bytes actual = project();
+    Bytes actual = project(s);
     if (!equal(expected, actual)) fail("source presentation disagrees with graph");
     free(actual.p); free(expected.p);
 }
 
-static void reconstruct(int dir, const char *key) {
+static void reconstruct(int dir, const char *key, Snapshot *s, int checkout) {
     Bytes root = record(dir, key, 256);
     const char *p = root.p;
     Key graph, map;
@@ -363,48 +366,69 @@ static void reconstruct(int dir, const char *key) {
     expect(&p, ") (files "); read_key(&p, map); expect(&p, ")");
     finish(p);
     free(root.p);
-    load_graph(dir, graph);
-    load_files(dir, map);
+    load_graph(dir, graph, s);
+    load_files(dir, map, s, checkout);
+    strcpy(s->key, key); // validated by load_object
+}
+
+static Snapshot *allocate_snapshot(void) {
+    Snapshot *s = calloc(1, sizeof *s);
+    if (!s) io_error("allocate snapshot");
+    return s;
+}
+
+static void release(Snapshot *s) {
+    for (size_t i = 0; i < s->file_count; i++) {
+        free(s->files[i].contents.p);
+        free(s->files[i].path);
+    }
+    for (size_t i = 0; i < s->def_count; i++) {
+        free(s->defs[i].text.p);
+        free(s->defs[i].projection.p);
+    }
+    free(s);
 }
 
 void snapshot_command(int argc, char **argv) {
     const char *op = argv[0];
     int create = !strcmp(op, "snapshot");
+    int checkout = !strcmp(op, "checkout");
     int dir = objects(argv[1], create);
-    Key key;
+    Snapshot *s = allocate_snapshot();
     if (create) {
         for (int i = 3; i < argc; i += 2) {
-            if (file_count == FILE_LIMIT) fail("too many files");
-            Entry *e = &files[file_count++];
+            if (s->file_count == FILE_LIMIT) fail("too many files");
+            Entry *e = &s->files[s->file_count++];
             e->source = !strcmp(argv[i], "--source");
             if (!e->source && strcmp(argv[i], "--file")) fail("expected --source or --file");
-            e->path = argv[i + 1];
+            e->path = strdup(argv[i + 1]);
+            if (!e->path) io_error("copy path");
         }
-        qsort(files, file_count, sizeof *files, by_path);
-        for (size_t i = 0; i < file_count; i++) check_path(i);
-        read_inputs(dir, argv[2], files, file_count);
-        construct(dir, key);
+        qsort(s->files, s->file_count, sizeof *s->files, by_path);
+        for (size_t i = 0; i < s->file_count; i++) check_path(s->files, i);
+        read_inputs(dir, argv[2], s->files, s->file_count);
+        construct(dir, s);
     } else {
-        reconstruct(dir, argv[2]);
-        strcpy(key, argv[2]); // already validated as a full object key
+        reconstruct(dir, argv[2], s, checkout);
     }
-    if (!strcmp(op, "checkout")) {
-        materialize(dir, argv[3], files, file_count);
+    if (!strcmp(op, "diff")) {
+        Snapshot *after = s;
+        if (strcmp(argv[2], argv[3])) {
+            after = allocate_snapshot();
+            reconstruct(dir, argv[3], after, 0);
+        }
+        compare_snapshots(s, after, argc == 5);
+        if (after != s) release(after);
+    } else if (checkout) {
+        materialize(dir, argv[3], s->files, s->file_count);
     } else if (!strcmp(op, "program")) {
         send_all(STDOUT_FILENO, header, sizeof header - 1);
-        for (size_t i = 0; i < def_count; i++)
-            send_all(STDOUT_FILENO, defs[i].text.p, defs[i].text.n);
+        for (size_t i = 0; i < s->def_count; i++)
+            send_all(STDOUT_FILENO, s->defs[i].text.p, s->defs[i].text.n);
     } else {
-        send_all(STDOUT_FILENO, key, strlen(key));
+        send_all(STDOUT_FILENO, s->key, strlen(s->key));
         send_all(STDOUT_FILENO, "\n", 1);
     }
     close(dir);
-    for (size_t i = 0; i < file_count; i++) {
-        free(files[i].contents.p);
-        if (!create) free(files[i].path);
-    }
-    for (size_t i = 0; i < def_count; i++) {
-        free(defs[i].text.p);
-        free(defs[i].projection.p);
-    }
+    release(s);
 }
