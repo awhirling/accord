@@ -2,7 +2,7 @@
 
 Accord is a local version control system under development for [Apace](https://github.com/awhirling/apace) projects. The goal is for people and agents to work from independent snapshots and combine verified changes without managing branches by hand.
 
-**The immutable object store works today.** It saves exact bytes, gives identical content the same key, and checks an object before returning it. Snapshots, revision history and verified acceptance are still [designs](docs/repository.md).
+**Accord can save and recover project snapshots.** Each snapshot combines an Apace program with its source layout and ordinary files. Keep the returned key to recover that exact project offline. Revision history and verified acceptance are still [designs](docs/repository.md#revision-history).
 
 ## Build
 
@@ -16,6 +16,30 @@ If you already built `apace-author` in a sibling Apace checkout, use its copy of
 ```
 
 Otherwise pass the path to your native compiler directly to `./build.sh`.
+
+## Save and recover a project
+
+From the Accord checkout, save the object store source and this guide.
+
+```sh
+set -eu
+store=$(mktemp -d)
+snapshot=$(./accord snapshot "$store" . --source store.apace --file readme.md)
+./accord verify-snapshot "$store" "$snapshot"
+./accord checkout "$store" "$snapshot" "$store/recovered"
+cmp store.apace "$store/recovered/store.apace"
+cmp readme.md "$store/recovered/readme.md"
+./accord program "$store" "$snapshot" > "$store/canonical.apace"
+```
+
+| Command | Result |
+|---|---|
+| `./accord snapshot STORE ROOT [--source PATH] [--file PATH] …` | Save the selected paths relative to `ROOT` and print one snapshot key. |
+| `./accord verify-snapshot STORE 'KEY'` | Check all referenced objects, source bindings and file layouts. Print the key on success. |
+| `./accord checkout STORE 'KEY' DEST` | Recover exact files and executable modes into a new directory. Its parent must exist. |
+| `./accord program STORE 'KEY'` | Emit one canonical program in definition ID order after verifying the whole snapshot. |
+
+Repeat `--source` for files belonging to one program and `--file` for everything else, including binary assets. Only listed paths are saved. A snapshot records contents without advancing any history. See the [snapshot guide](docs/snapshots.md) for limits and recovery behavior.
 
 ## Store and recover a file
 

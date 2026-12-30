@@ -109,3 +109,41 @@ for file in "$work/objects/"*; do
     cmp "$file" "$work/copy"
 done
 printf 'Planner sources, file maps, snapshot keys and four checkpoint revisions match.\n'
+
+# Construct the same snapshots from files in a separate, empty object store.
+# None of the hand-built objects above can help satisfy these reads.
+db="$work/independent"
+root="$work/project"
+mkdir -p "$db" "$root/assets" "$root/src"
+cp "$work/guide" "$root/guide.txt"
+save_project() {
+    cp "$work/$2" "$root/src/plan.apace"
+    cp "$work/$3" "$root/assets/probe.bin"
+    actual=$(./accord snapshot "$db" "$root" --file guide.txt --source src/plan.apace --file assets/probe.bin)
+    test "$actual" = "$(key "$1")"
+}
+save_project s0 base old
+save_project s1 edit old
+save_project s2 edit new
+save_project sp layout old
+rm -r "$root"
+recover() {
+    snapshot=$(key "$1")
+    ./accord checkout "$db" "$snapshot" "$work/$1.tree"
+    cmp "$work/$2" "$work/$1.tree/src/plan.apace"
+    cmp "$work/$3" "$work/$1.tree/assets/probe.bin"
+    cmp "$work/guide" "$work/$1.tree/guide.txt"
+    ./accord program "$db" "$snapshot" > "$work/program"
+    cmp "$work/${4:-$2}" "$work/program"
+}
+recover s0 base old
+recover s1 edit old
+recover s2 edit new
+recover sp layout old base
+
+# All references are valid keys but the verbatim file still has the guard.
+mixed=$(printf '(snapshot 0 (graph %s) (files %s))\n' "$(key g1)" "$(key fp)" | ./accord put "$db")
+if ./accord checkout "$db" "$mixed" "$root" 2> "$work/error"; then exit 1; fi
+grep -q 'disagrees with graph' "$work/error"
+test ! -e "$root"
+printf 'All four planner snapshots reconstructed from their keys.\n'

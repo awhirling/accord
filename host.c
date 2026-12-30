@@ -1,5 +1,5 @@
-// Compiler B runs a pure stdin/stdout program. Keep file descriptors and
-// publication here. store.apace defines valid keys and verifies held bytes.
+// Compiler B runs pure stdin/stdout programs. Keep file descriptors and
+// publication here. store.apace defines keys and graph.apace projects sources.
 #define _POSIX_C_SOURCE 200809L
 #ifdef __APPLE__
 #define _DARWIN_C_SOURCE
@@ -15,21 +15,25 @@
 #include <sys/wait.h>
 #include <unistd.h>
 
-enum { MAX_BYTES = 16 * 1024 * 1024, MAX_KEY = 74 };
+#include "host.h"
+static const char *graph;
 static const char *worker;
+static const char *reading;
 extern char **environ;
 
-static void fail(const char *message) {
+_Noreturn void fail(const char *message) {
     fprintf(stderr, "accord: %s\n", message);
+    if (reading) fprintf(stderr, "While reading %s\n", reading);
     exit(1);
 }
 
-static void io_error(const char *action) {
+_Noreturn void io_error(const char *action) {
     fprintf(stderr, "accord: %s: %s\n", action, strerror(errno));
+    if (reading) fprintf(stderr, "While reading %s\n", reading);
     exit(1);
 }
 
-static void send_all(int fd, const void *data, size_t size) {
+void send_all(int fd, const void *data, size_t size) {
     const unsigned char *p = data;
     while (size) {
         ssize_t n = write(fd, p, size);
@@ -42,7 +46,7 @@ static void send_all(int fd, const void *data, size_t size) {
 }
 
 // Always reserve an extra byte to detect excess input, including on pipes.
-static size_t capture(int fd, void *data, size_t capacity) {
+size_t capture(int fd, void *data, size_t capacity) {
     size_t used = 0;
     while (used < capacity) {
         ssize_t n = read(fd, (unsigned char *)data + used, capacity - used);
@@ -61,46 +65,72 @@ static void spawn_check(int error) {
     }
 }
 
-// A request consists of one operation byte, a key length byte, the key
-// and the payload. The only successful reply is a bounded object name.
-static void run(char op, const char *key, const void *bytes, size_t size, char *reply) {
-    size_t len = strlen(key);
-    if (len > MAX_KEY) fail("invalid object key");
+// Both bounded programs read their full request before sending a response.
+static size_t exchange(const char *program, const void *prefix, size_t prefix_size,
+                       const void *bytes, size_t size, char *reply, size_t capacity) {
     int input[2], output[2];
     if (pipe(input) || pipe(output)) io_error("pipe");
     posix_spawn_file_actions_t actions;
     spawn_check(posix_spawn_file_actions_init(&actions));
     spawn_check(posix_spawn_file_actions_adddup2(&actions, input[0], STDIN_FILENO));
     spawn_check(posix_spawn_file_actions_adddup2(&actions, output[1], STDOUT_FILENO));
+    spawn_check(posix_spawn_file_actions_adddup2(&actions, output[1], STDERR_FILENO));
     // A pipe may already occupy a standard descriptor if the caller closed it.
     for (int i = 0; i < 2; i++) {
-        if (input[i] > STDOUT_FILENO) spawn_check(posix_spawn_file_actions_addclose(&actions, input[i]));
-        if (output[i] > STDOUT_FILENO) spawn_check(posix_spawn_file_actions_addclose(&actions, output[i]));
+        if (input[i] > STDERR_FILENO) spawn_check(posix_spawn_file_actions_addclose(&actions, input[i]));
+        if (output[i] > STDERR_FILENO) spawn_check(posix_spawn_file_actions_addclose(&actions, output[i]));
     }
     pid_t pid;
-    char *args[] = { (char *)worker, NULL };
-    spawn_check(posix_spawn(&pid, worker, &actions, NULL, args, environ));
+    char *args[] = { (char *)program, NULL };
+    spawn_check(posix_spawn(&pid, program, &actions, NULL, args, environ));
     posix_spawn_file_actions_destroy(&actions);
     close(input[0]);
     close(output[1]);
-    unsigned char header[] = { (unsigned char)op, (unsigned char)len };
-    send_all(input[1], header, sizeof header);
-    send_all(input[1], key, len);
+    send_all(input[1], prefix, prefix_size);
     send_all(input[1], bytes, size);
     close(input[1]);
-    size_t n = capture(output[0], reply, MAX_KEY + 1);
+    size_t n = capture(output[0], reply, capacity);
     close(output[0]);
     int status;
     while (waitpid(pid, &status, 0) < 0) if (errno != EINTR) io_error("wait");
     if (!WIFEXITED(status)) fail("Apace worker interrupted");
-    if (WEXITSTATUS(status) == 1 && op == 'L') fail("invalid object key");
-    if (WEXITSTATUS(status) == 1 && op == 'V') fail("object does not match its key");
-    if (WEXITSTATUS(status) || !n || n > MAX_KEY || reply[0] == '.' ||
+    if (WEXITSTATUS(status) == 1 && program == graph && n == 1) {
+        switch (reply[0]) {
+        case 1: fail("malformed managed source");
+        case 2: fail("managed source exceeds reader limits");
+        case 3: fail("each source needs one (apace 0) header");
+        case 4: fail("malformed function or record");
+        case 5: fail("duplicate definition ID");
+        case 6: fail("invalid reference or call binding");
+        }
+    }
+    if (WEXITSTATUS(status) == 1) return 0;
+    if (WEXITSTATUS(status) || n >= capacity) fail("Apace worker failed");
+    return n;
+}
+
+size_t project_source(const void *data, size_t size, char *output) {
+    if (!size) return 0;
+    size_t n = exchange(graph, NULL, 0, data, size, output, PROJECTION_MAX + 1);
+    if (!n || memchr(output, 0, n)) fail("invalid source response");
+    output[n] = 0;
+    return n;
+}
+
+static void run(char op, const char *key, const void *bytes, size_t size, char *reply) {
+    size_t len = strlen(key);
+    if (len > MAX_KEY) fail("invalid object key");
+    unsigned char header[MAX_KEY + 2] = { (unsigned char)op, (unsigned char)len };
+    memcpy(header + 2, key, len);
+    size_t n = exchange(worker, header, len + 2, bytes, size, reply, MAX_KEY + 1);
+    if (!n && op == 'L') fail("invalid object key");
+    if (!n && op == 'V') fail("object does not match its key");
+    if (!n || reply[0] == '.' ||
         memchr(reply, '/', n) || memchr(reply, 0, n)) fail("invalid Apace worker response");
     reply[n] = 0;
 }
 
-static int objects(const char *root, int create) {
+int objects(const char *root, int create) {
     int flags = O_DIRECTORY | O_RDONLY | O_NOFOLLOW | O_CLOEXEC;
     int parent = open(root, flags);
     if (parent < 0) io_error("open store directory");
@@ -166,23 +196,48 @@ static void publish(int dir, const char *name, const void *bytes, size_t size) {
     if (fsync(dir)) io_error("sync objects directory");
 }
 
+void save_object(int dir, const void *bytes, size_t size, Key key) {
+    if (size > MAX_BYTES) fail("object exceeds the 16 MiB limit");
+    run('K', "", bytes, size, key);
+    publish(dir, key, bytes, size);
+}
+
+size_t load_object(int dir, const char *key, void *bytes) {
+    Key name, checked;
+    run('L', key, NULL, 0, name);
+    reading = name;
+    size_t size = read_object(dir, name, bytes);
+    run('V', name, bytes, size, checked);
+    reading = NULL;
+    return size;
+}
+
 int main(int argc, char **argv) {
-    if (argc < 3) goto usage;
-    worker = argv[1];
-    const char *op = argv[2];
+    if (argc < 4) goto usage;
+    graph = argv[1];
+    worker = argv[2];
+    argv += 3;
+    argc -= 3;
+    const char *op = argv[0];
     int put = !strcmp(op, "put"), get = !strcmp(op, "get");
     int key = !strcmp(op, "key"), verify = !strcmp(op, "verify");
-    if (!((key && (argc == 3 || argc == 4)) || (put && (argc == 4 || argc == 5)) ||
-          ((get || verify) && argc == 5))) goto usage;
     umask(077);
     signal(SIGPIPE, SIG_IGN);
     if (atexit(discard)) fail("cannot register staging cleanup");
+    if ((!strcmp(op, "snapshot") && argc >= 3 && (argc - 3) % 2 == 0) ||
+        (!strcmp(op, "checkout") && argc == 4) ||
+        ((!strcmp(op, "program") || !strcmp(op, "verify-snapshot")) && argc == 3)) {
+        snapshot_command(argc, argv);
+        return 0;
+    }
+    if (!((key && (argc == 1 || argc == 2)) || (put && (argc == 2 || argc == 3)) ||
+          ((get || verify) && argc == 3))) goto usage;
     unsigned char *bytes = malloc(MAX_BYTES + 1);
     if (!bytes) io_error("allocate object buffer");
     char name[MAX_KEY + 1];
     size_t size;
     if (key || put) {
-        const char *path = argv[put ? 4 : 3];
+        const char *path = argv[put ? 2 : 1];
         int fd = STDIN_FILENO;
         if (path && strcmp(path, "-")) {
             fd = open(path, O_RDONLY | O_NOFOLLOW | O_CLOEXEC | O_NONBLOCK);
@@ -194,19 +249,16 @@ int main(int argc, char **argv) {
         size = capture(fd, bytes, MAX_BYTES + 1);
         if (fd != STDIN_FILENO && close(fd)) io_error("close input");
         if (size > MAX_BYTES) fail("object exceeds the 16 MiB limit");
-        run('K', "", bytes, size, name);
         if (put) {
-            int dir = objects(argv[3], 1);
-            publish(dir, name, bytes, size);
+            int dir = objects(argv[1], 1);
+            save_object(dir, bytes, size, name);
             close(dir);
-        }
+        } else run('K', "", bytes, size, name);
     } else {
-        run('L', argv[4], NULL, 0, name);
-        int dir = objects(argv[3], 0);
-        size = read_object(dir, name, bytes);
+        int dir = objects(argv[1], 0);
+        size = load_object(dir, argv[2], bytes);
         close(dir);
-        char checked[MAX_KEY + 1];
-        run('V', name, bytes, size, checked);
+        strcpy(name, argv[2]);
     }
     if (get) send_all(STDOUT_FILENO, bytes, size);
     else {
@@ -220,6 +272,10 @@ usage:
     fputs("Usage: accord key [FILE|-]\n"
           "       accord put STORE [FILE|-]\n"
           "       accord get STORE 'KEY'\n"
-          "       accord verify STORE 'KEY'\n", stderr);
+          "       accord verify STORE 'KEY'\n"
+          "       accord snapshot STORE ROOT [--source PATH | --file PATH]...\n"
+          "       accord verify-snapshot STORE 'KEY'\n"
+          "       accord program STORE 'KEY'\n"
+          "       accord checkout STORE 'KEY' DEST\n", stderr);
     return 2;
 }

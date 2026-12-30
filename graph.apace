@@ -1,0 +1,913 @@
+(apace 0)
+
+(fn @064afc904896b88fadcd44254e104ba4
+  (label keyword)
+  (export)
+  (contract
+    (in (data (array u8 1048576)) (pos u32) (width u32))
+    (out u8)
+    (require true)
+    (ensure true))
+  (body
+    (if
+      (and
+        (eq width (u32 5))
+      (and
+        (eq (at data pos) 97)
+      (and
+        (eq (at data (add pos (u32 1))) 112)
+      (and
+        (eq (at data (add pos (u32 2))) 97)
+      (and (eq (at data (add pos (u32 3))) 99) (eq (at data (add pos (u32 4))) 101))))))
+      6
+    (if
+      (and (eq width (u32 2)) (and (eq (at data pos) 102) (eq (at data (add pos (u32 1))) 110)))
+      7
+    (if
+      (and
+        (eq width (u32 4))
+      (and
+        (eq (at data pos) 116)
+      (and
+        (eq (at data (add pos (u32 1))) 121)
+      (and (eq (at data (add pos (u32 2))) 112) (eq (at data (add pos (u32 3))) 101)))))
+      8
+    (if
+      (and
+        (eq width (u32 5))
+      (and
+        (eq (at data pos) 108)
+      (and
+        (eq (at data (add pos (u32 1))) 97)
+      (and
+        (eq (at data (add pos (u32 2))) 98)
+      (and (eq (at data (add pos (u32 3))) 101) (eq (at data (add pos (u32 4))) 108))))))
+      9
+    (if
+      (and
+        (eq width (u32 6))
+      (and
+        (eq (at data pos) 101)
+      (and
+        (eq (at data (add pos (u32 1))) 120)
+      (and
+        (eq (at data (add pos (u32 2))) 112)
+      (and
+        (eq (at data (add pos (u32 3))) 111)
+      (and (eq (at data (add pos (u32 4))) 114) (eq (at data (add pos (u32 5))) 116)))))))
+      10
+    (if
+      (and
+        (eq width (u32 8))
+      (and
+        (eq (at data pos) 99)
+      (and
+        (eq (at data (add pos (u32 1))) 111)
+      (and
+        (eq (at data (add pos (u32 2))) 110)
+      (and
+        (eq (at data (add pos (u32 3))) 116)
+      (and
+        (eq (at data (add pos (u32 4))) 114)
+      (and
+        (eq (at data (add pos (u32 5))) 97)
+      (and (eq (at data (add pos (u32 6))) 99) (eq (at data (add pos (u32 7))) 116)))))))))
+      11
+    (if
+      (and
+        (eq width (u32 4))
+      (and
+        (eq (at data pos) 98)
+      (and
+        (eq (at data (add pos (u32 1))) 111)
+      (and (eq (at data (add pos (u32 2))) 100) (eq (at data (add pos (u32 3))) 121)))))
+      12
+    (if
+      (and
+        (eq width (u32 5))
+      (and
+        (eq (at data pos) 115)
+      (and
+        (eq (at data (add pos (u32 1))) 104)
+      (and
+        (eq (at data (add pos (u32 2))) 97)
+      (and (eq (at data (add pos (u32 3))) 112) (eq (at data (add pos (u32 4))) 101))))))
+      13
+    (if
+      (and (eq width (u32 2)) (and (eq (at data pos) 105) (eq (at data (add pos (u32 1))) 110)))
+      14
+    (if
+      (and
+        (eq width (u32 3))
+      (and
+        (eq (at data pos) 111)
+      (and (eq (at data (add pos (u32 1))) 117) (eq (at data (add pos (u32 2))) 116))))
+      15
+    (if
+      (and
+        (eq width (u32 7))
+      (and
+        (eq (at data pos) 114)
+      (and
+        (eq (at data (add pos (u32 1))) 101)
+      (and
+        (eq (at data (add pos (u32 2))) 113)
+      (and
+        (eq (at data (add pos (u32 3))) 117)
+      (and
+        (eq (at data (add pos (u32 4))) 105)
+      (and (eq (at data (add pos (u32 5))) 114) (eq (at data (add pos (u32 6))) 101))))))))
+      16
+    (if
+      (and
+        (eq width (u32 6))
+      (and
+        (eq (at data pos) 101)
+      (and
+        (eq (at data (add pos (u32 1))) 110)
+      (and
+        (eq (at data (add pos (u32 2))) 115)
+      (and
+        (eq (at data (add pos (u32 3))) 117)
+      (and (eq (at data (add pos (u32 4))) 114) (eq (at data (add pos (u32 5))) 101)))))))
+      17
+    (if
+      (and
+        (eq width (u32 3))
+      (and
+        (eq (at data pos) 117)
+      (and (eq (at data (add pos (u32 1))) 115) (eq (at data (add pos (u32 2))) 101))))
+      18
+    (if
+      (and
+        (eq width (u32 4))
+      (and
+        (eq (at data pos) 99)
+      (and
+        (eq (at data (add pos (u32 1))) 97)
+      (and (eq (at data (add pos (u32 2))) 108) (eq (at data (add pos (u32 3))) 108)))))
+      19
+    (if
+      (and
+        (eq width (u32 6))
+      (and
+        (eq (at data pos) 114)
+      (and
+        (eq (at data (add pos (u32 1))) 101)
+      (and
+        (eq (at data (add pos (u32 2))) 99)
+      (and
+        (eq (at data (add pos (u32 3))) 111)
+      (and (eq (at data (add pos (u32 4))) 114) (eq (at data (add pos (u32 5))) 100)))))))
+      20 4)))))))))))))))))
+
+(fn @453ef24b729a039f52860e7ece801f91
+  (label space)
+  (export)
+  (contract (in (c u8)) (out bool) (require true) (ensure true))
+  (body (or (eq c 9) (or (eq c 10) (or (eq c 13) (eq c 32))))))
+
+(fn @46cafa2699fbaeaf3283b44d5274b976
+  (label separator)
+  (export)
+  (contract
+    (in (ts (array @9ca0e482b670fb6dc110b1bf20b3d184 131072)) (i u32))
+    (out u8)
+    (require (gt i (u32 0)))
+    (ensure true))
+  (body
+    (use form @fdfa5cbfa50590b34f517bc02a0ca346)
+    (let up (field (at ts i) parent)
+    (let k (field (at ts i) kind)
+    (let prev (field (at ts (sub i (u32 1))) kind)
+      (if (or (eq i (u32 1)) (or (eq k 22) (eq prev 22)))
+        0
+      (if
+        (or
+          (eq up (u32 0))
+          (and
+            (eq (field (at ts up) parent) (u32 0))
+            (or (eq k 1) (and (eq k 2) (not (call form ts up 6))))))
+        10
+      (if (or (eq k 2) (eq prev 1)) 0 32))))))))
+
+(fn @5f1461a2a2e9b75579dec22514627460
+  (label references)
+  (export)
+  (contract
+    (in
+      (data (array u8 1048576))
+      (ts (array @9ca0e482b670fb6dc110b1bf20b3d184 131072))
+      (defs (array u32 1024))
+      (count u32)
+      (last u32))
+    (out bool)
+    (require true)
+    (ensure true))
+  (body
+    (use form @fdfa5cbfa50590b34f517bc02a0ca346)
+    (use name @ee3b4bb3df534ae4a9d6f19c132f662e)
+    (use binding @a743f61161f757bc4136d52bab37ea27)
+    (use locate @e85dc285d6f3c11ea6d3ec29681ebc01)
+    (loop
+      (body_pos (u32 0))
+      (j (range last))
+      (let i (add j (u32 1))
+      (let up (field (at ts i) parent)
+      (let is_fn (call form ts up 7)
+      (let is_type (call form ts up 8)
+      (let id (eq (field (at ts i) kind) 3)
+        (if
+          (and
+            (eq (field (at ts i) kind) 1)
+            (or
+              (eq (field (at ts (add i (u32 1))) kind) 2)
+              (and (not (eq up (u32 0))) (or (call form ts i 7) (call form ts i 8)))))
+          (stop false)
+        (if (and is_fn (call form ts i 12))
+          (next i)
+        (if (call form ts i 18)
+          (if (eq up body_pos) (next body_pos) (stop false))
+        (if (call form ts i 19)
+          (if
+            (and
+              (gt body_pos (u32 0))
+            (and
+              (gt (field (at ts body_pos) after) i)
+            (and
+              (call name (field (at ts (add i (u32 2))) kind))
+              (call binding data ts body_pos i (add i (u32 2))))))
+            (next body_pos)
+            (stop false))
+        (if (and id (not (or is_fn is_type)))
+          (let target (call locate data ts defs count i)
+            (if (if (call form ts up 18) (call form ts target 7) (call form ts target 8))
+              (next body_pos)
+              (stop false)))
+          (next body_pos)))))))))))
+      (finish true))))
+
+(fn @6411c8df87221fe13219578acb291adf
+  (label definition_ok)
+  (export)
+  (contract
+    (in
+      (data (array u8 1048576))
+      (ts (array @9ca0e482b670fb6dc110b1bf20b3d184 131072))
+      (root u32))
+    (out bool)
+    (require true)
+    (ensure true))
+  (body
+    (use form @fdfa5cbfa50590b34f517bc02a0ca346)
+    (use name @ee3b4bb3df534ae4a9d6f19c132f662e)
+    (use contract_ok @acbc5b4d4f782b9fa3cb32370611f5bf)
+    (use body_form @96c524ea556744b2cf8fb8825cbe8845)
+    (use fields_ok @80cb7f8743c1f03994aee24a424bd930)
+    (let title (add root (u32 3))
+    (let expose (field (at ts title) after)
+    (let sig (field (at ts expose) after)
+    (let code (field (at ts sig) after)
+    (let shape (add expose (u32 2))
+      (and
+        (eq (field (at ts (add root (u32 2))) kind) 3)
+      (and
+        (call form ts title 9)
+      (and
+        (eq (field (at ts title) after) (add title (u32 4)))
+      (and
+        (call name (field (at ts (add title (u32 2))) kind))
+        (if (call form ts root 7)
+          (and
+            (call form ts expose 10)
+          (and
+            (or
+              (eq (field (at ts expose) after) (add expose (u32 3)))
+              (and
+                (call name (field (at ts (add expose (u32 2))) kind))
+                (eq (field (at ts expose) after) (add expose (u32 4)))))
+          (and
+            (call contract_ok ts sig)
+          (and
+            (call form ts code 12)
+          (and
+            (eq (add (field (at ts code) after) (u32 1)) (field (at ts root) after))
+            (call body_form data ts code))))))
+          (and
+            (call form ts root 8)
+          (and
+            (call form ts expose 13)
+          (and
+            (call form ts shape 20)
+          (and
+            (eq (add (field (at ts shape) after) (u32 1)) (field (at ts expose) after))
+          (and
+            (eq (add (field (at ts expose) after) (u32 1)) (field (at ts root) after))
+          (and (gt (field (at ts shape) after) (add shape (u32 3))) (call fields_ok ts shape)))))))))))))))))))
+
+(fn @6ac3bdea7a9f18867a1afbc533cc621a
+  (label project)
+  (export run)
+  (contract
+    (in (data (array u8 1048576)) (used u32))
+    (out (pair u8 (pair (array u8 2097152) u32)))
+    (require (le used (len data)))
+    (ensure (le (second (second result)) (u32 2097152))))
+  (body
+    (use scan @7434966edc3bff3696e7c53bc940d8a1)
+    (use error_reply @9a10df9036100aaecd7dc99e564e3267)
+    (use catalog @d2e14e3d1021f856af4db3d765e7395b)
+    (use references @5f1461a2a2e9b75579dec22514627460)
+    (use emit @f27fb362d1c8a4243ffb9b9c637ebee5)
+    (let input (call scan data used)
+    (let status (second input)
+    (let last (field status count)
+      (if (not (eq (field status err) 0))
+        (call error_reply (field status err))
+      (if (or (not (eq (field status depth) (u32 0))) (not (eq (field status pos) used)))
+        (call error_reply 1)
+        (let table (call catalog data (first input) last)
+        (let info (second table)
+          (if (not (eq (field info err) 0))
+            (call error_reply (field info err))
+          (if (not (field info header))
+            (call error_reply 3)
+          (if (not (call references data (first input) (first table) (field info count) last))
+            (call error_reply 6)
+            (call emit data (first input) last)))))))))))))
+
+(fn @7434966edc3bff3696e7c53bc940d8a1
+  (label scan)
+  (export)
+  (contract
+    (in (data (array u8 1048576)) (used u32))
+    (out
+      (pair (array @9ca0e482b670fb6dc110b1bf20b3d184 131072) @bce2444b63ad04f10b97ae455fa97140))
+    (require true)
+    (ensure true))
+  (body
+    (use space @453ef24b729a039f52860e7ece801f91)
+    (use word_end @9007461fdeee3ba13c1d48e81564875b)
+    (use classify @a9ca26fd23d518f6c72a76ee2788878c)
+    (loop
+      (s
+        (pair
+          (fill @9ca0e482b670fb6dc110b1bf20b3d184 131072
+            (make @9ca0e482b670fb6dc110b1bf20b3d184
+              (lo (u32 0))
+              (hi (u32 0))
+              (parent (u32 0))
+              (after (u32 0))
+              (kind 0)))
+          (make @bce2444b63ad04f10b97ae455fa97140
+            (pos (u32 0))
+            (count (u32 0))
+            (up (u32 0))
+            (depth (u32 0))
+            (err 0))))
+      (tick (range used))
+      (let st (second s)
+      (let pos (field st pos)
+      (let n (field st count)
+      (let up (field st up)
+      (let depth (field st depth)
+        (if (eq pos used)
+          (stop s)
+        (if (gt n (u32 131060))
+          (stop
+            (pair
+              (first s)
+              (make @bce2444b63ad04f10b97ae455fa97140
+                (pos pos)
+                (count n)
+                (up up)
+                (depth depth)
+                (err 2))))
+          (let c (at data pos)
+          (let i (add n (u32 1))
+          (let p (add pos (u32 1))
+            (if (call space c)
+              (next
+                (pair
+                  (first s)
+                  (make @bce2444b63ad04f10b97ae455fa97140
+                    (pos p)
+                    (count n)
+                    (up up)
+                    (depth depth)
+                    (err 0))))
+            (if (eq c 40)
+              (if (eq depth (u32 256))
+                (stop
+                  (pair
+                    (first s)
+                    (make @bce2444b63ad04f10b97ae455fa97140
+                      (pos pos)
+                      (count n)
+                      (up up)
+                      (depth depth)
+                      (err 2))))
+                (next
+                  (pair
+                    (put
+                      (first s)
+                      i
+                      (make @9ca0e482b670fb6dc110b1bf20b3d184
+                        (lo pos)
+                        (hi p)
+                        (parent up)
+                        (after (u32 0))
+                        (kind 1)))
+                    (make @bce2444b63ad04f10b97ae455fa97140
+                      (pos p)
+                      (count i)
+                      (up i)
+                      (depth (add depth (u32 1)))
+                      (err 0)))))
+            (if (eq c 41)
+              (if (eq up (u32 0))
+                (stop
+                  (pair
+                    (first s)
+                    (make @bce2444b63ad04f10b97ae455fa97140
+                      (pos pos)
+                      (count n)
+                      (up up)
+                      (depth depth)
+                      (err 1))))
+                (let open (at (first s) up)
+                  (next
+                    (pair
+                      (put
+                        (put
+                          (first s)
+                          i
+                          (make @9ca0e482b670fb6dc110b1bf20b3d184
+                            (lo pos)
+                            (hi p)
+                            (parent up)
+                            (after (add i (u32 1)))
+                            (kind 2)))
+                        up
+                        (make @9ca0e482b670fb6dc110b1bf20b3d184
+                          (lo (field open lo))
+                          (hi (field open hi))
+                          (parent (field open parent))
+                          (after (add i (u32 1)))
+                          (kind 1)))
+                      (make @bce2444b63ad04f10b97ae455fa97140
+                        (pos p)
+                        (count i)
+                        (up (field open parent))
+                        (depth (sub depth (u32 1)))
+                        (err 0))))))
+            (if (eq c 0)
+              (if (eq up (u32 0))
+                (next
+                  (pair
+                    (put
+                      (first s)
+                      i
+                      (make @9ca0e482b670fb6dc110b1bf20b3d184
+                        (lo pos)
+                        (hi p)
+                        (parent up)
+                        (after (add i (u32 1)))
+                        (kind 22)))
+                    (make @bce2444b63ad04f10b97ae455fa97140
+                      (pos p)
+                      (count i)
+                      (up up)
+                      (depth depth)
+                      (err 0))))
+                (stop
+                  (pair
+                    (first s)
+                    (make @bce2444b63ad04f10b97ae455fa97140
+                      (pos pos)
+                      (count n)
+                      (up up)
+                      (depth depth)
+                      (err 1)))))
+              (let end (call word_end data pos used)
+              (let k (call classify data pos end)
+                (if (or (eq up (u32 0)) (eq k 0))
+                  (stop
+                    (pair
+                      (first s)
+                      (make @bce2444b63ad04f10b97ae455fa97140
+                        (pos pos)
+                        (count n)
+                        (up up)
+                        (depth depth)
+                        (err 1))))
+                  (next
+                    (pair
+                      (put
+                        (first s)
+                        i
+                        (make @9ca0e482b670fb6dc110b1bf20b3d184
+                          (lo pos)
+                          (hi end)
+                          (parent up)
+                          (after (add i (u32 1)))
+                          (kind k)))
+                      (make @bce2444b63ad04f10b97ae455fa97140
+                        (pos end)
+                        (count i)
+                        (up up)
+                        (depth depth)
+                        (err 0)))))))))))))))))))))
+      (finish s))))
+
+(fn @7c01b7a8da796f838deaff0569b7234a
+  (label letter)
+  (export)
+  (contract (in (c u8)) (out bool) (require true) (ensure true))
+  (body (or (eq c 95) (and (le 97 c) (le c 122)))))
+
+(fn @80cb7f8743c1f03994aee24a424bd930
+  (label fields_ok)
+  (export)
+  (contract
+    (in (ts (array @9ca0e482b670fb6dc110b1bf20b3d184 131072)) (i u32))
+    (out bool)
+    (require true)
+    (ensure true))
+  (body
+    (use name @ee3b4bb3df534ae4a9d6f19c132f662e)
+    (loop
+      (p (add i (u32 2)))
+      (j (range (sub (field (at ts i) after) i)))
+      (if (eq (add p (u32 1)) (field (at ts i) after))
+        (stop true)
+      (if
+        (and
+          (eq (field (at ts p) kind) 1)
+        (and
+          (call name (field (at ts (add p (u32 1))) kind))
+        (and
+          (eq (add (field (at ts (add p (u32 2))) after) (u32 1)) (field (at ts p) after))
+          (not (eq (field (at ts (add p (u32 2))) kind) 2)))))
+        (next (field (at ts p) after))
+        (stop false)))
+      (finish false))))
+
+(type @8f897a50c36999f58323a91e442a7a6f
+  (label index_state)
+  (shape (record (i u32) (count u32) (header bool) (err u8))))
+
+(fn @9007461fdeee3ba13c1d48e81564875b
+  (label word_end)
+  (export)
+  (contract
+    (in (data (array u8 1048576)) (pos u32) (used u32))
+    (out u32)
+    (require true)
+    (ensure true))
+  (body
+    (use space @453ef24b729a039f52860e7ece801f91)
+    (loop
+      (end used)
+      (j (range (sub used pos)))
+      (let i (add pos j)
+      (let c (at data i)
+        (if (or (call space c) (or (eq c 40) (or (eq c 41) (eq c 0)))) (stop i) (next end))))
+      (finish end))))
+
+(fn @96c524ea556744b2cf8fb8825cbe8845
+  (label body_form)
+  (export)
+  (contract
+    (in (data (array u8 1048576)) (ts (array @9ca0e482b670fb6dc110b1bf20b3d184 131072)) (i u32))
+    (out bool)
+    (require true)
+    (ensure true))
+  (body
+    (use form @fdfa5cbfa50590b34f517bc02a0ca346)
+    (use name @ee3b4bb3df534ae4a9d6f19c132f662e)
+    (use binding @a743f61161f757bc4136d52bab37ea27)
+    (loop
+      (item (add i (u32 2)))
+      (j (range (u32 257)))
+      (if (call form ts item 18)
+        (if
+          (and
+            (eq (field (at ts item) after) (add item (u32 5)))
+          (and
+            (call name (field (at ts (add item (u32 2))) kind))
+          (and
+            (eq (field (at ts (add item (u32 3))) kind) 3)
+            (not (call binding data ts i item (add item (u32 2)))))))
+          (next (field (at ts item) after))
+          (stop false))
+        (stop
+          (and
+            (gt (field (at ts i) after) (add item (u32 1)))
+            (eq (add (field (at ts item) after) (u32 1)) (field (at ts i) after)))))
+      (finish false))))
+
+(fn @9a10df9036100aaecd7dc99e564e3267
+  (label error_reply)
+  (export)
+  (contract
+    (in (code u8))
+    (out (pair u8 (pair (array u8 2097152) u32)))
+    (require true)
+    (ensure true))
+  (body (pair 1 (pair (fill u8 2097152 code) (u32 1)))))
+
+(type @9ca0e482b670fb6dc110b1bf20b3d184
+  (label token)
+  (shape (record (lo u32) (hi u32) (parent u32) (after u32) (kind u8))))
+
+(fn @a743f61161f757bc4136d52bab37ea27
+  (label binding)
+  (export)
+  (contract
+    (in
+      (data (array u8 1048576))
+      (ts (array @9ca0e482b670fb6dc110b1bf20b3d184 131072))
+      (body_pos u32)
+      (before u32)
+      (alias u32))
+    (out bool)
+    (require true)
+    (ensure true))
+  (body
+    (use form @fdfa5cbfa50590b34f517bc02a0ca346)
+    (use identical @e3c3893c4d50cc221921a17f9c6b4c5e)
+    (loop
+      (i (add body_pos (u32 2)))
+      (j (range (u32 257)))
+      (if (or (le before i) (not (call form ts i 18)))
+        (stop false)
+      (if (call identical data ts alias (add i (u32 2)))
+        (stop true)
+        (next (field (at ts i) after))))
+      (finish false))))
+
+(fn @a9ca26fd23d518f6c72a76ee2788878c
+  (label classify)
+  (export)
+  (contract
+    (in (data (array u8 1048576)) (pos u32) (end u32))
+    (out u8)
+    (require true)
+    (ensure true))
+  (body
+    (use digit @b5df618d15c2e5fd352cb17102cb8a23)
+    (use letter @7c01b7a8da796f838deaff0569b7234a)
+    (use keyword @064afc904896b88fadcd44254e104ba4)
+    (let c (at data pos)
+    (let n (sub end pos)
+    (let id (eq c 64)
+    (let number (call digit c)
+      (if (and id (not (eq n (u32 33))))
+        0
+      (if (and number (eq c 48))
+        (if (eq n (u32 1)) 21 0)
+      (if (or (gt n (u32 128)) (not (or id (or number (call letter c)))))
+        0
+        (loop
+          (k (if id 3 (if number 5 4)))
+          (j (range (sub n (u32 1))))
+          (let x (at data (add (add pos j) (u32 1)))
+            (if
+              (or
+                (call digit x)
+                (if id (and (le 97 x) (le x 102)) (and (not number) (call letter x))))
+              (next k)
+              (stop 0)))
+          (finish (if (eq k 4) (call keyword data pos n) k))))))))))))
+
+(fn @acbc5b4d4f782b9fa3cb32370611f5bf
+  (label contract_ok)
+  (export)
+  (contract
+    (in (ts (array @9ca0e482b670fb6dc110b1bf20b3d184 131072)) (i u32))
+    (out bool)
+    (require true)
+    (ensure true))
+  (body
+    (use form @fdfa5cbfa50590b34f517bc02a0ca346)
+    (use fields_ok @80cb7f8743c1f03994aee24a424bd930)
+    (let args (add i (u32 2))
+    (let output (field (at ts args) after)
+    (let pre (field (at ts output) after)
+    (let post (field (at ts pre) after)
+      (and
+        (call form ts i 11)
+      (and
+        (call form ts args 14)
+      (and
+        (call fields_ok ts args)
+      (and
+        (and
+          (call form ts output 15)
+        (and
+          (not (eq (field (at ts (add output (u32 2))) kind) 2))
+          (eq
+            (add (field (at ts (add output (u32 2))) after) (u32 1))
+            (field (at ts output) after))))
+      (and
+        (and
+          (call form ts pre 16)
+        (and
+          (not (eq (field (at ts (add pre (u32 2))) kind) 2))
+          (eq (add (field (at ts (add pre (u32 2))) after) (u32 1)) (field (at ts pre) after))))
+      (and
+        (and
+          (call form ts post 17)
+        (and
+          (not (eq (field (at ts (add post (u32 2))) kind) 2))
+          (eq (add (field (at ts (add post (u32 2))) after) (u32 1)) (field (at ts post) after))))
+        (eq (add (field (at ts post) after) (u32 1)) (field (at ts i) after))))))))))))))
+
+(fn @b5df618d15c2e5fd352cb17102cb8a23
+  (label digit)
+  (export)
+  (contract (in (c u8)) (out bool) (require true) (ensure true))
+  (body (and (le 48 c) (le c 57))))
+
+(type @bce2444b63ad04f10b97ae455fa97140
+  (label cursor)
+  (shape (record (pos u32) (count u32) (up u32) (depth u32) (err u8))))
+
+(fn @d2e14e3d1021f856af4db3d765e7395b
+  (label catalog)
+  (export)
+  (contract
+    (in
+      (data (array u8 1048576))
+      (ts (array @9ca0e482b670fb6dc110b1bf20b3d184 131072))
+      (last u32))
+    (out (pair (array u32 1024) @8f897a50c36999f58323a91e442a7a6f))
+    (require true)
+    (ensure true))
+  (body
+    (use form @fdfa5cbfa50590b34f517bc02a0ca346)
+    (use definition_ok @6411c8df87221fe13219578acb291adf)
+    (use locate @e85dc285d6f3c11ea6d3ec29681ebc01)
+    (loop
+      (s
+        (pair
+          (fill u32 1024 (u32 0))
+          (make @8f897a50c36999f58323a91e442a7a6f
+            (i (u32 1))
+            (count (u32 0))
+            (header true)
+            (err 0))))
+      (tick (range last))
+      (let i (field (second s) i)
+      (let n (field (second s) count)
+      (let need (field (second s) header)
+        (if (gt i last)
+          (stop s)
+        (if need
+          (if
+            (and
+              (call form ts i 6)
+            (and
+              (eq (field (at ts (add i (u32 2))) kind) 21)
+              (eq (field (at ts i) after) (add i (u32 4)))))
+            (next
+              (pair
+                (first s)
+                (make @8f897a50c36999f58323a91e442a7a6f
+                  (i (field (at ts i) after))
+                  (count n)
+                  (header false)
+                  (err 0))))
+            (stop
+              (pair
+                (first s)
+                (make @8f897a50c36999f58323a91e442a7a6f (i i) (count n) (header need) (err 3)))))
+        (if (eq (field (at ts i) kind) 22)
+          (next
+            (pair
+              (first s)
+              (make @8f897a50c36999f58323a91e442a7a6f
+                (i (add i (u32 1)))
+                (count n)
+                (header true)
+                (err 0))))
+        (if (eq n (u32 1024))
+          (stop
+            (pair
+              (first s)
+              (make @8f897a50c36999f58323a91e442a7a6f (i i) (count n) (header need) (err 2))))
+        (if (not (call definition_ok data ts i))
+          (stop
+            (pair
+              (first s)
+              (make @8f897a50c36999f58323a91e442a7a6f (i i) (count n) (header need) (err 4))))
+        (if (not (eq (call locate data ts (first s) n (add i (u32 2))) (u32 0)))
+          (stop
+            (pair
+              (first s)
+              (make @8f897a50c36999f58323a91e442a7a6f (i i) (count n) (header need) (err 5))))
+          (next
+            (pair
+              (put (first s) n i)
+              (make @8f897a50c36999f58323a91e442a7a6f
+                (i (field (at ts i) after))
+                (count (add n (u32 1)))
+                (header false)
+                (err 0)))))))))))))
+      (finish s))))
+
+(fn @e3c3893c4d50cc221921a17f9c6b4c5e
+  (label identical)
+  (export)
+  (contract
+    (in
+      (data (array u8 1048576))
+      (ts (array @9ca0e482b670fb6dc110b1bf20b3d184 131072))
+      (a u32)
+      (b u32))
+    (out bool)
+    (require true)
+    (ensure true))
+  (body
+    (let left (field (at ts a) lo)
+    (let right (field (at ts b) lo)
+    (let width (sub (field (at ts a) hi) left)
+      (and
+        (eq width (sub (field (at ts b) hi) right))
+        (loop
+          (ok true)
+          (j (range width))
+          (if (eq (at data (add left j)) (at data (add right j))) (next ok) (stop false))
+          (finish ok))))))))
+
+(fn @e85dc285d6f3c11ea6d3ec29681ebc01
+  (label locate)
+  (export)
+  (contract
+    (in
+      (data (array u8 1048576))
+      (ts (array @9ca0e482b670fb6dc110b1bf20b3d184 131072))
+      (defs (array u32 1024))
+      (count u32)
+      (id u32))
+    (out u32)
+    (require true)
+    (ensure true))
+  (body
+    (use identical @e3c3893c4d50cc221921a17f9c6b4c5e)
+    (loop
+      (missing (u32 0))
+      (j (range count))
+      (let root (at defs j)
+        (if (call identical data ts id (add root (u32 2))) (stop root) (next missing)))
+      (finish missing))))
+
+(fn @ee3b4bb3df534ae4a9d6f19c132f662e
+  (label name)
+  (export)
+  (contract (in (k u8)) (out bool) (require true) (ensure true))
+  (body (or (eq k 4) (and (le 6 k) (le k 20)))))
+
+(fn @f27fb362d1c8a4243ffb9b9c637ebee5
+  (label emit)
+  (export)
+  (contract
+    (in
+      (data (array u8 1048576))
+      (ts (array @9ca0e482b670fb6dc110b1bf20b3d184 131072))
+      (last u32))
+    (out (pair u8 (pair (array u8 2097152) u32)))
+    (require true)
+    (ensure true))
+  (body
+    (use separator @46cafa2699fbaeaf3283b44d5274b976)
+    (loop
+      (s (pair (fill u8 2097152 0) (pair (u32 1) (u32 0))))
+      (j (range (u32 2097152)))
+      (let i (first (second s))
+      (let offset (second (second s))
+        (if (gt i last)
+          (stop (pair 0 (pair (first s) j)))
+          (let lo (field (at ts i) lo)
+          (let sep (if (eq offset (u32 0)) (call separator ts i) 0)
+          (let pos (if (eq offset (u32 0)) lo offset)
+          (let end (eq (add pos (u32 1)) (field (at ts i) hi))
+          (let c (if (eq (field (at ts i) kind) 22) 10 (at data pos))
+            (if (eq sep 0)
+              (next
+                (pair
+                  (put (first s) j c)
+                  (pair (if end (add i (u32 1)) i) (if end (u32 0) (add pos (u32 1))))))
+              (next (pair (put (first s) j sep) (pair i pos))))))))))))
+      (finish (pair 1 (pair (put (first s) 0 2) (u32 1)))))))
+
+(fn @fdfa5cbfa50590b34f517bc02a0ca346
+  (label form)
+  (export)
+  (contract
+    (in (ts (array @9ca0e482b670fb6dc110b1bf20b3d184 131072)) (i u32) (k u8))
+    (out bool)
+    (require true)
+    (ensure true))
+  (body (and (eq (field (at ts i) kind) 1) (eq (field (at ts (add i (u32 1))) kind) k))))
