@@ -1,0 +1,108 @@
+(fn @1e3952ff4130a070b255c66a32b3406c
+  (label inc_event)
+  (export)
+  (contract (in (index u32)) (out (array u8 8192)) (require true) (ensure true))
+  (body
+    (use io_fetch @f707ce0f848a4dc1fd1fd0cc072a4aaa)
+    (use px_get @cfb8dbbdcf9565c352423a2a1a152d01)
+    (use px_read @ef59f628aec6b3c11d913bfaefffc80f)
+    (use inc_ref @2c7e42dc545269648512ee1fc7604d85)
+    (use short_pk_chain @226e0a045ecc46fd93c9df058679599b)
+    (use hr_decode @4ab4fef145797d38d0b348a67bf11921)
+    (use ac_slice @a916201d98fd1fa1cd31c4e836642709)
+    (let pack (first (call io_fetch (u32 5) (u32 0)))
+    (let idx (call px_get pack (u32 4))
+    (let count (call px_get pack (u32 12))
+    (let row (call px_read idx count (call inc_ref index (u32 0) pack))
+    (let invalid (put (fill u8 8192 0) (u32 301) 255)
+      (if (eq (at row 0) 0)
+        invalid
+        (let raw (call short_pk_chain idx (call px_get pack (u32 8)) count row)
+        (let event
+          (call hr_decode
+            (call ac_slice pack (u32 40) (u32 33))
+            (call ac_slice row (u32 0) (u32 75))
+            (first raw)
+            (second raw))
+          (if (eq (at event (u32 301)) 64) event invalid)))))))))))
+
+(fn @2c7e42dc545269648512ee1fc7604d85
+  (label inc_ref)
+  (export)
+  (contract
+    (in (index u32) (field_no u32) (scratch (array u8 8192)))
+    (out u32)
+    (require true)
+    (ensure true))
+  (body
+    (use io_peek_with @3459cdd13283927124eea1ef51ed8293)
+    (call io_peek_with
+      (u32 15)
+      (div index (u32 42))
+      (add (mul (rem index (u32 42)) (u32 3)) field_no)
+      scratch)))
+
+(fn @5614e15bce73ec01849230f96226ac43
+  (label inc_chain)
+  (export)
+  (contract
+    (in
+      (events u32)
+      (count u32)
+      (base u32)
+      (value (array u8 8192))
+      (revision bool)
+      (saved bool))
+    (out (pair u32 (array u8 8192)))
+    (require true)
+    (ensure true))
+  (body
+    (use hist_bucket @13287ee5a8d589b60a768959beb28098)
+    (use io_peek_with @3459cdd13283927124eea1ef51ed8293)
+    (use hist_event @66d654c8cf6bd51983169402815a0891)
+    (use inc_ref @2c7e42dc545269648512ee1fc7604d85)
+    (use px_get @cfb8dbbdcf9565c352423a2a1a152d01)
+    (let empty (pair (u32 0) (fill u8 8192 0))
+    (let bad (pair (u32 0) (put (fill u8 8192 0) (u32 301) 255))
+    (let width (if saved base (sub events base))
+    (let first_row (if saved (u32 0) base)
+    (let limit (if saved base count)
+      (if (le limit first_row)
+        empty
+        (let offset (if revision (u32 410) (u32 301))
+        (let bucket (call hist_bucket width value (u32 0) revision)
+        (let table (add (if saved (u32 13) (u32 1)) (if revision (u32 1) (u32 0)))
+        (let start (call io_peek_with table (div bucket (u32 128)) (rem bucket (u32 128)) value)
+          (loop
+            (p start)
+            (i (range (sub limit first_row)))
+            (if (eq p (u32 0))
+              (stop empty)
+            (if (or (le p first_row) (gt p limit))
+              (stop bad)
+              (let index (sub p (u32 1))
+              (let row (call hist_event events index)
+              (let found
+                (loop
+                  (ok true)
+                  (j (range (if revision (u32 75) (u32 33))))
+                  (if (eq (at row (add offset j)) (at value j)) (next ok) (stop false))
+                  (finish ok))
+                (if (not (eq (at row (u32 301)) 64))
+                  (stop bad)
+                (if found
+                  (stop (pair p row))
+                  (next
+                    (if saved
+                      (call inc_ref index (if revision (u32 2) (u32 1)) value)
+                      (call px_get row (if revision (u32 492) (u32 488))))))))))))
+            (finish (if (eq p (u32 0)) empty bad)))))))))))))))
+
+(fn @5d8fd1038136b2180b923c6f1d3a361b
+  (label inc_count)
+  (export)
+  (contract (in (scratch (array u8 8192))) (out u32) (require true) (ensure true))
+  (body
+    (use io_peek_with @3459cdd13283927124eea1ef51ed8293)
+    (let size (call io_peek_with (u32 5) (u32 0) (u32 5) scratch)
+      (if (gt size (u32 16777216)) (u32 0) size))))

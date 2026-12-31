@@ -1,0 +1,83 @@
+(fn @6f12560e95783e406f4f8015564537e1
+  (label inc_fits)
+  (export)
+  (contract
+    (in
+      (events u32)
+      (index @173f4488784b64614ef2d6f811ae263b)
+      (data @173f4488784b64614ef2d6f811ae263b))
+    (out bool)
+    (require true)
+    (ensure true))
+  (body
+    (let limit (if (gt events (u32 8192)) events (u32 8192))
+    (let high (field data size_hi)
+      (and
+        (and (gt events (u32 0)) (le events (u32 16777216)))
+      (and
+        (and (le high (u32 4)) (eq (field index size_hi) (u32 0)))
+        (le
+          (add
+            (bor (shl high (u32 22)) (shr (field data size_lo) (u32 10)))
+            (shr (field index size_lo) (u32 10)))
+          limit)))))))
+
+(fn @af0f46ae7026edc382126eb77f923699
+  (label inc_page)
+  (export)
+  (contract
+    (in
+      (dir u32)
+      (project (array u8 8192))
+      (data (array u8 1048576))
+      (n u32)
+      (start u32)
+      (total u32)
+      (rows u32)
+      (skip u32))
+    (out u8)
+    (require true)
+    (ensure true))
+  (body
+    (use ct_line_end @5f89f91f78773a8f7a8711d4881992c4)
+    (use hist_page @0e80061f525707c7896c59c7398d179e)
+    (if (gt skip rows)
+      1
+      (let pos
+        (loop
+          (p start)
+          (i (range skip))
+          (let end (call ct_line_end data p n) (if (gt end n) (stop end) (next end)))
+          (finish p))
+        (if (gt pos n)
+          1
+          (call hist_page dir project data n pos (sub total skip) (sub rows skip)))))))
+
+(fn @e159b70d8f071c8eebd0f91a2b902b9f
+  (label inc_prefix)
+  (export)
+  (contract
+    (in (header (array u8 8192)) (data (array u8 1048576)) (n u32) (pending u32) (total u32))
+    (out u32)
+    (require true)
+    (ensure true))
+  (body
+    (use px_get @cfb8dbbdcf9565c352423a2a1a152d01)
+    (use ac_slice @a916201d98fd1fa1cd31c4e836642709)
+    (use ac_len @e70ce6b80ebeb7bf542834e26edf0732)
+    (use cache_match @b1fe90be3de56a35c4bb0ea63e21d110)
+    (use io_store @ec79091db87b52ea169b3533b0661ec8)
+    (let events (call px_get header (u32 20))
+      (if (or (eq events (u32 0)) (gt pending total))
+        (u32 0)
+        (let rows (add (rem (sub events (u32 1)) (u32 2048)) (u32 1))
+        (let marker (call ac_slice header (u32 80) (u32 75))
+        (let m (call ac_len marker)
+          (if
+            (and
+              (and (le rows (sub total pending)) (le m (u32 74)))
+            (and
+              (eq rows (call cache_match marker m data n))
+              (call io_store (u32 5) (u32 0) header)))
+            rows
+            (u32 0)))))))))

@@ -259,6 +259,7 @@ tools/compile.sh "$tools" "$tmp/two"
     echo '1,048,577 lifetime IDs, collisions, retirement and project reset passed.'
 )
 sh tests/incremental.sh "$tmp/one" "$tmp/two" tests/flip.apace
+sh tests/resume.sh "$tools" "$tmp/all.apace" .build/accord tests/flip.apace
 sh tests/projects.sh .build/accord "$tmp/all.apace" "$tools"
 
 # Keep the original standalone worker's batch tests. No worker executable

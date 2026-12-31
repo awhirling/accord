@@ -90,7 +90,7 @@ Each save checks the revision you started from. If you lose the reply, use `./ac
 
 Use [`./accord projects STORE`](docs/checkpoints.md#find-a-project) to find a project by its ID or head. It verifies every published history and returns a list with event and revision counts.
 
-Commands for a single project automatically reuse verified events. Run `./accord verify-history "$store" "$project"` to see how many events were reused and replayed. Append `--full` to [check every transition again](docs/checkpoints.md#incremental-verification).
+Commands for a single project automatically reuse verified events. After verifying a packed copy, Accord can check the pack in one pass and replay just the newer saves. Run `./accord verify-history "$store" "$project"` to see how many events were reused and replayed. Append `--full` to [check every transition again](docs/checkpoints.md#incremental-verification).
 
 ## Store and recover a file
 
@@ -159,7 +159,7 @@ for name in fs_key_length ac_digit ac_hex; do
 done
 ```
 
-Run `./tests/assets.sh .build/accord`, `./tests/wide.sh .build/accord`, `./tests/sparse.sh .build/accord` and `./tests/long.sh .build/accord` for the larger file and history cases. The long history test needs a working private cache. Run [the concurrent save test](docs/checkpoints.md#test-concurrent-saves) to exercise live writers and readers. The test suites use `sha256sum` or `shasum`.
+Run `./tests/assets.sh .build/accord`, `./tests/wide.sh .build/accord`, `./tests/sparse.sh .build/accord`, `./tests/long.sh .build/accord` and `./tests/packed-history.sh .build/accord` for the larger file and history cases. The long history test needs a working private cache. Run [the concurrent save test](docs/checkpoints.md#test-concurrent-saves) to exercise live writers and readers. The test suites use `sha256sum` or `shasum`.
 
 - [Object storage](docs/objects.md) describes identity, publication and failure handling.
 - [Repository design](docs/repository.md) describes how definitions, files and history fit together.

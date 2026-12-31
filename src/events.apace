@@ -76,6 +76,8 @@
         (if (eq written limit)
           (stop true)
           (let event (call hist_event events (sub count (add i (u32 1))))
+            (if (not (eq (at event (u32 301)) 64))
+              (stop false)
             (if (and (not receipts) (eq (at event (u32 486)) 1))
               (next written)
               (let line (call ev_format (if receipts 4 2) event head (u32 0) (u32 0) (u32 0))
@@ -88,7 +90,7 @@
                       (first line)
                       (if receipts (sub (second line) (u32 1)) (second line))))
                   (next (add written (u32 1)))
-                  (stop false))))))
+                  (stop false)))))))
         (finish true))
       (call ev_emit (bytes 8192 "]\n") (u32 2))))))
 
@@ -457,7 +459,9 @@
     (use ev_emit @970154a42a4e290fe37763ef89dcd381)
     (use ev_format @e16ed462e35b13e4851310629db3762d)
     (and
-      (and (le count events) (and (le revisions count) (le reused count)))
+      (and
+        (not (eq (at match_event (u32 301)) 255))
+      (and (le count events) (and (le revisions count) (le reused count))))
       (if (or (eq op 1) (eq op 3))
         (let key (if (eq op 1) (call ev_parent head) (call ev_slot match_event (u32 335)))
         (let size (call ev_size key)

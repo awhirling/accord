@@ -122,3 +122,11 @@ On Apple silicon the reported peak resident size went from 1,034 MiB to 680 MiB.
 ### Sizing the index hints
 
 The [search hints](objects.md) now grow with the pack. On the million-event store above, increasing their maximum size from 64 KiB to 4 MiB reduced median cached replay from 60.35 to 58.09 seconds and full replay from 74.48 to 70.49 seconds. These were three alternating pairs after warm-up on Apple silicon, with other tests running. At 65,537 events the difference was small in both directions. The medians were 3.61 and 3.59 seconds for a cached read and 4.11 and 4.14 seconds for full replay. Small packs now reserve less space for hints.
+
+### Reusing a packed history
+
+Run `./tests/packed-history.sh .build/accord /path/to/other/accord` to compare two installations. The script alternates which executable goes first and checks every result. With a single executable it runs the correctness tests without timing them.
+
+On Apple silicon, three pairs of runs on 2,049 events gave median times of 100 ms for both a cached check and a head lookup before the [packed index](checkpoints.md#incremental-verification), and 10 ms for each with it. Each run of the revision log still had to visit 2,047 unchanged receipts to find the first revision. That took 110 and 80 ms respectively. The timer reports hundredths of a second.
+
+On the 1,048,577-event synthetic store above, one cached check took 54.4 seconds before the change and 17.2 seconds with the index. Reading the latest four revisions took 52.9 and 17.3 seconds. The first full check went from 67.6 to 88.3 seconds, including the cost of fingerprinting the pack and writing a 20.2 MiB index. These were single runs of the previous build and the initial implementation on the same machine. The packed reader still scans 516 MiB of data and index bytes on each command. Neither experiment measures an ordinary loose store.

@@ -85,9 +85,15 @@
     (ensure true))
   (body
     (use hist_bucket @13287ee5a8d589b60a768959beb28098)
+    (use inc_count @5d8fd1038136b2180b923c6f1d3a361b)
     (use io_peek_with @3459cdd13283927124eea1ef51ed8293)
     (use io_poke_with @e60f0102f953d3fb68e55c360c51bbc2)
-    (let bucket (call hist_bucket events event (if revision (u32 410) (u32 301)) revision)
+    (let bucket
+      (call hist_bucket
+        (sub events (call inc_count event))
+        event
+        (if revision (u32 410) (u32 301))
+        revision)
     (let table (if revision (u32 2) (u32 1))
     (let page (div bucket (u32 128))
     (let word (rem bucket (u32 128))
@@ -164,7 +170,8 @@
       (image (array u8 1048576))
       (n u32)
       (total u32)
-      (pages u32))
+      (pages u32)
+      (skip u32))
     (out u8)
     (require (and (le n (len image)) (le pages (u32 2097151))))
     (ensure true))
@@ -175,7 +182,7 @@
     (use au_rows @821a74bdefb0200a92d87b9e880ef1e9)
     (use au_read @de80e1044f8585854018aaab5bb75d1d)
     (use ct_start @24fffe9010a2b7efbcc03f521eea8e61)
-    (use hist_page @0e80061f525707c7896c59c7398d179e)
+    (use inc_page @af0f46ae7026edc382126eb77f923699)
     (if (not (call io_resize (u32 0) total))
       1
       (loop
@@ -194,9 +201,13 @@
             (let pos (call ct_start project data size)
               (if (or (not (eq size (second stored))) (gt pos size))
                 (stop 1)
-                (let read (call hist_page dir project data size pos remaining (u32 2048))
+                (let read
+                  (call inc_page dir project data size pos remaining
+                    (u32 2048)
+                    (if (eq i (u32 0)) skip (u32 0)))
                   (if (eq read 0) (next (sub remaining (u32 2048))) (stop read)))))))))))))
         (finish
-          (call hist_page dir project image n
+          (call inc_page dir project image n
             (call ct_start project image n)
-            remaining remaining))))))
+            remaining remaining
+            (if (eq pages (u32 0)) skip (u32 0))))))))

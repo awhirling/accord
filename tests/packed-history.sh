@@ -138,6 +138,22 @@ for ac do
     blocked
     rm "packed/objects/$sealed"
 
+    # Prime exactly at the page boundary. The next catalog links to the
+    # whole previous page. The original marker should cover 2,048 rows.
+    cp -R packed rolled
+    "$ac" get rolled "$sealed" > previous
+    chmod 400 previous
+    mv -f previous "rolled/$catalog"
+    "$ac" verify-history rolled "$project" --full > out
+    printf '{"head":"%s","events":2048,"revisions":1,"reused":0,"replayed":2048}\n' "$root" | cmp - out
+    cp "packed/$catalog" next
+    mv -f next "rolled/$catalog"
+    "$ac" verify-history rolled "$project" > out
+    report 2049 2048 | cmp - out
+    "$ac" log rolled "$project" > out
+    cmp expected-log out
+    rm -rf rolled
+
     # The new receipt changes the catalog while preserving the head.
     cp -R packed mixed
     "$ac" verify-history mixed "$project" --full > out

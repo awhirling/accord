@@ -19,8 +19,8 @@ if [ ! -f "$tools/lib/expand.apace" ]; then
     echo 'Build Accord with Apace process tools that support quoted byte arrays.' >&2
     exit 2
 fi
-if ! grep -Fq '(label io_seek)' "$tools/lib/library.apace"; then
-    echo 'Rebuild the Apace process tools to support indexed storage.' >&2
+if ! grep -Fq '(label io_file_fits)' "$tools/lib/library.apace"; then
+    echo 'Rebuild the Apace process tools to support file size limits.' >&2
     exit 2
 fi
 "$author" canon "$tools/lib/expand.apace" > "$work/expand"

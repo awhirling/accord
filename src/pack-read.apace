@@ -148,6 +148,8 @@
     (use px_find @ec5d28a92dd147fe1d1f9ba1fff09c34)
     (use ac_eq @7f9b626c092baf6eb191e48bd42d95ba)
     (use obj_regular @1293cfafeb771657b6e0b0b57938c934)
+    (use io_poke_with @e60f0102f953d3fb68e55c360c51bbc2)
+    (use px_get @cfb8dbbdcf9565c352423a2a1a152d01)
     (use pk_chain @eec26d5730583fc1276c33962b1f9d5c)
     (use io_close @83e2a299af2cb9c3ea00f0f1c56d6e02)
     (let count (if held (call io_peek_with (u32 5) (u32 0) (u32 3) key) (call px_count idx))
@@ -163,8 +165,11 @@
                   (bytes 8192 ".pack-data")))
               (if (eq fd (u32 4294967295))
                 (call pk_failed)
+                (let marked
+                  (and held
+                    (call io_poke_with (u32 5) (u32 0) (u32 4) (call px_get row (u32 92)) row))
                 (let decoded (call pk_chain idx fd count row)
-                  (if (or held (call io_close fd)) decoded (call pk_failed)))))))))))
+                  (if (or held (call io_close fd)) decoded (call pk_failed))))))))))))
 
 (fn @eec26d5730583fc1276c33962b1f9d5c
   (label pk_chain)
