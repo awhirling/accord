@@ -188,13 +188,14 @@ tools/compile.sh "$tools" "$tmp/two"
         echo '(apace 0)'
         cat "$tools/lib/library.apace" src/pack-delta.apace
     } > "$tmp/codec.apace"
-    for probe in identities delta key-parts base-cache pack-index path-order; do
+    for probe in identities delta key-parts base-cache pack-index fingerprint path-order; do
         program=$tmp/all.apace
         entry=hist_binding_slot
         if [ "$probe" = delta ]; then program=$tmp/codec.apace; entry=pd_encode; fi
         if [ "$probe" = key-parts ]; then entry=fs_key_length; fi
         if [ "$probe" = base-cache ]; then entry=mb_packed; fi
         if [ "$probe" = pack-index ]; then entry=px_find; fi
+        if [ "$probe" = fingerprint ]; then entry=inc_digest; fi
         if [ "$probe" = path-order ]; then entry=fs_indexes; fi
         "$author" focus "$program" "$entry" > "$tmp/slot"
         {
@@ -203,7 +204,19 @@ tools/compile.sh "$tools" "$tmp/two"
             printf ')\n'
         } | "$author" change "$program" > "$tmp/$probe.apace"
         "$tools/apace-process" --canonical "$tmp/$probe.apace" "$tmp/$probe"
-        if [ "$probe" = pack-index ]; then
+        if [ "$probe" = fingerprint ]; then
+            # Start past the first byte and force reads of at most 3,071
+            # bytes. Test the SHA padding boundary and exact chunk lengths.
+            for n in 0 1 55 56 63 64 65 8191 8192 8193 8247 8248 16384 16447; do
+                dd if="$program" of="$tmp/chunk" bs=1 count="$n" 2>/dev/null
+                expected=$(reference "$tmp/chunk")
+                "$tmp/$probe" < "$tmp/chunk" > "$tmp/seen"
+                test "$(od -An -v -tx1 "$tmp/seen" | tr -d '[:space:]')" = "${expected#*h}01"
+            done
+            printf 'pipe' | "$tmp/$probe" > "$tmp/seen"
+            dd if=/dev/zero bs=33 count=1 2>/dev/null | cmp - "$tmp/seen"
+            echo 'Pack fingerprints, short reads and non-regular inputs passed.'
+        elif [ "$probe" = pack-index ]; then
             # Synthetic search rows. The last two keys have the same first
             # three bytes. Looking up the first key caches the middle row.
             mkdir -p "$tmp/index/objects"

@@ -1,0 +1,13 @@
+(set io_read
+  (body
+    (let count (if (gt limit (u32 3071)) (u32 3071) limit)
+      (call io_capture (call io_request (u32 4) fd count)))))
+(set ac_main
+  (body
+    (let moved (call io_seek (u32 0) (u32 257) (u32 0))
+    (let value (call inc_digest (u32 0))
+      (pair
+        (if
+          (and (eq (at value 32) (if moved 1 0)) (call io_write (u32 1) value (u32 33)))
+          0 1)
+        (pair input (u32 0)))))))

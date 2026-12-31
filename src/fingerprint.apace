@@ -1,0 +1,99 @@
+(fn @148bd12f94ec4f67a5c279e79c01c0a5
+  (label inc_byte)
+  (export)
+  (contract (in (word u32) (index u32)) (out u8) (require true) (ensure true))
+  (body
+    (let shift (sub (u32 24) (mul (band index (u32 3)) (u32 8)))
+      (convert u8 (band (shr word shift) (u32 255))))))
+
+(fn @178352132789b2c68fe45cfc01ecfd3b
+  (label inc_finish)
+  (export)
+  (contract
+    (in (digest (array u32 8)) (data (array u8 8192)) (low u32) (high u32))
+    (out (array u8 8192))
+    (require true)
+    (ensure true))
+  (body
+    (use inc_blocks @f8b736b9479579e26e69ba3907e3a07c)
+    (use ac_slice @a916201d98fd1fa1cd31c4e836642709)
+    (use inc_byte @148bd12f94ec4f67a5c279e79c01c0a5)
+    (let blocks (shr (band low (u32 8191)) (u32 6))
+    (let prefix_state (call inc_blocks digest data blocks)
+    (let rest (band low (u32 63))
+    (let tail (call ac_slice data (mul blocks (u32 64)) rest)
+    (let size (if (gt rest (u32 55)) (u32 128) (u32 64))
+    (let bits_hi (bor (shl high (u32 3)) (shr low (u32 29)))
+    (let bits_lo (shl low (u32 3))
+    (let padded
+      (loop
+        (bytes (put tail rest 128))
+        (i (range (u32 8)))
+        (let word (if (gt (u32 4) i) bits_hi bits_lo)
+          (next (put bytes (add (sub size (u32 8)) i) (call inc_byte word i))))
+        (finish bytes))
+    (let result_words (call inc_blocks prefix_state padded (div size (u32 64)))
+      (loop
+        (output (fill u8 8192 0))
+        (j (range (u32 32)))
+        (next (put output j (call inc_byte (at result_words (shr j (u32 2))) j)))
+        (finish (put output 32 1))))))))))))))
+
+(fn @97f347351d07ba57a400c2aea9c9f2df
+  (label inc_digest)
+  (export)
+  (contract (in (fd u32)) (out (array u8 8192)) (require true) (ensure true))
+  (body
+    (use io_stat @fdc0f635b7d28e170853aee9c9f48c63)
+    (use io_seek @5cea9c20101be1192652866f4f7f75c8)
+    (use initial @15397e761ec2c29ade0a95924a26d192)
+    (use px_exact @97ee0ecbf0f030e18fc8d951d989b2f8)
+    (use inc_blocks @f8b736b9479579e26e69ba3907e3a07c)
+    (use obj_read_block @f0a9bb534614ca3b85360f2bfd534a45)
+    (use fs_version @101145c7466799debb666fbcd1e75ab5)
+    (use inc_finish @178352132789b2c68fe45cfc01ecfd3b)
+    (let fail (fill u8 8192 0)
+    (let info (call io_stat fd)
+    (let low (field info size_lo)
+    (let high (field info size_hi)
+      (if
+        (not
+          (and
+            (and (field info valid) (eq (band (field info mode) (u32 61440)) (u32 32768)))
+          (and (le high (u32 8191)) (call io_seek fd (u32 0) (u32 0)))))
+        fail
+        (loop
+          (digest (call initial))
+          (i (range (bor (shl high (u32 19)) (shr low (u32 13)))))
+          (let part (call px_exact fd (u32 8192))
+            (if (eq (second part) (u32 8192))
+              (next (call inc_blocks digest (first part) (u32 128)))
+              (stop fail)))
+          (finish
+            (let end (call obj_read_block fd)
+              (if
+                (and
+                  (eq (second end) (band low (u32 8191)))
+                  (call fs_version info (call io_stat fd)))
+                (call inc_finish digest (first end) low high)
+                fail)))))))))))
+
+(fn @f8b736b9479579e26e69ba3907e3a07c
+  (label inc_blocks)
+  (export)
+  (contract
+    (in (digest (array u32 8)) (data (array u8 8192)) (blocks u32))
+    (out (array u32 8))
+    (require (le blocks (u32 128)))
+    (ensure true))
+  (body
+    (use constants @ca40af2d3490776e6d68578ea71497e8)
+    (use store_short_schedule @22b9fbc149ca97fcd42bffe5bc1c41e2)
+    (use compress @cce2370f49ba32ea37e07f872ada24a2)
+    (let k (call constants)
+      (loop
+        (state digest)
+        (i (range blocks))
+        (let w (call store_short_schedule data (u32 0) (len data) (len data) (mul i (u32 64)))
+          (next (call compress state w k)))
+        (finish state)))))
