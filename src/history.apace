@@ -1326,6 +1326,7 @@
     (use hist_add_index @3d51b6a05f138d17fbf29885f7abf4b0)
     (use hist_transition @04e822acba0ab6606b7a2b793912d663)
     (use hist_invalid @c84bc6c4efae3c1472fcee6f4efaa845)
+    (use inc_present @23780462c17f1bf2b636dffea6698d57)
     (use inc_save @bcaf9b567f07024a61599c82d7bfb821)
     (use hist_done @8283c5a4f71556633b243d9454d32448)
     (let opened (call io_fetch (u32 5) (u32 0))
@@ -1412,7 +1413,8 @@
               (if (and (gt events (u32 0)) (not (eq (at head_event (u32 301)) 64)))
                 (pair 3 (call hist_invalid 10))
                 (let saved
-                  (and seed
+                  (and
+                    (and seed (not (and full (call inc_present dir project events ids))))
                     (call inc_save pack dir project image n events revisions ids
                       head_pos directory index_info data_info))
                   (call hist_done dir project image n op events events head_event

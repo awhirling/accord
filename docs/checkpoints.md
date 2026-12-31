@@ -112,7 +112,7 @@ Accord can reuse decisions for the initial sequence of events already verified b
 ./accord verify-history "$store" "$project" --full
 ```
 
-Both commands report `head`, `events`, `revisions`, `reused` and `replayed`. An unchanged save counts as one event and zero new revisions. The last two counts add up to `events`. Use `--full` to replay every transition from the root. A successful full replay can refresh the cache.
+Both commands report `head`, `events`, `revisions`, `reused` and `replayed`. An unchanged save counts as one event and zero new revisions. The last two counts add up to `events`. Use `--full` to replay every transition from the root. A successful full replay can create a missing index. If a private index of the expected size already exists, Accord leaves it in place. The next ordinary read checks its contents before use.
 
 **Packed history.** Once Accord has checked a packed store, it can save a [private index](../src/resume-index.apace) for that project. On the next read or write it checks the index, both pack files and the ordered catalog prefix. It also checks that a loose object cannot take precedence over an indexed object. Matching bytes let Accord restore the head, revision count and definition history, including retired IDs. It reads individual old events on demand for logs, receipts, retries and restores.
 

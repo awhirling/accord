@@ -401,3 +401,32 @@
     (and
       (call fs_version index (call io_stat (call px_get pack (u32 4))))
       (call fs_version data (call io_stat (call px_get pack (u32 8))))))))
+
+(fn @23780462c17f1bf2b636dffea6698d57
+  (label inc_present)
+  (export)
+  (contract
+    (in (dir u32) (project (array u8 8192)) (events u32) (ids u32))
+    (out bool)
+    (require true)
+    (ensure true))
+  (body
+    (use cache_slot @cb6994416c13e13ef006cb325e1108ba)
+    (use cache_find @60fec42cc0501550aa12f3d600013430)
+    (use inc_bytes @a82c87d9958d051cebb590bc3dfb880d)
+    (use io_lookup @7acc1da08a0e94b417cc75db90458c14)
+    (use inc_private @dcd84cdaf97626bdee377155ff16b177)
+    (use io_close @83e2a299af2cb9c3ea00f0f1c56d6e02)
+    (let slot (call cache_slot dir (put project 0 112) false)
+      (if (eq slot (u32 4294967295))
+        false
+        (let name (call cache_find slot)
+        (let size (call inc_bytes events ids)
+        (let present
+          (and
+            (and (eq (second name) (u32 67)) (gt size (u32 0)))
+            (let info (call io_lookup slot (first name))
+              (and
+                (call inc_private info)
+              (and (eq (field info size_hi) (u32 0)) (eq (field info size_lo) size)))))
+          (and (call io_close slot) present))))))))

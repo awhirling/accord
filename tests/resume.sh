@@ -85,9 +85,15 @@ set -- "$cache/p${project#@}"-*/*
 test "$#" = 1 && test -s "$1" || exit 1
 index=$1
 cp "$index" "$tmp/good"
+# A repeated full check must read all four events. Leave the index in place
+# until an ordinary read has reason to replace it.
+original=$(ls -i "$index")
+check 0 .... --full
+test "$(ls -i "$index")" = "$original"
 # A changed byte, truncation and an interrupted publication must all cause
 # ordinary replay. The next successful read repairs the private index.
 printf '\377' | dd of="$index" bs=1 seek=24 conv=notrunc 2>/dev/null
+check 0 .... --full
 check 4 ....
 cmp "$tmp/good" "$index"
 check 4 ''
