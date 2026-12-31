@@ -8,7 +8,7 @@ For example, `printf abc | ./accord key` prints
 3 hba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad
 ```
 
-The [repository format](repository.md#object-keys) allows a 32-bit byte count. This implementation holds one complete input at a time, capped at 16 MiB. An extra byte detects overflow even on pipes. An object may later serve several roles. The consumer of a reference must still validate its expected record and links.
+The [repository format](repository.md#object-keys) allows a 32-bit byte count. This implementation caps each input at 16 MiB. An extra byte detects overflow even on pipes. An object may later serve several roles. The consumer of a reference must still validate its expected record and links.
 
 ## Who handles each step
 
@@ -28,18 +28,28 @@ The [build](../tools/store.sh) specializes the same Apace definitions for smalle
 
 ## Automatic differences
 
-For writes from 256 bytes through 1 MiB, the [writer](../src/online.apace) looks for a similar whole object. It groups recent candidates by content and size. Checkpoint events can use a base only from the same project. The hidden `.base-*` files are disposable hints. A missing, stale or invalid hint can cost space without changing the bytes read back. Smaller objects and objects larger than 1 MiB are stored whole on ordinary writes.
+Ordinary writes try to store differences for objects from 256 bytes through 16 MiB. A candidate must be a verified whole object. The new encoding must save at least 16 bytes after all metadata. The hidden `.base-*` files are disposable hints. A missing, stale or invalid hint can cost space without changing the bytes read back.
 
-A whole file has exactly the length in its key, even when its contents resemble an encoded object. A shorter file must contain `ACCORDD1`, a one-byte base key length, the complete base key padded to 74 bytes with zeros and a [copy and insert stream](../src/pack-delta.apace). The writer checks the result before publication and requires a net saving of at least 16 bytes. The reader accepts only a complete, verified whole base. It verifies the reconstructed length and key before returning any bytes.
+A whole file has exactly the length in its key, even when its contents resemble an encoded object. A shorter file must match the encoding for its logical size. Before returning any bytes the reader verifies the entire base, including the region replaced by the edit, and the reconstructed length and key. An ordinary write never creates a chain of differences.
+
+### Through 1 MiB
+
+The [writer](../src/online.apace) groups recent candidates by content and size. Checkpoint events can use a base only from the same project. A difference contains `ACCORDD1`, a one-byte base key length, the complete base key padded to 74 bytes with zeros and a [copy and insert stream](../src/pack-delta.apace).
 
 Each instruction starts with a byte. Bit 7 selects copy from the base when set or literal insertion when clear. The low seven bits give the length. Zero introduces a three-byte little-endian length of at least 128. A copy then gives a three-byte little-endian base offset. An insertion gives exactly that many literal bytes. Each operation must fit both its input and the remaining output. The stream must end exactly when the requested output is complete.
+
+### Above 1 MiB
+
+The [large object writer](../src/wide.apace) keeps a hint for a recent whole base in each size range. The boundaries are 1.5, 3, 6 and 12 MiB. It finds the longest common prefix, then the longest common suffix without overlap. Only the bytes between those regions need storage. A one-byte replacement takes 92 bytes. Changes near opposite ends can leave too little in common to save space. Reads of a difference may take longer because they also check the base.
+
+A large difference starts with `ACCORDW1`, a one-byte key length and a zero-padded 74-byte base key. Two little-endian 32-bit counts give the common prefix and suffix lengths in bytes. All remaining bytes are the literal middle, which can be empty. The 91-byte header, base length and target length determine the exact required file length. Both objects must exceed 1 MiB.
 
 ## Publication
 
 Use a trusted local store directory with ordinary filesystem semantics for private files, hard links and directory synchronization. Accord opens `objects` relative to that directory and requires it to belong to the current user with no group or other access. Loose objects have full keys as their names. Hidden staging names cannot pass key validation.
 
 1. Capture input once. Compute its key from that buffer and keep it for publication. A caller importing changing files must supply a consistent view of the intended contents.
-2. Create a private staging file exclusively in the object directory. Write the selected encoding, make the file read-only, synchronize it and close it.
+2. A large object already on disk can be checked for an exact match immediately. For a new object, create a private staging file exclusively in the object directory. Write the selected encoding, make the file read-only, synchronize it and close it.
 3. Create the final name with a hard link. This operation cannot replace an existing entry. If another writer won, open that entry without following links, require a regular file and compare its decoded length and bytes against the keyed buffer. Equality verifies the existing bytes. On disagreement, fail and leave the existing entry untouched.
 4. Remove the staging name and synchronize the directory before returning the key. A failed final sync or lost reply may leave a complete object visible. Retrying with identical bytes is safe.
 
@@ -51,7 +61,7 @@ Publication here covers one object. The [checkpoint catalog](checkpoints.md#stor
 
 `accord compact STORE DEST` requires a new destination outside the source tree. The [builder](../src/compact.apace) locks the source object directory while taking an inventory and copying the published catalogs. Checkpoint publication and individual object links use the same lock. Writers can continue after capture. A later write belongs to the source alone. For an exact cutover, stop writers before capture and confirm the copied heads before switching paths.
 
-Accord includes every object, even without a published reference. Objects above 1 MiB stay loose. The [writer](../src/pack-write.apace) considers recent objects before older ones. A packed record can be a whole object or a delta against another entry in the same pack. At most two delta steps are allowed, each saving at least 16 bytes. A lookup reconstructs at most three objects of up to 1 MiB each. The [reader](../src/pack-read.apace) verifies every intermediate key and length. The [build](../tools/short.awk) specializes the same readers for small records.
+Accord includes every object, even without a published reference. Objects above 1 MiB stay loose and retain their stored encoding. Accord copies every large object before checking those copies, so a base may come after an object that uses it. The [writer](../src/pack-write.apace) considers recent objects before older ones. A packed record can be a whole object or a delta against another entry in the same pack. At most two delta steps are allowed, each saving at least 16 bytes. A lookup reconstructs at most three objects of up to 1 MiB each. The [reader](../src/pack-read.apace) verifies every intermediate key and length. The [build](../tools/short.awk) specializes the same readers for small records.
 
 During a replay or audit, the [reader](../src/pack-view.apace) keeps one immutable index and data pair open for the active object directory. Each lookup checks the matching row and the decoded object. A [short-lived cache](../src/base-cache.apace) can reuse a base already verified through this open pack. Hits require the same data file descriptor, exact index ordinal and expected depth. Replacing a slot can only force another read. There are 256 slots for values up to 512 bytes and 16 for larger values up to 128 KiB. Larger bases are always read directly. The reader releases the cached bytes and closes both files at the end of the operation. Compaction closes the source pair before opening the new pair to check the copy.
 
@@ -94,4 +104,4 @@ The same object and project limits apply as for compaction. The audit keeps the 
 
 ## Checks
 
-Run `./tests/run.sh` from the checkout. The [suite](../tests/run.sh) checks digest vectors against `sha256sum` or `shasum`, binary round trips, competing writers, damaged objects, invalid names, size limits and an interrupted staging write. The [planner fixture](repository-examples.md#replay-the-records) exercises the same store with known keys for parts, definitions, file maps, snapshots and revisions.
+Run `./tests/run.sh` from the checkout. For larger binary edits, also run [`./tests/wide.sh .build/accord`](../tests/wide.sh). The [suite](../tests/run.sh) checks digest vectors against `sha256sum` or `shasum`, binary round trips, competing writers, damaged objects, invalid names, size limits and an interrupted staging write. The [planner fixture](repository-examples.md#replay-the-records) exercises the same store with known keys for parts, definitions, file maps, snapshots and revisions.

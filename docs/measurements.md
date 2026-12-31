@@ -56,3 +56,9 @@ On the 21-event workload above, the cached packed check changed much less, from 
 A local import took the 66 first-parent commits through [Apace 9f67a8a](https://github.com/awhirling/apace/tree/9f67a8a) and 28 through [Accord d7fa8cd](https://github.com/awhirling/accord/tree/d7fa8cd). Each commit became a checkpoint with the tracked files as ordinary files, preserving executable modes. This exercises long lists of unchanged files. The two projects shared a store with 1,358 objects covering 14,248,887 logical bytes. Ordinary writes used 10,579,193 bytes, and the verified packed copy used 7,332,060 bytes including its index.
 
 On Apple silicon, the cached check for Apace took a median of 4.14 seconds with a single location per file key and 1.51 seconds with four possible locations per key. For the packed copy the times were 4.82 and 2.02 seconds. These changes also included the bounded cache of verified pack bases. The smaller Accord project saw little difference on loose objects, 526 and 533 ms. Each pair ran four times in alternating order after warm-up while other tests were active. All returned the same heads and counts.
+
+## Editing large files
+
+On Apple silicon, two files of 2 MiB and 16 MiB and a second version of each took 37,748,736 object bytes when stored whole. With automatic differences they took 18,874,552 bytes. Each file contained the byte values 0 through 255 repeated. Its second version changed one byte a third of the way through.
+
+Over five trials, the median time to store the edited 16 MiB file rose from 782 to 1,522 ms. Reading it took 1,474 ms, up from 776 ms. A full audit of all four versions took 2,455 ms, up from 1,709 ms. Copying them with `compact` took 2,533 ms, down from 3,553 ms. These timings include a check of the entire base even where the new version overwrites it. The [large file tests](../tests/wide.sh) exercise the size savings and check that a damaged base prevents reading its dependents.

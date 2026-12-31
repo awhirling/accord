@@ -154,7 +154,7 @@ for name in fs_key_length ac_digit ac_hex; do
 done
 ```
 
-Run `./tests/assets.sh .build/accord` and `./tests/long.sh .build/accord` for the larger file and history cases. The history test needs a working private cache. The test suites use `sha256sum` or `shasum`.
+Run `./tests/assets.sh .build/accord`, `./tests/wide.sh .build/accord` and `./tests/long.sh .build/accord` for the larger file and history cases. The history test needs a working private cache. The test suites use `sha256sum` or `shasum`.
 
 - [Object storage](docs/objects.md) describes identity, publication and failure handling.
 - [Repository design](docs/repository.md) describes how definitions, files and history fit together.

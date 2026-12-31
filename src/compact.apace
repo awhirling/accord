@@ -301,33 +301,25 @@
     (require true)
     (ensure true))
   (body
+    (use wd_files @e1501562e5627b7449b573639a9fb8fd)
     (use io_fetch @f707ce0f848a4dc1fd1fd0cc072a4aaa)
     (use obj_prefix @6039bf571f058a3f23b01b488032fc89)
-    (use ac_len @e70ce6b80ebeb7bf542834e26edf0732)
-    (use obj_valid @0ac083edd5ad72c64a156d508b5ee744)
-    (use io_open @8f8cc1f0a53e920baad2d8ed8a5d9f34)
-    (use cp_seal @c09910490fcc045dae910fb4815b38f2)
     (use obj_copy_file @8a9d25e07da6a8d8ecd12224949ab55c)
-    (loop
-      (ok true)
-      (i (range count))
-      (let entry (call io_fetch (u32 10) i)
-      (let row (first entry)
-      (let key (call obj_prefix row (u32 75))
-      (let kn (call ac_len key)
-        (if (not (and (eq (second entry) (u32 512)) (call obj_valid key kn)))
-          (stop false)
-          (let copied
-            (or
-              (gt limit i)
-              (let fd (call io_open dest key (u32 2))
-                (and
-                  (not (eq fd (u32 4294967295)))
-                  (call cp_seal fd (call obj_copy_file dir key kn fd)))))
-            (if (and copied (call obj_copy_file dest key kn (u32 4294967295)))
-              (next ok)
-              (stop false))))))))
-      (finish ok))))
+    (use ac_len @e70ce6b80ebeb7bf542834e26edf0732)
+    (and
+      (call wd_files dir dest count limit)
+      (loop
+        (ok true)
+        (i (range count))
+        (let entry (call io_fetch (u32 10) i)
+        (let key (call obj_prefix (first entry) (u32 75))
+          (if
+            (and
+              (eq (second entry) (u32 512))
+              (call obj_copy_file dest key (call ac_len key) (u32 4294967295)))
+            (next ok)
+            (stop false))))
+        (finish ok)))))
 
 (fn @d2e57c105facbb640e7450b2faaf68e1
   (label cp_catalogs)

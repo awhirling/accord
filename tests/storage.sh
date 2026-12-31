@@ -73,6 +73,10 @@ blank=$("$ac" put db < /dev/null)
 dd if=/dev/zero of=large bs=1048576 count=1 2>/dev/null
 printf z >> large
 big=$("$ac" put db large)
+cp large changed
+printf '\377' | dd of=changed bs=1 seek=65537 conv=notrunc 2>/dev/null
+wide=$("$ac" put db changed)
+test "$(wc -c < "db/objects/$wide")" -eq 92
 project=$("$ac" id)
 author=$("$ac" id)
 event=$("$ac" id)
@@ -105,13 +109,15 @@ cmp before after
 test ! -e "packed/objects/$kb"
 test -f "packed/objects/$big"
 "$ac" usage packed > measured
-grep -Fq '"loose_whole":1,"loose_deltas":0' measured
+grep -Fq '"loose_whole":1,"loose_deltas":1' measured
 grep -Eq '"packed_deltas":[1-9]' measured
 # No dependency on the source directory, including its advisory hints.
 mv db offline
 mv packed 'moved store'
 p='moved store'
 get "$p" "$big" large
+test "$(wc -c < "$p/objects/$wide")" -eq 92
+get "$p" "$wide" changed
 get "$p" "$ka" a
 get "$p" "$kb" b
 get "$p" "$blank" /dev/null

@@ -397,32 +397,11 @@
     (require (le n (u32 16777216)))
     (ensure true))
   (body
-    (use obj_regular @1293cfafeb771657b6e0b0b57938c934)
-    (use io_read @d0ba587be94f1bb5f90afd343b944b87)
-    (use io_close @83e2a299af2cb9c3ea00f0f1c56d6e02)
-    (let fd (call obj_regular dir key)
-      (if (eq fd (u32 4294967295))
-        false
-        (let equal
-          (loop
-            (offset (u32 0))
-            (i (range (add n (u32 1))))
-            (let chunk (call io_read fd (u32 8192))
-            (let count (second chunk)
-              (if (eq count (u32 0))
-                (stop (eq offset n))
-              (if (gt count (sub n offset))
-                (stop false)
-              (if
-                (loop
-                  (ok true)
-                  (j (range count))
-                  (if (eq (at (first chunk) j) (at data (add offset j))) (next ok) (stop false))
-                  (finish ok))
-                (next (add offset count))
-                (stop false))))))
-            (finish false))
-          (and (call io_close fd) equal))))))
+    (use ac_len @e70ce6b80ebeb7bf542834e26edf0732)
+    (use ac_size @7427fb4637827b1d2f5e5a8a644ccfdf)
+    (use wd_check @efcd44fbd3314e567c38ae7192f93c68)
+    (let kn (call ac_len key)
+      (and (eq n (call ac_size key kn)) (call wd_check dir key kn (u32 4294967295) true data)))))
 
 (fn @68fd0a8391ec230161f11f485b49e6c8
   (label obj_in_pack)
@@ -467,57 +446,16 @@
   (contract
     (in (fd u32) (owned bool) (action u8) (name (array u8 8192)) (length u32) (target u32))
     (out (pair (array u8 8192) u32))
-    (require true)
+    (require (or (not (eq action 83)) (le length (u32 16777216))))
     (ensure true))
   (body
-    (use obj_receive @e7152bc1b98ebdd7d1af65cc17dc3e5f)
-    (use io_close @83e2a299af2cb9c3ea00f0f1c56d6e02)
+    (use wd_input @d815a5ca583680257bd7232a2d908e3b)
     (use obj_finish @ef89f9fceb9ea0c8288a0ed9c19949c0)
-    (use system @00000000000000000000000000000001)
-    (let empty (fill u8 8192 0)
     (let limit (if (eq action 83) length (u32 16777216))
-      (loop
-        (s (pair (fill u8 16777292 0) (pair (u32 0) (pair (u32 0) (u32 0)))))
-        (i (range (add limit (u32 1))))
-        (let used (first (second s))
-        (let remaining (sub limit used)
-        (let pos (first (second (second s)))
-        (let count
-          (if (eq pos (u32 0))
-            (call obj_receive fd remaining empty)
-            (second (second (second s))))
-          (if (or (eq count (u32 0)) (gt count (u32 8192)))
-            (let closed (or (not owned) (call io_close fd))
-              (stop
-                (if (and closed (eq count (u32 0)))
-                  (call obj_finish action name length target (first s) used)
-                  (pair (fill u8 8192 0) (u32 4294967295)))))
-            (let available (sub count pos)
-              (if (gt available remaining)
-                (let closed (or (not owned) (call io_close fd))
-                  (stop (pair (fill u8 8192 0) (u32 4294967295))))
-                (let word (call system (u32 2) pos (u32 0) (u32 0) (u32 0) empty)
-                (let copied (if (le available (u32 4)) available (u32 4))
-                  (next
-                    (pair
-                      (put
-                        (put
-                          (put
-                            (put (first s) used (convert u8 (band word (u32 255))))
-                            (add used (u32 1))
-                            (if (gt copied (u32 1))
-                              (convert u8 (band (shr word 8) (u32 255)))
-                              0))
-                          (add used (u32 2))
-                          (if (gt copied (u32 2)) (convert u8 (band (shr word 16) (u32 255))) 0))
-                        (add used (u32 3))
-                        (if (gt copied (u32 3)) (convert u8 (shr word 24)) 0))
-                      (pair
-                        (add used copied)
-                        (pair (if (eq copied available) (u32 0) (add pos copied)) count)))))))))))))
-        (finish
-          (let closed (or (not owned) (call io_close fd))
-            (pair (fill u8 8192 0) (u32 4294967295)))))))))
+    (let raw (call wd_input fd owned limit)
+      (if (le (second raw) limit)
+        (call obj_finish action name length target (first raw) (second raw))
+        (pair (fill u8 8192 0) (u32 4294967295)))))))
 
 (fn @6d5f628660c0238b1fe0ff620361fcf4
   (label obj_capture_file)
@@ -617,22 +555,11 @@
     (require (le n (u32 16777216)))
     (ensure true))
   (body
-    (use obj_stage @830ff7fa020fb3cd97159a8f46185ca2)
-    (use obj_link @27ba1c0d2b9641021a916b8cac1d6f1b)
-    (use obj_send @92660215cc67bcd611a61a3342fbcb0b)
-    (use obj_cleanup @328407e180db73a1c593ba9ea7452c66)
-    (use obj_duplicate @62825c88987b9bfae147a4581af59edd)
+    (use wd_publish @a20b473d15034772814fd5f46c3ce664)
     (use obj_publish_small @0a7fe225786797bfd8ad44937e89898d)
     (use obj_publish_large @54c3c9ff39f6a79237886f9dc75e9987)
     (if (gt n (u32 1048576))
-      (let stage (call obj_stage dir)
-      (let fd (second stage)
-        (if (eq fd (u32 4294967295))
-          false
-          (let linked (call obj_link dir (first stage) key fd (call obj_send fd data n))
-            (call obj_cleanup dir
-              (first stage)
-              (or (eq linked 1) (and (eq linked 2) (call obj_duplicate dir key data n))))))))
+      (call wd_publish dir key data n)
     (if (le n (u32 8192))
       (call obj_publish_small dir key
         (loop
@@ -790,9 +717,9 @@
   (label obj_send)
   (export)
   (contract
-    (in (fd u32) (data (array u8 16777292)) (n u32))
+    (in (fd u32) (data (array u8 16777292)) (start u32) (n u32))
     (out bool)
-    (require (le n (u32 16777216)))
+    (require (and (le start (u32 16777216)) (le n (sub (u32 16777216) start))))
     (ensure true))
   (body
     (use io_write @d6e8d024efe18688765e0d8fb2bbbfc2)
@@ -806,7 +733,7 @@
         (loop
           (bytes (fill u8 8192 0))
           (j (range count))
-          (next (put bytes j (at data (add offset j))))
+          (next (put bytes j (at data (add start (add offset j)))))
           (finish bytes))
         (if (call io_write fd chunk count) (next ok) (stop false))))))
       (finish ok))))
@@ -994,22 +921,16 @@
     (use obj_compute @d2274e2ad3086c18a124e9f3ff6da0c6)
     (use obj_install @42fa5386dcc97e7a5449ba43fe256032)
     (use obj_publish @7d289ebb86e4509a78126832de058fe7)
-    (use obj_equal @4822ca10a412c465e25388a2646aeb88)
-    (use obj_send @92660215cc67bcd611a61a3342fbcb0b)
     (if (and (eq action 83) (not (eq length n)))
       (pair (fill u8 8192 0) (u32 4294967295))
       (let key (call obj_compute data n)
-      (let valid
+      (let saved
         (if (eq action 75)
           true
         (if (eq action 80)
           (call obj_install name (first key) data n)
-        (if (eq action 83)
-          (call obj_publish target (first key) data n)
-          (and (eq length (second key)) (call obj_equal name (first key) length)))))
-        (if (and valid (or (not (eq action 71)) (call obj_send target data n)))
-          key
-          (pair (fill u8 8192 0) (u32 4294967295))))))))
+          (and (eq action 83) (call obj_publish target (first key) data n))))
+        (if saved key (pair (fill u8 8192 0) (u32 4294967295))))))))
 
 (fn @f0a9bb534614ca3b85360f2bfd534a45
   (label obj_read_block)
@@ -1046,15 +967,8 @@
     (require (and (le (u32 67) n) (le n (u32 74))))
     (ensure true))
   (body
-    (use obj_prefix @6039bf571f058a3f23b01b488032fc89)
-    (use obj_regular @1293cfafeb771657b6e0b0b57938c934)
-    (use obj_capture @6a77cf888001fe54eb466156172efc07)
-    (let name (call obj_prefix key n)
-    (let fd (call obj_regular dir name)
-      (and
-        (not (eq fd (u32 4294967295)))
-        (let action (if (eq dest (u32 4294967295)) 86 71)
-          (eq (second (call obj_capture fd true action name n dest)) n)))))))
+    (use wd_check @efcd44fbd3314e567c38ae7192f93c68)
+    (call wd_check dir key n dest false (fill u8 16777292 0))))
 
 (fn @f4c6803b5f5e86c17905eb57a8648391
   (label obj_key)

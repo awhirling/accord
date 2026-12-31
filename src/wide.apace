@@ -1,0 +1,453 @@
+(fn @1503a852d3beaeb28d603a0602f0fdff
+  (label wd_copy_raw)
+  (export)
+  (contract
+    (in (fd u32) (out_fd u32) (limit u32))
+    (out u32)
+    (require (le limit (u32 16777216)))
+    (ensure true))
+  (body
+    (use io_read @d0ba587be94f1bb5f90afd343b944b87)
+    (use io_write @d6e8d024efe18688765e0d8fb2bbbfc2)
+    (loop
+      (used (u32 0))
+      (i (range (add limit (u32 1))))
+      (let piece (call io_read fd (u32 8192))
+      (let size (second piece)
+        (if (eq size (u32 0))
+          (stop used)
+        (if (and (le size (sub limit used)) (call io_write out_fd (first piece) size))
+          (next (add used size))
+          (stop (u32 4294967295))))))
+      (finish (u32 4294967295)))))
+
+(fn @3b117a1a9b3d1d508431ba54ab8f89ee
+  (label wd_keyed)
+  (export)
+  (contract
+    (in (key (array u8 8192)) (kn u32) (raw (array u8 16777292)) (n u32))
+    (out bool)
+    (require true)
+    (ensure true))
+  (body
+    (use ac_size @7427fb4637827b1d2f5e5a8a644ccfdf)
+    (use obj_compute @d2274e2ad3086c18a124e9f3ff6da0c6)
+    (use obj_equal @4822ca10a412c465e25388a2646aeb88)
+    (and
+      (and (and (gt n (u32 1048576)) (le n (u32 16777216))) (eq n (call ac_size key kn)))
+      (let actual (call obj_compute raw n)
+        (and (eq kn (second actual)) (call obj_equal key (first actual) kn))))))
+
+(fn @5832f2e862c8bcd2ded73f2cefb59754
+  (label wd_hint)
+  (export)
+  (contract (in (n u32)) (out (array u8 8192)) (require true) (ensure true))
+  (body
+    (let bucket
+      (if (gt (u32 1572864) n)
+        48
+      (if (gt (u32 3145728) n) 49 (if (gt (u32 6291456) n) 50 (if (gt (u32 12582912) n) 51 52))))
+      (put
+        (put
+          (put (put (put (put (put (put (fill u8 8192 0) 0 46) 1 98) 2 97) 3 115) 4 101) 5 45)
+          6 119)
+        7 bucket))))
+
+(fn @5ab3bb154456763db95b39f293da4dac
+  (label wd_consume)
+  (export)
+  (contract
+    (in
+      (key (array u8 8192))
+      (kn u32)
+      (dest u32)
+      (duplicate bool)
+      (expected (array u8 16777292))
+      (data (array u8 16777292))
+      (n u32))
+    (out bool)
+    (require (and (gt n (u32 1048576)) (le n (u32 16777216))))
+    (ensure true))
+  (body
+    (use wd_keyed @3b117a1a9b3d1d508431ba54ab8f89ee)
+    (use obj_send @92660215cc67bcd611a61a3342fbcb0b)
+    (if duplicate
+      (loop
+        (ok true)
+        (i (range n))
+        (if (eq (at data i) (at expected i)) (next ok) (stop false))
+        (finish ok))
+      (and
+        (call wd_keyed key kn data n)
+        (or (eq dest (u32 4294967295)) (call obj_send dest data (u32 0) n))))))
+
+(fn @7741fd89f69e2dedf20eada00d176359
+  (label wd_copy)
+  (export)
+  (contract
+    (in (dir u32) (dest u32) (key (array u8 8192)) (kn u32))
+    (out bool)
+    (require true)
+    (ensure true))
+  (body
+    (use ac_size @7427fb4637827b1d2f5e5a8a644ccfdf)
+    (use wd_open @922001882790408121f045ca3c42bbf3)
+    (use io_open @8f8cc1f0a53e920baad2d8ed8a5d9f34)
+    (use io_close @83e2a299af2cb9c3ea00f0f1c56d6e02)
+    (use wd_copy_raw @1503a852d3beaeb28d603a0602f0fdff)
+    (use cp_seal @c09910490fcc045dae910fb4815b38f2)
+    (use ad_remember @b1ddb3bba3af38a855cda216491d4763)
+    (use wd_hint @5832f2e862c8bcd2ded73f2cefb59754)
+    (let n (call ac_size key kn)
+    (let fd (call wd_open dir key kn)
+      (and
+        (not (eq fd (u32 4294967295)))
+        (let out_fd (call io_open dest key (u32 2))
+          (if (eq out_fd (u32 4294967295))
+            (let closed (call io_close fd) false)
+            (let size (call wd_copy_raw fd out_fd n)
+            (let saved (call cp_seal out_fd (and (call io_close fd) (le size n)))
+            (let staged
+              (and (and saved (eq size n)) (call ad_remember dest (call wd_hint n) key kn))
+              saved))))))))))
+
+(fn @86487a742df53f06a7685d78fe98d8f8
+  (label wd_write)
+  (export)
+  (contract
+    (in (fd u32) (header (array u8 8192)) (data (array u8 16777292)) (n u32))
+    (out bool)
+    (require (and (gt n (u32 1048576)) (le n (u32 16777216))))
+    (ensure true))
+  (body
+    (use obj_send @92660215cc67bcd611a61a3342fbcb0b)
+    (use px_get @cfb8dbbdcf9565c352423a2a1a152d01)
+    (use io_write @d6e8d024efe18688765e0d8fb2bbbfc2)
+    (if (eq (at header 0) 0)
+      (call obj_send fd data (u32 0) n)
+      (let lead (call px_get header (u32 83))
+      (let tail (call px_get header (u32 87))
+        (and
+          (and (le lead n) (le tail (sub n lead)))
+        (and
+          (call io_write fd header (u32 91))
+          (call obj_send fd data lead (sub (sub n lead) tail)))))))))
+
+(fn @922001882790408121f045ca3c42bbf3
+  (label wd_open)
+  (export)
+  (contract
+    (in (dir u32) (key (array u8 8192)) (kn u32))
+    (out u32)
+    (require true)
+    (ensure true))
+  (body
+    (use ac_size @7427fb4637827b1d2f5e5a8a644ccfdf)
+    (use obj_valid @0ac083edd5ad72c64a156d508b5ee744)
+    (use obj_regular @1293cfafeb771657b6e0b0b57938c934)
+    (use obj_prefix @6039bf571f058a3f23b01b488032fc89)
+    (let n (call ac_size key kn)
+      (if (and (and (gt n (u32 1048576)) (le n (u32 16777216))) (call obj_valid key kn))
+        (call obj_regular dir (call obj_prefix key kn))
+        (u32 4294967295)))))
+
+(fn @a20b473d15034772814fd5f46c3ce664
+  (label wd_publish)
+  (export)
+  (contract
+    (in (dir u32) (key (array u8 8192)) (data (array u8 16777292)) (n u32))
+    (out bool)
+    (require (and (gt n (u32 1048576)) (le n (u32 16777216))))
+    (ensure true))
+  (body
+    (use io_lookup @7acc1da08a0e94b417cc75db90458c14)
+    (use obj_duplicate @62825c88987b9bfae147a4581af59edd)
+    (use io_sync @4e2b1f59fb27d63b438815066561f1e4)
+    (use wd_hint @5832f2e862c8bcd2ded73f2cefb59754)
+    (use wd_plan @e2cb2f65893b410b865af98b3e7c3780)
+    (use obj_stage @830ff7fa020fb3cd97159a8f46185ca2)
+    (use obj_link @27ba1c0d2b9641021a916b8cac1d6f1b)
+    (use wd_write @86487a742df53f06a7685d78fe98d8f8)
+    (use obj_cleanup @328407e180db73a1c593ba9ea7452c66)
+    (use ad_remember @b1ddb3bba3af38a855cda216491d4763)
+    (use ac_len @e70ce6b80ebeb7bf542834e26edf0732)
+    (if (field (call io_lookup dir key) valid)
+      (and (call obj_duplicate dir key data n) (call io_sync dir))
+      (let hint (call wd_hint n)
+      (let plan (call wd_plan dir hint key data n)
+      (let stage (call obj_stage dir)
+      (let fd (second stage)
+        (if (eq fd (u32 4294967295))
+          false
+          (let linked (call obj_link dir (first stage) key fd (call wd_write fd plan data n))
+          (let accepted
+            (or (eq linked 1) (and (eq linked 2) (call obj_duplicate dir key data n)))
+          (let saved (call obj_cleanup dir (first stage) accepted)
+          (let remembered
+            (and
+              (and saved (eq linked 1))
+            (and (eq (at plan 0) 0) (call ad_remember dir hint key (call ac_len key))))
+            saved))))))))))))
+
+(fn @c8c0a1ce54c7b2cd8b92b6ba4fe2d23d
+  (label wd_header)
+  (export)
+  (contract
+    (in (key (array u8 8192)) (kn u32) (lead u32) (tail u32))
+    (out (array u8 8192))
+    (require (le kn (u32 74)))
+    (ensure true))
+  (body
+    (use px_put @9e0cef7b913c653d18f8ea5470ce7186)
+    (let magic
+      (bytes 8192 "ACCORDW1")
+    (let header
+      (loop
+        (bytes (put magic 8 (convert u8 kn)))
+        (i (range kn))
+        (next (put bytes (add (u32 9) i) (at key i)))
+        (finish bytes))
+      (call px_put (call px_put header (u32 83) lead) (u32 87) tail)))))
+
+(fn @ca271b135d751e18127187ed2ce662fb
+  (label wd_decode)
+  (export)
+  (contract
+    (in
+      (dir u32)
+      (key (array u8 8192))
+      (kn u32)
+      (dest u32)
+      (duplicate bool)
+      (expected (array u8 16777292))
+      (raw (array u8 16777292))
+      (size u32)
+      (n u32))
+    (out bool)
+    (require
+      (and
+        (and (gt n (u32 1048576)) (le n (u32 16777216)))
+      (and (le (u32 91) size) (le (add size (u32 16)) n))))
+    (ensure true))
+  (body
+    (use ac_slice @a916201d98fd1fa1cd31c4e836642709)
+    (use ac_size @7427fb4637827b1d2f5e5a8a644ccfdf)
+    (use px_get @cfb8dbbdcf9565c352423a2a1a152d01)
+    (use ac_eq @7f9b626c092baf6eb191e48bd42d95ba)
+    (use wd_header @c8c0a1ce54c7b2cd8b92b6ba4fe2d23d)
+    (use wd_open @922001882790408121f045ca3c42bbf3)
+    (use wd_input @d815a5ca583680257bd7232a2d908e3b)
+    (use wd_keyed @3b117a1a9b3d1d508431ba54ab8f89ee)
+    (use wd_consume @5ab3bb154456763db95b39f293da4dac)
+    (let h
+      (loop
+        (header (fill u8 8192 0))
+        (i (range (u32 91)))
+        (next (put header i (at raw i)))
+        (finish header))
+    (let width (convert u32 (at h 8))
+    (let base (call ac_slice h (u32 9) (u32 74))
+    (let bn (call ac_size base width)
+    (let lead (call px_get h (u32 83))
+    (let tail (call px_get h (u32 87))
+    (let span (if (gt n bn) bn n)
+      (and
+        (and
+          (and (le width (u32 74)) (and (le lead span) (le tail (sub span lead))))
+        (and
+          (eq size (add (u32 91) (sub (sub n lead) tail)))
+          (call ac_eq h (call wd_header base width lead tail) (u32 91))))
+        (let fd (call wd_open dir base width)
+          (and
+            (not (eq fd (u32 4294967295)))
+            (let prior (call wd_input fd true bn)
+              (and
+                (call wd_keyed base width (first prior) (second prior))
+                (loop
+                  (data (fill u8 16777292 0))
+                  (i (range n))
+                  (next
+                    (put data i
+                      (if (gt lead i)
+                        (at (first prior) i)
+                      (if (gt (sub n tail) i)
+                        (at raw (add (u32 91) (sub i lead)))
+                        (at (first prior) (sub bn (sub n i)))))))
+                  (finish
+                    (and
+                      (or (eq lead span) (not (eq (at data lead) (at (first prior) lead))))
+                    (and
+                      (or
+                        (eq tail (sub span lead))
+                        (let j (add tail (u32 1))
+                          (not (eq (at data (sub n j)) (at (first prior) (sub bn j))))))
+                      (call wd_consume key kn dest duplicate expected data n)))))))))))))))))))
+
+(fn @d815a5ca583680257bd7232a2d908e3b
+  (label wd_input)
+  (export)
+  (contract
+    (in (fd u32) (owned bool) (limit u32))
+    (out (pair (array u8 16777292) u32))
+    (require (le limit (u32 16777216)))
+    (ensure true))
+  (body
+    (use obj_receive @e7152bc1b98ebdd7d1af65cc17dc3e5f)
+    (use io_close @83e2a299af2cb9c3ea00f0f1c56d6e02)
+    (use system @00000000000000000000000000000001)
+    (let empty (fill u8 8192 0)
+      (loop
+        (s (pair (fill u8 16777292 0) (pair (u32 0) (pair (u32 0) (u32 0)))))
+        (i (range (add limit (u32 1))))
+        (let used (first (second s))
+        (let remaining (sub limit used)
+        (let pos (first (second (second s)))
+        (let count
+          (if (eq pos (u32 0))
+            (call obj_receive fd remaining empty)
+            (second (second (second s))))
+          (if (or (eq count (u32 0)) (gt count (u32 8192)))
+            (let closed (or (not owned) (call io_close fd))
+              (stop
+                (if (and closed (eq count (u32 0)))
+                  (pair (first s) used)
+                  (pair (first s) (u32 4294967295)))))
+            (let available (sub count pos)
+              (if (gt available remaining)
+                (let closed (or (not owned) (call io_close fd))
+                  (stop (pair (first s) (u32 4294967295))))
+                (let word (call system (u32 2) pos (u32 0) (u32 0) (u32 0) empty)
+                (let copied (if (le available (u32 4)) available (u32 4))
+                  (next
+                    (pair
+                      (put
+                        (put
+                          (put
+                            (put (first s) used (convert u8 (band word (u32 255))))
+                            (add used (u32 1))
+                            (if (gt copied (u32 1))
+                              (convert u8 (band (shr word 8) (u32 255)))
+                              0))
+                          (add used (u32 2))
+                          (if (gt copied (u32 2)) (convert u8 (band (shr word 16) (u32 255))) 0))
+                        (add used (u32 3))
+                        (if (gt copied (u32 3)) (convert u8 (shr word 24)) 0))
+                      (pair
+                        (add used copied)
+                        (pair (if (eq copied available) (u32 0) (add pos copied)) count)))))))))))))
+        (finish
+          (let closed (or (not owned) (call io_close fd)) (pair (first s) (u32 4294967295))))))))
+
+(fn @e1501562e5627b7449b573639a9fb8fd
+  (label wd_files)
+  (export)
+  (contract
+    (in (dir u32) (dest u32) (count u32) (limit u32))
+    (out bool)
+    (require true)
+    (ensure true))
+  (body
+    (use io_fetch @f707ce0f848a4dc1fd1fd0cc072a4aaa)
+    (use obj_prefix @6039bf571f058a3f23b01b488032fc89)
+    (use wd_copy @7741fd89f69e2dedf20eada00d176359)
+    (use ac_len @e70ce6b80ebeb7bf542834e26edf0732)
+    (and
+      (le limit count)
+      (loop
+        (ok true)
+        (i (range (sub count limit)))
+        (let entry (call io_fetch (u32 10) (add i limit))
+        (let key (call obj_prefix (first entry) (u32 75))
+          (if (and (eq (second entry) (u32 512)) (call wd_copy dir dest key (call ac_len key)))
+            (next ok)
+            (stop false))))
+        (finish ok)))))
+
+(fn @e2cb2f65893b410b865af98b3e7c3780
+  (label wd_plan)
+  (export)
+  (contract
+    (in
+      (dir u32)
+      (hint (array u8 8192))
+      (key (array u8 8192))
+      (data (array u8 16777292))
+      (n u32))
+    (out (array u8 8192))
+    (require (and (gt n (u32 1048576)) (le n (u32 16777216))))
+    (ensure true))
+  (body
+    (use obj_small_file @199e198c89623cd6cb25f5d6eaa70fa3)
+    (use obj_equal @4822ca10a412c465e25388a2646aeb88)
+    (use wd_open @922001882790408121f045ca3c42bbf3)
+    (use wd_input @d815a5ca583680257bd7232a2d908e3b)
+    (use ac_size @7427fb4637827b1d2f5e5a8a644ccfdf)
+    (use wd_keyed @3b117a1a9b3d1d508431ba54ab8f89ee)
+    (use wd_header @c8c0a1ce54c7b2cd8b92b6ba4fe2d23d)
+    (let missing (fill u8 8192 0)
+    (let candidate (call obj_small_file dir hint)
+    (let name (first candidate)
+    (let kn (second candidate)
+      (if (or (gt kn (u32 74)) (call obj_equal name key kn))
+        missing
+        (let fd (call wd_open dir name kn)
+          (if (eq fd (u32 4294967295))
+            missing
+            (let raw (call wd_input fd true (call ac_size name kn))
+              (if (not (eq (second raw) (call ac_size name kn)))
+                missing
+                (let bn (second raw)
+                (let span (if (gt n bn) bn n)
+                (let lead
+                  (loop
+                    (length (u32 0))
+                    (i (range span))
+                    (if (eq (at (first raw) i) (at data i))
+                      (next (add i (u32 1)))
+                      (stop length))
+                    (finish length))
+                (let tail
+                  (loop
+                    (length (u32 0))
+                    (i (range (sub span lead)))
+                    (let j (add i (u32 1))
+                      (if (eq (at (first raw) (sub bn j)) (at data (sub n j)))
+                        (next j)
+                        (stop length)))
+                    (finish length))
+                  (if
+                    (and (le (u32 107) (add lead tail)) (call wd_keyed name kn (first raw) bn))
+                    (call wd_header name kn lead tail)
+                    missing))))))))))))))))
+
+(fn @efcd44fbd3314e567c38ae7192f93c68
+  (label wd_check)
+  (export)
+  (contract
+    (in
+      (dir u32)
+      (key (array u8 8192))
+      (kn u32)
+      (dest u32)
+      (duplicate bool)
+      (expected (array u8 16777292)))
+    (out bool)
+    (require true)
+    (ensure true))
+  (body
+    (use ac_size @7427fb4637827b1d2f5e5a8a644ccfdf)
+    (use wd_open @922001882790408121f045ca3c42bbf3)
+    (use wd_input @d815a5ca583680257bd7232a2d908e3b)
+    (use wd_consume @5ab3bb154456763db95b39f293da4dac)
+    (use wd_decode @ca271b135d751e18127187ed2ce662fb)
+    (let n (call ac_size key kn)
+    (let fd (call wd_open dir key kn)
+      (and
+        (not (eq fd (u32 4294967295)))
+        (let raw (call wd_input fd true n)
+        (let size (second raw)
+          (if (eq size n)
+            (call wd_consume key kn dest duplicate expected (first raw) n)
+            (and
+              (and (le (u32 91) size) (le size (sub n (u32 16))))
+              (call wd_decode dir key kn dest duplicate expected (first raw) size n))))))))))
