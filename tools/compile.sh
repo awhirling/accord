@@ -49,9 +49,14 @@ done
     sed '1d;s/(export run)/(export)/' "$work/history"
     sed '1d;s/(export run)/(export)/;s/16777216/8388608/g' "$work/compare"
 } > "$work/imports"
+# Specialize the 1 MiB decoders for small objects. Each source definition
+# begins in column one. Read the same source bytes for both capacities.
+"$tools/apace-process" --init "$here/short.draft" > "$work/short.apace"
+"$tools/apace-process" "$work/short.apace" "$work/short"
 assemble() {
-    cat "$work/imports" "$1"/*.apace
-    awk -f "$here/short.awk" "$1"/*.apace
+    cat "$1"/*.apace > "$work/readers"
+    cat "$work/imports" "$work/readers"
+    "$work/short" < "$work/readers"
 }
 if [ "$2" = --author ]; then
     [ -x "$tools/lib/project" ] || { echo 'Rebuild Accord with Apace project editing support.' >&2; exit 1; }
@@ -64,7 +69,8 @@ if [ "$2" = --author ]; then
     # A draft can only change the originals in src. The small readers
     # are generated from those originals, so check them again after edits.
     cat "$work/imports" > "$work/context"
-    awk -f "$here/short.awk" "$root"/src/*.apace >> "$work/context"
+    cat "$root"/src/*.apace > "$work/readers"
+    "$work/short" < "$work/readers" >> "$work/context"
     edit() { "$author" "$action" "$root/src" --context "$work/context" "$@"; }
     case $action in
         replace)
@@ -106,13 +112,11 @@ if [ "${#cache}" -le 252 ]; then
     expr=$(printf '%s' "$cache" | "$author" bytes 8192)
     # The absolute path belongs only to this installation. The unconfigured
     # source always replays rather than sharing a previous build's cache.
-    awk -v expr="$expr" '
-        $4 == "ac_cache_root)" {
-            if (++found != 1 || !sub(/\(body \(fill u8 8192 0\)\)/, "(body " expr ")")) exit 1
-        }
-        { print }
-        END { if (!found) exit 1 }
-    ' "$work/program" > "$work/configured"
+    "$author" focus "$work/program" ac_cache_root --body > "$work/cache"
+    grep -Fq '(body (fill u8 8192 0))' "$work/cache"
+    read -r _ snapshot _ < "$work/cache"
+    printf '%s\n' "$expr" |
+        "$author" replace "$work/program" ac_cache_root 0 "$snapshot" > "$work/configured"
 else
     echo 'Installation path too long for a cache binding. Using full replay.' >&2
     cp "$work/program" "$work/configured"

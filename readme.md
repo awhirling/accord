@@ -6,19 +6,19 @@ Accord is a local version control system under development for [Apace](https://g
 
 ## Build
 
-All commands run in one Apace program. Use [Apace compiler C2](https://github.com/awhirling/apace/blob/main/compiler/c/readme.md#build-and-use-c2) for Apple silicon or Linux x86-64. The [process target](https://github.com/awhirling/apace/blob/main/compiler/process/readme.md) uses Apple's command line tools on macOS, or a native assembler and linker through `cc` with glibc on Linux.
+All commands run in one Apace program. Use [Apace compiler C2](https://github.com/awhirling/apace/blob/main/compiler/c/readme.md#build-and-use-c2) for Apple silicon or Linux x86-64. The [process target](https://github.com/awhirling/apace/blob/main/compiler/process/readme.md) uses Apple's command line tools on macOS, or a native C compiler, assembler and linker with glibc on Linux.
 
-With a [portable Apace installation](https://github.com/awhirling/apace#use-apace-in-another-project), pass the directory printed by `apps/build.py`. You can build and test Accord without an Apace checkout.
+With a [portable Apace installation](https://github.com/awhirling/apace#use-apace-in-another-project), pass the directory created by `.build/build-tools`. You can build and test Accord without an Apace checkout.
 
 ```sh
 ./build.sh --tools "$HOME/apace-tools"
 ./tests/run.sh
 ```
 
-Building directly from an Apace checkout requires Python 3. If you built `apace-author` in a sibling checkout, you can use its copy of C2.
+To build directly from a sibling Apace checkout, first [build C2 and the native tools](https://github.com/awhirling/apace#build-the-tools) there. Accord uses Apace’s `.build/build-process` to prepare its own copy of the tools.
 
 ```sh
-./build.sh ../apace/apps/author/.build/compiler
+./build.sh ../apace/.build/c2
 ./tests/run.sh
 ```
 
@@ -148,13 +148,13 @@ set -eu
 work=$(mktemp -d)
 ./build.sh --author focus px_less --body > "$work/view"
 cat "$work/view"
-base=$(awk 'NR==1 {print $2}' "$work/view")
+read -r _ base _ < "$work/view"
 echo '(eq 0 (call px_compare a b))' |
     ./build.sh --author replace px_less 0 "$base" --out "$work/src"
 diff -ru src "$work/src" || test "$?" = 1
 ```
 
-Use `./build.sh --author change --out NEW_DIR` for a proposal affecting several definitions. Append `--into NAME.apace` for additions. Each draft contains the checked `src/*.apace` files. The build regenerates the short readers and checks the whole process before returning the draft. Compare it with the current files before applying changes, then run the relevant tests.
+Use `./build.sh --author change --out NEW_DIR` for a proposal affecting several definitions. Append `--into NAME.apace` for additions. Each draft contains the checked `src/*.apace` files. The build [regenerates the short readers](tools/short.draft) and checks the whole process before returning the draft. Compare it with the current files before applying changes, then run the relevant tests.
 
 `./build.sh --readable` prints the complete program with quoted messages and command names. Use `./build.sh --source` for the canonical form. Both omit the installation-specific cache path.
 

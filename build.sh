@@ -13,13 +13,14 @@ esac
 if [ "$#" = 2 ] && [ "$1" = --tools ] && [ -n "$2" ]; then
     case $2 in /*) tools=$2/lib/process ;; *) tools=$PWD/$2/lib/process ;; esac
     if [ ! -x "$tools/apace-process" ] || [ ! -f "$tools/c" ] || [ ! -x "$tools/c" ]; then
-        echo 'Pass the tools directory printed by Apace’s apps/build.py.' >&2
+        echo 'Pass the tools directory created by Apace’s .build/build-tools.' >&2
         exit 2
     fi
 elif [ "$#" -ge 1 ] && [ "$#" -le 2 ] && [ -f "$1" ] && [ -x "$1" ]; then
+    case $1 in /*) compiler=$1 ;; *) compiler=$PWD/$1 ;; esac
     apace=${2:-"$here/../apace"}
-    if [ ! -x "$apace/compiler/process/build.py" ]; then
-        echo 'Pass an Apace checkout with compiler/process/build.py as the second argument.' >&2
+    if [ ! -x "$apace/.build/build-process" ]; then
+        echo 'Pass an Apace checkout with .build/build-process as the second argument.' >&2
         exit 2
     fi
 else
@@ -37,7 +38,7 @@ if [ "$1" = --tools ]; then
     # and the issuer's task records in place.
     cp -R "$tools" "$release/target"
 else
-    "$apace/compiler/process/build.py" "$1" "$release/target"
+    (CDPATH='' cd -P "$apace" && .build/build-process "$compiler" "$release/target")
 fi
 "$here/tools/compile.sh" "$release/target" "$release/app"
 ln -s "${release##*/}/app/accord" "$release/current"

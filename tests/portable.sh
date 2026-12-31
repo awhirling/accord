@@ -35,7 +35,7 @@ cmp expected actual
 "$build" --author canon > assembled
 cmp expected assembled
 "$build" --author focus px_less --outline > view
-base=$(awk 'NR==1 {print $2}' view)
+read -r _ base _ < view
 echo '(eq 0 (call px_compare a b))' |
     "$build" --author replace px_less 0 "$base" --out "proposed src"
 grep -Fq '(eq 0 (call px_compare a b))' 'proposed src/pack-index.apace'
