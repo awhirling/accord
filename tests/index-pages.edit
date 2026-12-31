@@ -1,0 +1,26 @@
+(set ac_main
+  (body
+    (let file (call io_stat (u32 0))
+    (let size (field file size_lo)
+    (let stamp (call ri_build (u32 0) (u32 1) size)
+    (let last (shr (sub size (u32 1)) (u32 12))
+    (let ok
+      (and
+        (and (eq (at stamp 0) 48)
+          (eq (field (call io_stat (u32 0)) size_lo) (call ri_size size)))
+      (and (call io_resize (u32 14) (u32 27))
+      (and (call check_path size (u32 0) stamp)
+      (and (call check_path size last stamp)
+      (and (call check_path size (shr last (u32 1)) stamp)
+      (and (call check_path size (u32 0) stamp)
+           (call io_write (u32 2) stamp (u32 67))))))))
+      (pair (if ok 0 1) (pair input (u32 0))))))))))
+(add (fn check_path (export)
+  (contract (in (size u32) (page u32) (stamp (array u8 8192)))
+    (out bool) (require true) (ensure true))
+  (body
+    (let read (call ri_read (u32 0) (u32 0) size page)
+    (let digest (call ri_hash (first read) (second read))
+      (and
+        (call ri_path (u32 0) size page digest stamp)
+        (not (call ri_path (u32 0) size page (put digest 0 (bxor (at digest 0) 1)) stamp))))))))

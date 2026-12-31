@@ -1,0 +1,375 @@
+(fn @2cb3c02cb94d960f5b86eecc0b7c15e2
+  (label ri_next)
+  (export)
+  (contract (in (size u32)) (out u32) (require true) (ensure true))
+  (body (shl (shr (add size (u32 4095)) (u32 12)) (u32 5))))
+
+(fn @a4adb06d5427d2145e7ffbedecafbde4
+  (label ri_size)
+  (export)
+  (contract (in (size u32)) (out u32) (require true) (ensure true))
+  (body
+    (use ri_next @2cb3c02cb94d960f5b86eecc0b7c15e2)
+    (loop
+      (s (pair size size))
+      (i (range (u32 4)))
+      (if (le (first s) (u32 4096))
+        (stop (second s))
+        (let n (call ri_next (first s)) (next (pair n (add (second s) n)))))
+      (finish (u32 0)))))
+
+(fn @8acf5122163ae8d5f54a16f520694ec3
+  (label ri_hash)
+  (export)
+  (contract
+    (in (data (array u8 8192)) (n u32))
+    (out (array u8 8192))
+    (require true)
+    (ensure true))
+  (body
+    (use inc_finish @178352132789b2c68fe45cfc01ecfd3b)
+    (use initial @15397e761ec2c29ade0a95924a26d192)
+    (if (gt n (u32 4096))
+      (fill u8 8192 0)
+      (call inc_finish (call initial) data n (u32 0) (shr n (u32 6))))))
+
+(fn @6346edd6bb6808202bc31fcb4e1cec7e
+  (label ri_chunk)
+  (export)
+  (contract (in (size u32) (page u32)) (out u32) (require true) (ensure true))
+  (body
+    (let offset (shl page (u32 12))
+      (if (le size offset)
+        (u32 0)
+        (let left (sub size offset) (if (gt left (u32 4096)) (u32 4096) left))))))
+
+(fn @b27b6a4b3ea51372e1271d336c2588ca
+  (label ri_build)
+  (export)
+  (contract
+    (in (reader u32) (writer u32) (size u32))
+    (out (array u8 8192))
+    (require true)
+    (ensure true))
+  (body
+    (use px_exact @97ee0ecbf0f030e18fc8d951d989b2f8)
+    (use inc_stamp @e8faec8602ba492cd106201c3974753f)
+    (use ri_hash @8acf5122163ae8d5f54a16f520694ec3)
+    (use ri_next @2cb3c02cb94d960f5b86eecc0b7c15e2)
+    (use ri_chunk @6346edd6bb6808202bc31fcb4e1cec7e)
+    (use io_write @d6e8d024efe18688765e0d8fb2bbbfc2)
+    (let empty (fill u8 8192 0)
+      (loop
+        (width size)
+        (level (range (u32 4)))
+        (if (le width (u32 4096))
+          (let root (call px_exact reader width)
+            (stop
+              (if (eq (second root) width)
+                (call inc_stamp (call ri_hash (first root) width))
+                empty)))
+          (let bytes (call ri_next width)
+            (if
+              (loop
+                (ok true)
+                (page (range (shr bytes (u32 5))))
+                (let n (call ri_chunk width page)
+                (let data (call px_exact reader n)
+                  (if
+                    (and
+                      (eq (second data) n)
+                      (call io_write writer (call ri_hash (first data) n) (u32 32)))
+                    (next ok)
+                    (stop false))))
+                (finish ok))
+              (next bytes)
+              (stop empty))))
+        (finish empty)))))
+
+(fn @16ce81fa516343f17cc1a5270fda0d21
+  (label ri_seal)
+  (export)
+  (contract
+    (in (slot u32) (name (array u8 8192)) (writer u32) (size u32))
+    (out (array u8 8192))
+    (require true)
+    (ensure true))
+  (body
+    (use obj_regular @1293cfafeb771657b6e0b0b57938c934)
+    (use io_stat @fdc0f635b7d28e170853aee9c9f48c63)
+    (use inc_private @dcd84cdaf97626bdee377155ff16b177)
+    (use fs_same_file @2a97f81ef1bd02bf9c53d2611bfdfb8d)
+    (use ri_build @b27b6a4b3ea51372e1271d336c2588ca)
+    (use io_close @83e2a299af2cb9c3ea00f0f1c56d6e02)
+    (use ri_size @a4adb06d5427d2145e7ffbedecafbde4)
+    (let empty (fill u8 8192 0)
+    (let reader (call obj_regular slot name)
+      (if (eq reader (u32 4294967295))
+        empty
+        (let info (call io_stat reader)
+        (let stamp
+          (if
+            (and
+              (and (call inc_private info) (call fs_same_file info (call io_stat writer)))
+            (and (eq (field info size_hi) (u32 0)) (eq (field info size_lo) size)))
+            (call ri_build reader writer size)
+            empty)
+        (let end (call io_stat reader)
+          (if
+            (and
+              (call io_close reader)
+            (and (eq (field end size_hi) (u32 0)) (eq (field end size_lo) (call ri_size size))))
+            stamp empty)))))))))
+
+(fn @e9742711c73651a9bd75c7877b3e13ad
+  (label ri_read)
+  (export)
+  (contract
+    (in (fd u32) (offset u32) (size u32) (page u32))
+    (out (pair (array u8 8192) u32))
+    (require true)
+    (ensure true))
+  (body
+    (use ri_chunk @6346edd6bb6808202bc31fcb4e1cec7e)
+    (use io_seek @5cea9c20101be1192652866f4f7f75c8)
+    (use px_exact @97ee0ecbf0f030e18fc8d951d989b2f8)
+    (let n (call ri_chunk size page)
+      (if (and (gt n (u32 0)) (call io_seek fd (add offset (shl page (u32 12))) (u32 0)))
+        (call px_exact fd n)
+        (pair (fill u8 8192 0) (u32 4294967295))))))
+
+(fn @402bbf25769b344e589df5186f59a083
+  (label ri_path)
+  (export)
+  (contract
+    (in (fd u32) (size u32) (page u32) (digest (array u8 8192)) (name (array u8 8192)))
+    (out bool)
+    (require true)
+    (ensure true))
+  (body
+    (use ac_eq @7f9b626c092baf6eb191e48bd42d95ba)
+    (use inc_stamp @e8faec8602ba492cd106201c3974753f)
+    (use ri_next @2cb3c02cb94d960f5b86eecc0b7c15e2)
+    (use ri_parent @81436e4e36118ada27c0cc02b00f6be0)
+    (loop
+      (s (pair (pair size size) (pair page digest)))
+      (level (range (u32 4)))
+      (let width (first (first s))
+      (let offset (second (first s))
+      (let child (first (second s))
+      (let hash (second (second s))
+        (if (le width (u32 4096))
+          (stop (call ac_eq (call inc_stamp hash) name (u32 68)))
+          (let parent (shr child (u32 7))
+          (let length (call ri_next width)
+          (let checked (call ri_parent fd offset length level child hash)
+            (if (eq (at checked 32) 1)
+              (next (pair (pair length (add offset length)) (pair parent checked)))
+              (stop false))))))))))
+      (finish false))))
+
+(fn @c3df393aa9b7cbcd7affcae0f62a526f
+  (label ri_stage)
+  (export)
+  (contract (in (header (array u8 8192)) (row u32)) (out bool) (require true) (ensure true))
+  (body
+    (use px_get @cfb8dbbdcf9565c352423a2a1a152d01)
+    (use io_peek_with @3459cdd13283927124eea1ef51ed8293)
+    (use ri_read @e9742711c73651a9bd75c7877b3e13ad)
+    (use ri_path @402bbf25769b344e589df5186f59a083)
+    (use ri_hash @8acf5122163ae8d5f54a16f520694ec3)
+    (use ac_slice @a916201d98fd1fa1cd31c4e836642709)
+    (use ri_keep @d421b2bf75223544f18232cebb2efb96)
+    (use io_poke_with @e60f0102f953d3fb68e55c360c51bbc2)
+    (let page (shr row (u32 3))
+    (let slot (shr page (u32 7))
+    (let word (band page (u32 127))
+    (let size (call px_get header (u32 388))
+      (and
+        (gt (shr size (u32 9)) row)
+        (or
+          (eq (call io_peek_with (u32 13) slot word header) (u32 1))
+          (let fd (call px_get header (u32 384))
+          (let block (call ri_read fd (u32 0) size page)
+            (and
+              (and
+                (le (second block) (u32 4096))
+                (call ri_path fd size page
+                  (call ri_hash (first block) (second block))
+                  (call ac_slice header (u32 400) (u32 68))))
+            (and
+              (call ri_keep (u32 15) (shl page (u32 3)) (first block) (second block))
+              (call io_poke_with (u32 13) slot word (u32 1) header)))))))))))))
+
+(fn @264e0a0a8f9bd76ad38ce23598501f65
+  (label ri_header)
+  (export)
+  (contract
+    (in (fd u32) (size u32) (name (array u8 8192)))
+    (out (array u8 8192))
+    (require true)
+    (ensure true))
+  (body
+    (use ri_read @e9742711c73651a9bd75c7877b3e13ad)
+    (use ac_slice @a916201d98fd1fa1cd31c4e836642709)
+    (use px_get @cfb8dbbdcf9565c352423a2a1a152d01)
+    (use inc_bytes @a82c87d9958d051cebb590bc3dfb880d)
+    (use ri_chunk @6346edd6bb6808202bc31fcb4e1cec7e)
+    (use ri_size @a4adb06d5427d2145e7ffbedecafbde4)
+    (use inc_key_rows @d243c44440d0283ab063731e0b8feadd)
+    (use ct_copy @222fcf725fc3deddc6f2f8bd72bf41d4)
+    (use px_put @9e0cef7b913c653d18f8ea5470ce7186)
+    (use io_resize @f6900121f5f413f954c1c606a3b8f4d1)
+    (use ri_path @402bbf25769b344e589df5186f59a083)
+    (use ri_hash @8acf5122163ae8d5f54a16f520694ec3)
+    (use ri_keep @d421b2bf75223544f18232cebb2efb96)
+    (use io_poke @a3e54f61521b92ebe2563caf3dd9cca5)
+    (let empty (fill u8 8192 0)
+    (let read (call ri_read fd (u32 0) size (u32 0))
+    (let raw (call ac_slice (first read) (u32 0) (u32 512))
+    (let events (call px_get raw (u32 20))
+    (let loose (call px_get raw (u32 36))
+    (let bytes (call inc_bytes events (call px_get raw (u32 28)) loose)
+      (if
+        (not
+          (and
+            (eq (second read) (call ri_chunk bytes (u32 0)))
+          (and (gt bytes (u32 0)) (eq size (call ri_size bytes)))))
+        empty
+        (let rows (shr bytes (u32 9))
+        (let start
+          (sub (sub rows (call inc_key_rows loose)) (div (add events (u32 41)) (u32 42)))
+        (let header
+          (call ct_copy
+            (call px_put
+              (call px_put (call px_put raw (u32 384) fd) (u32 388) bytes)
+              (u32 392)
+              start)
+            (u32 400)
+            name
+            (u32 0)
+            (u32 68))
+          (if
+            (and
+              (and (call io_resize (u32 14) (u32 0)) (call io_resize (u32 14) (u32 27)))
+            (and
+              (call ri_path fd bytes (u32 0) (call ri_hash (first read) (second read)) name)
+            (and
+              (and
+                (call io_resize (u32 13) (u32 0))
+                (call io_resize (u32 13) (shr (add rows (u32 1023)) (u32 10))))
+            (and
+              (and
+                (call io_resize (u32 15) rows)
+                (call ri_keep (u32 15) (u32 0) (first read) (second read)))
+              (call io_poke (u32 13) (u32 0) (u32 0) (u32 1))))))
+            header empty)))))))))))))
+
+(fn @f1b00d649082a0c1ea087f198360374c
+  (label ri_failed)
+  (export)
+  (contract (in) (out bool) (require true) (ensure true))
+  (body
+    (use io_peek @9ed62d0ca84338f693184f7616daa878)
+    (eq (call io_peek (u32 5) (u32 0) (u32 117)) (u32 1))))
+
+(fn @67783b6cf9d9424a0b88597167cba226
+  (label ri_ensure)
+  (export)
+  (contract (in (header (array u8 8192)) (row u32)) (out bool) (require true) (ensure true))
+  (body
+    (use ri_stage @c3df393aa9b7cbcd7affcae0f62a526f)
+    (use io_poke_with @e60f0102f953d3fb68e55c360c51bbc2)
+    (if (call ri_stage header row)
+      true
+      (let marked (call io_poke_with (u32 5) (u32 0) (u32 117) (u32 1) header) false))))
+
+(fn @2b91783a78d8011b1580a0515abadaab
+  (label ri_word)
+  (export)
+  (contract
+    (in (header (array u8 8192)) (row u32) (word u32))
+    (out u32)
+    (require true)
+    (ensure true))
+  (body
+    (use ri_ensure @67783b6cf9d9424a0b88597167cba226)
+    (use io_peek_with @3459cdd13283927124eea1ef51ed8293)
+    (if (call ri_ensure header row)
+      (call io_peek_with (u32 15) row word header)
+      (u32 4294967295))))
+
+(fn @4162131e27147c75530da9afabec2712
+  (label ri_close)
+  (export)
+  (contract (in (header (array u8 8192))) (out bool) (require true) (ensure true))
+  (body
+    (use px_get @cfb8dbbdcf9565c352423a2a1a152d01)
+    (use io_close @83e2a299af2cb9c3ea00f0f1c56d6e02)
+    (or
+      (eq (call px_get header (u32 20)) (u32 0))
+      (call io_close (call px_get header (u32 384))))))
+
+(fn @d421b2bf75223544f18232cebb2efb96
+  (label ri_keep)
+  (export)
+  (contract
+    (in (vector u32) (start u32) (data (array u8 8192)) (n u32))
+    (out bool)
+    (require true)
+    (ensure true))
+  (body
+    (use io_store @ec79091db87b52ea169b3533b0661ec8)
+    (use ac_slice @a916201d98fd1fa1cd31c4e836642709)
+    (loop
+      (ok true)
+      (i (range (shr (add n (u32 511)) (u32 9))))
+      (if (call io_store vector (add start i) (call ac_slice data (shl i (u32 9)) (u32 512)))
+        (next ok)
+        (stop false))
+      (finish ok))))
+
+(fn @81436e4e36118ada27c0cc02b00f6be0
+  (label ri_parent)
+  (export)
+  (contract
+    (in (fd u32) (offset u32) (length u32) (level u32) (child u32) (hash (array u8 8192)))
+    (out (array u8 8192))
+    (require true)
+    (ensure true))
+  (body
+    (use io_fetch @f707ce0f848a4dc1fd1fd0cc072a4aaa)
+    (use px_get @cfb8dbbdcf9565c352423a2a1a152d01)
+    (use ri_read @e9742711c73651a9bd75c7877b3e13ad)
+    (use ri_keep @d421b2bf75223544f18232cebb2efb96)
+    (use px_put @9e0cef7b913c653d18f8ea5470ce7186)
+    (use ri_hash @8acf5122163ae8d5f54a16f520694ec3)
+    (use io_store @ec79091db87b52ea169b3533b0661ec8)
+    (use ac_eq @7f9b626c092baf6eb191e48bd42d95ba)
+    (use ac_slice @a916201d98fd1fa1cd31c4e836642709)
+    (let empty (fill u8 8192 0)
+    (let parent (shr child (u32 7))
+    (let slot (mul level (u32 9))
+    (let start (add slot (u32 1))
+    (let tag (add parent (u32 1))
+    (let saved (first (call io_fetch (u32 14) slot))
+    (let digest
+      (if (eq (call px_get saved (u32 36)) tag)
+        saved
+        (let block (call ri_read fd offset length parent)
+          (if
+            (and
+              (le (second block) (u32 4096))
+              (call ri_keep (u32 14) start (first block) (second block)))
+            (let mark (call px_put (call ri_hash (first block) (second block)) (u32 36) tag)
+              (if (call io_store (u32 14) slot mark) mark empty))
+            empty)))
+    (let row (add start (band (shr child (u32 4)) (u32 7)))
+    (let pos (shl (band child (u32 15)) (u32 5))
+      (if
+        (and
+          (eq (at digest 32) 1)
+          (call ac_eq hash
+            (call ac_slice (first (call io_fetch (u32 14) row)) pos (u32 32))
+            (u32 32)))
+        digest empty))))))))))))

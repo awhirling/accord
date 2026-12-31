@@ -10,6 +10,7 @@
     (use hist_event @66d654c8cf6bd51983169402815a0891)
     (use px_get @cfb8dbbdcf9565c352423a2a1a152d01)
     (use ct_copy @222fcf725fc3deddc6f2f8bd72bf41d4)
+    (use px_put @9e0cef7b913c653d18f8ea5470ce7186)
     (use io_write @d6e8d024efe18688765e0d8fb2bbbfc2)
     (let left (sub events start)
       (loop
@@ -26,7 +27,8 @@
             (let offset (mul i (u32 12))
               (next
                 (call ct_copy
-                  (call ct_copy row offset event (u32 496) (u32 4))
+                  (call px_put row offset
+                    (if (eq (at event (u32 486)) 1) (bor ordinal (u32 2147483648)) ordinal))
                   (add offset (u32 4))
                   event
                   (u32 488)
@@ -36,104 +38,87 @@
 (fn @9d520d3949f6472336e4de5779b9fe6d
   (label ri_vector)
   (export)
-  (contract
-    (in
-      (fd u32)
-      (id u32)
-      (rows u32)
-      (capacity u32)
-      (writing bool)
-      (state (pair bool (array u32 8))))
-    (out (pair bool (array u32 8)))
-    (require (le rows capacity))
-    (ensure true))
+  (contract (in (fd u32) (id u32) (rows u32)) (out bool) (require true) (ensure true))
   (body
-    (use io_resize @f6900121f5f413f954c1c606a3b8f4d1)
     (use io_fetch @f707ce0f848a4dc1fd1fd0cc072a4aaa)
-    (use px_exact @97ee0ecbf0f030e18fc8d951d989b2f8)
     (use io_write @d6e8d024efe18688765e0d8fb2bbbfc2)
-    (use io_store @ec79091db87b52ea169b3533b0661ec8)
-    (use inc_blocks @f8b736b9479579e26e69ba3907e3a07c)
-    (let failed (pair false (second state))
-      (if
-        (not
-          (and
-            (first state)
-            (or writing (and (call io_resize id (u32 0)) (call io_resize id capacity)))))
-        failed
-        (loop
-          (digest (second state))
-          (i (range rows))
-          (let row (if writing (call io_fetch id i) (call px_exact fd (u32 512)))
-            (if
-              (and
-                (eq (second row) (u32 512))
-                (if writing
-                  (call io_write fd (first row) (u32 512))
-                  (call io_store id i (first row))))
-              (next (if writing digest (call inc_blocks digest (first row) (u32 8))))
-              (stop failed)))
-          (finish (pair true digest)))))))
+    (loop
+      (ok true)
+      (i (range rows))
+      (let row (call io_fetch id i)
+        (if (and (eq (second row) (u32 512)) (call io_write fd (first row) (u32 512)))
+          (next ok)
+          (stop false)))
+      (finish ok))))
 
 (fn @b305902a364712ca0140e2b5af09bcbc
   (label ri_tables)
   (export)
+  (contract (in (fd u32) (header (array u8 8192))) (out bool) (require true) (ensure true))
+  (body
+    (use px_get @cfb8dbbdcf9565c352423a2a1a152d01)
+    (use ri_vector @9d520d3949f6472336e4de5779b9fe6d)
+    (use hist_id_mask @bf47f4718b8ff4dec70f96f6df203c7c)
+    (use ri_events @3b579c2b830bbe58beecf9ea05ba11e4)
+    (use inc_key_rows @d243c44440d0283ab063731e0b8feadd)
+    (let events (call px_get header (u32 20))
+    (let ids (call px_get header (u32 28))
+    (let heads (add (shr events (u32 7)) (u32 1))
+    (let rows (div (add events (u32 41)) (u32 42))
+      (and
+        (and (call ri_vector fd (u32 1) heads) (call ri_vector fd (u32 2) heads))
+      (and
+        (and
+          (call ri_vector fd (u32 8) (shr (add ids (u32 15)) (u32 4)))
+          (call ri_vector fd (u32 9) (shr (add (call hist_id_mask ids) (u32 1)) (u32 7))))
+      (and
+        (loop
+          (ok true)
+          (i (range rows))
+          (if (call ri_events fd events (mul i (u32 42))) (next ok) (stop false))
+          (finish ok))
+        (call ri_vector fd (u32 12) (call inc_key_rows (call px_get header (u32 36)))))))))))))
+
+(fn @ed0bf38097c3b6fca7b3e63adb9a1a9c
+  (label ri_copy)
+  (export)
   (contract
-    (in (fd u32) (header (array u8 8192)) (name (array u8 8192)) (writing bool))
+    (in (header (array u8 8192)) (start u32) (id u32) (rows u32) (capacity u32))
     (out bool)
     (require true)
     (ensure true))
   (body
+    (use io_resize @f6900121f5f413f954c1c606a3b8f4d1)
+    (use ri_ensure @67783b6cf9d9424a0b88597167cba226)
+    (use io_fetch @f707ce0f848a4dc1fd1fd0cc072a4aaa)
+    (use io_store @ec79091db87b52ea169b3533b0661ec8)
+    (and
+      (and (call io_resize id (u32 0)) (call io_resize id capacity))
+      (loop
+        (ok true)
+        (i (range rows))
+        (let row (add start i)
+          (if (call ri_ensure header row)
+            (let item (call io_fetch (u32 15) row)
+              (if (and (eq (second item) (u32 512)) (call io_store id i (first item)))
+                (next ok)
+                (stop false)))
+            (stop false)))
+        (finish ok)))))
+
+(fn @041f88699cb7369b14439bd73b848b79
+  (label ri_ids)
+  (export)
+  (contract (in (header (array u8 8192))) (out bool) (require true) (ensure true))
+  (body
     (use px_get @cfb8dbbdcf9565c352423a2a1a152d01)
-    (use inc_bytes @a82c87d9958d051cebb590bc3dfb880d)
     (use hist_id_mask @bf47f4718b8ff4dec70f96f6df203c7c)
-    (use inc_key_rows @d243c44440d0283ab063731e0b8feadd)
-    (use initial @15397e761ec2c29ade0a95924a26d192)
-    (use inc_blocks @f8b736b9479579e26e69ba3907e3a07c)
-    (use ri_vector @9d520d3949f6472336e4de5779b9fe6d)
-    (use ri_events @3b579c2b830bbe58beecf9ea05ba11e4)
-    (use inc_finish @178352132789b2c68fe45cfc01ecfd3b)
-    (use ac_eq @7f9b626c092baf6eb191e48bd42d95ba)
-    (use inc_stamp @e8faec8602ba492cd106201c3974753f)
-    (let events (call px_get header (u32 20))
+    (use ri_copy @ed0bf38097c3b6fca7b3e63adb9a1a9c)
     (let ids (call px_get header (u32 28))
-    (let loose (call px_get header (u32 36))
-    (let size (call inc_bytes events ids loose)
-      (if (eq size (u32 0))
-        false
-        (let heads (add (shr events (u32 7)) (u32 1))
-        (let capacity (add (call hist_id_mask ids) (u32 1))
-        (let buckets (shr capacity (u32 7))
-        (let extra (call inc_key_rows loose)
-        (let rows (div (add events (u32 41)) (u32 42))
-        (let start
-          (pair true
-            (if writing (call initial) (call inc_blocks (call initial) header (u32 8))))
-        (let by_event
-          (call ri_vector fd (if writing (u32 1) (u32 13)) heads heads writing start)
-        (let by_revision
-          (call ri_vector fd (if writing (u32 2) (u32 14)) heads heads writing by_event)
-        (let bindings
-          (call ri_vector fd
-            (u32 8)
-            (shr (add ids (u32 15)) (u32 4))
-            (shr capacity (u32 4))
-            writing by_revision)
-        (let by_id (call ri_vector fd (u32 9) buckets buckets writing bindings)
-          (if writing
-            (and
-              (first by_id)
-            (and
-              (loop
-                (ok true)
-                (i (range rows))
-                (if (call ri_events fd events (mul i (u32 42))) (next ok) (stop false))
-                (finish ok))
-              (first (call ri_vector fd (u32 12) extra extra true by_id))))
-            (let complete
-              (call ri_vector fd (u32 15) (add rows extra) (add rows extra) false by_id)
-              (and
-                (first complete)
-                (let digest
-                  (call inc_finish (second complete) (fill u8 8192 0) size (u32 0) (u32 0))
-                  (call ac_eq name (call inc_stamp digest) (u32 68)))))))))))))))))))))))
+    (let capacity (add (call hist_id_mask ids) (u32 1))
+    (let buckets (shr capacity (u32 7))
+    (let start (sub (call px_get header (u32 392)) buckets)
+    (let bindings (shr (add ids (u32 15)) (u32 4))
+      (and
+        (call ri_copy header (sub start bindings) (u32 8) bindings (shr capacity (u32 4)))
+        (call ri_copy header start (u32 9) buckets buckets)))))))))

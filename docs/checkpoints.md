@@ -112,13 +112,13 @@ Accord can reuse decisions for the initial sequence of events already verified b
 ./accord verify-history "$store" "$project" --full
 ```
 
-Both commands report `head`, `events`, `revisions`, `reused` and `replayed`. An unchanged save counts as one event and zero new revisions. The last two counts add up to `events`. Use `--full` to replay every transition from the root. A successful full replay can create a missing index. If a private index of the expected size already exists, Accord leaves it in place. The next ordinary read checks its contents before use.
+Both commands report `head`, `events`, `revisions`, `reused` and `replayed`. An unchanged save counts as one event and zero new revisions. The last two counts add up to `events`. Use `--full` to replay every transition from the root. A successful full replay can create a missing index. If a private index of the expected size already exists, Accord leaves it in place. Ordinary reads check each page they use.
 
 **What gets reused?** Accord keeps a [private index](replay-index.md) for the verified part of each project. It can restore the head, revision count and definition history, including retired IDs. Logs, receipts, retries and restores look up old events as needed.
 
 If you verify a history and then add two saves, the next check can expand just those two events. The same installation may already have verified their transitions when it saved them. The `reused` count describes transition decisions, so it can exceed the number of events covered by the index.
 
-**What gets checked every time?** Accord checks the private index, the order of catalog entries and each [loose object](../src/resume-loose.apace) used by the indexed history. It checks that no loose file takes precedence over a packed object. For an unchanged, read-only pack it can check the identity, size, permissions and change times of both files, then read just the records needed for the command. It still verifies the contents of every record it reads. A log without a limit can visit the entire history.
+**What gets checked every time?** Accord checks the private index header, the order of catalog entries and each [loose object](../src/resume-loose.apace) used by the indexed history. It checks that no loose file takes precedence over a packed object. It reads the index in small pages and checks each one against the saved checksum. Damage in an unused page can go unnoticed until a command needs it. Accord then retries without the index. For an unchanged, read-only pack it can check the identity, size, permissions and change times of both files, then read just the records needed for the command. It still verifies the contents of every record it reads. A log without a limit can visit the entire history.
 
 **When should I run a full check?** A quick check relies on the filesystem reporting changes. It can miss damage to unread bytes if the metadata stays the same. Use `verify-history --full` to recheck all objects in one history or [`verify-store`](objects.md#verify-a-store) to check everything, including unreferenced objects. Use the full store check when validating a backup.
 

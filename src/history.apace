@@ -104,16 +104,24 @@
     (use hist_log @85c420b70cbd2d63500a3e7df2ca5956)
     (use hist_find @3e34e1066a4d06d36284de2c8bad9c19)
     (use io_arg @f4959dbe862690799e492d24ddb84d77)
-    (use hist_fail @7d5b1891ca43dd313b892a2de460c6b4)
-    (use hr_report @d2f6e6531ad904aa0761f9a53efe9754)
     (use io_argc @81c81d065365ea955a4a48b2085ec960)
     (use hist_event @66d654c8cf6bd51983169402815a0891)
+    (use ri_failed @f1b00d649082a0c1ea087f198360374c)
+    (use hist_fail @7d5b1891ca43dd313b892a2de460c6b4)
+    (use hr_report @d2f6e6531ad904aa0761f9a53efe9754)
     (if (eq op 2)
       (call hist_log events count request head)
       (let selected
         (if (or (eq op 3) (eq op 4))
           (second (call hist_find events count (first (call io_arg (u32 4))) (eq op 3)))
           (fill u8 8192 0))
+      (let extra (and (eq op 3) (eq (call io_argc) (u32 6)))
+      (let last
+        (if (and extra (gt count (u32 0)))
+          (call hist_event events (sub count (u32 1)))
+          (fill u8 8192 0))
+        (if (or (call ri_failed) (eq (at selected (u32 301)) 255))
+          1
         (if (and (or (eq op 3) (eq op 4)) (eq (at selected (u32 301)) 0))
           (call hist_fail
             (if (eq op 3)
@@ -123,12 +131,11 @@
           (and
             (call hr_report op events count head revisions reused selected)
             (or
-              (not (and (eq op 3) (eq (call io_argc) (u32 6))))
+              (not extra)
               (and
                 (call hr_report 1 events count head revisions reused selected)
-                (call hr_report 3 events count head revisions reused
-                  (call hist_event events (sub count (u32 1)))))))
-          0 1))))))
+                (call hr_report 3 events count head revisions reused last))))
+          0 1)))))))))
 
 (fn @15ebf04bd644607d634bfc68d4711b8b
   (label hist_more_note)
@@ -220,7 +227,7 @@
     (use hist_fail @7d5b1891ca43dd313b892a2de460c6b4)
     (use pv_begin @e5d6018f34d0c8f1e9ba0d08939a9e06)
     (use inc_begin @9e391901a20bf580a6b0f834a28aa37b)
-    (use hist_replay @e9f43622a62e42e84c2c3e9847ef80a3)
+    (use hist_indexed @a2f9e791a79d5613037c4accadead5e7)
     (use pv_end @ab00970fa25495fe7fdd0db03fd6d654)
     (use io_resize @f6900121f5f413f954c1c606a3b8f4d1)
     (let catalog (call ac_catalog dir project)
@@ -236,7 +243,7 @@
           (and
             (and (gt n (u32 0)) (gt op 0))
           (and (eq (first handle) (u32 4294967295)) (call inc_begin dir)))
-        (let verified (call hist_replay dir project image n op full request)
+        (let verified (call hist_indexed dir project image n op full request)
           (pair
             (if (and (call pv_end handle) (or (not bare) (call io_resize (u32 5) (u32 0))))
               (first verified)
@@ -993,20 +1000,29 @@
   (body
     (use hist_receipts @1ac8651235d7128675bfef562049cc10)
     (use hist_find @3e34e1066a4d06d36284de2c8bad9c19)
+    (use ri_failed @f1b00d649082a0c1ea087f198360374c)
     (use hist_fail @7d5b1891ca43dd313b892a2de460c6b4)
-    (use ev_log @1ea0a8259044356b4f714eb76bb07b02)
     (use px_get @cfb8dbbdcf9565c352423a2a1a152d01)
+    (use ri_log_ready @2fbd12ed237a03a7b06b30d28fb7be89)
+    (use ev_log @1ea0a8259044356b4f714eb76bb07b02)
     (let receipts (call hist_receipts)
     (let before (not (eq (at request 0) 0))
     (let position
       (if before (first (call hist_find events count request (not receipts))) (u32 0))
+      (if (call ri_failed)
+        1
       (if (and before (eq position (u32 0)))
         (call hist_fail
           (if receipts
             (bytes 8192 "unknown checkpoint event")
             (bytes 8192 "unknown checkpoint revision")))
         (let end (if before (sub position (u32 1)) count)
-          (if (call ev_log events end (call px_get request (u32 76)) receipts head) 0 1))))))))
+        (let limit (call px_get request (u32 76))
+          (if
+            (and
+              (call ri_log_ready events end limit receipts)
+              (call ev_log events end limit receipts head))
+            0 1))))))))))
 
 (fn @8bd5e7d4633a5ffff02964dfcc23b7b2
   (label hist_note)
@@ -1227,9 +1243,11 @@
   (export)
   (contract (in (code u8)) (out (array u8 8192)) (require true) (ensure true))
   (body
+    (use ri_failed @f1b00d649082a0c1ea087f198360374c)
     (use hist_error @bacf911022115296e85a4b6a3f72b99d)
     (use hist_reason @bc6b40729cd66f2565f4807e999564ca)
-    (let reported (call hist_error (call hist_reason code)) (fill u8 8192 0))))
+    (let reported (and (not (call ri_failed)) (call hist_error (call hist_reason code)))
+      (fill u8 8192 0))))
 
 (fn @cf5921ce6918d90c64a0f320cc8bd44c
   (label hist_option)
@@ -1315,7 +1333,8 @@
       (n u32)
       (op u8)
       (full bool)
-      (request (array u8 8192)))
+      (request (array u8 8192))
+      (candidate (array u8 8192)))
     (out (pair u8 (array u8 8192)))
     (require (le n (len image)))
     (ensure true))
@@ -1331,6 +1350,7 @@
     (use inc_fits @6f12560e95783e406f4f8015564537e1)
     (use inc_readonly @ec24120dbc94fe786e59fd42d97bf503)
     (use inc_unshadowed @0b8baca4290e0c8f6cb667b069e9fdfa)
+    (use ri_ids @041f88699cb7369b14439bd73b848b79)
     (use hist_reset_ids @365ba2ac9dc155578ceff7664014851d)
     (use dep_reset @8012d7626d15b1aedb02b89046373e90)
     (use hist_tables @6314d889435a7e4ec72ea87df62a08ec)
@@ -1351,7 +1371,7 @@
     (let data_info (call io_stat (call px_get pack (u32 8)))
     (let header
       (if (and eligible (not full))
-        (call inc_probe pack dir project directory index_info data_info)
+        (call inc_probe pack dir project directory index_info data_info candidate)
         (fill u8 8192 0))
     (let recording (and eligible (call io_poke_with (u32 5) (u32 0) (u32 57) (u32 1) pack))
     (let all_events (call hist_events dir project image n full header)
@@ -1382,7 +1402,11 @@
           (or (gt base reused) (gt reused events))
           (not
             (and
-              (and (or (gt base (u32 0)) (call hist_reset_ids)) (call dep_reset))
+              (and
+                (if (gt base (u32 0))
+                  (or cached_read (call ri_ids header))
+                  (call hist_reset_ids))
+                (call dep_reset))
               (or (or (eq base events) (not need_index)) (call hist_tables (sub events base))))))
         (pair 1 (fill u8 8192 0))
         (loop
@@ -1458,3 +1482,48 @@
       (word_d (call hist_word program (add start (u32 24))))
       (kind kind)
       (last last))))
+
+(fn @a2f9e791a79d5613037c4accadead5e7
+  (label hist_indexed)
+  (export)
+  (contract
+    (in
+      (dir u32)
+      (project (array u8 8192))
+      (image (array u8 1048576))
+      (n u32)
+      (op u8)
+      (full bool)
+      (request (array u8 8192)))
+    (out (pair u8 (array u8 8192)))
+    (require (le n (len image)))
+    (ensure true))
+  (body
+    (use io_fetch @f707ce0f848a4dc1fd1fd0cc072a4aaa)
+    (use px_get @cfb8dbbdcf9565c352423a2a1a152d01)
+    (use inc_load @bacfe3c90b1fbfb772271954d7715bb7)
+    (use hist_replay @e9f43622a62e42e84c2c3e9847ef80a3)
+    (use ri_close @4162131e27147c75530da9afabec2712)
+    (use ri_failed @f1b00d649082a0c1ea087f198360374c)
+    (use io_store @ec79091db87b52ea169b3533b0661ec8)
+    (let opened (call io_fetch (u32 5) (u32 0))
+    (let pack (first opened)
+    (let empty (fill u8 8192 0)
+    (let candidate
+      (if
+        (and
+          (and (gt op 0) (not full))
+        (and
+          (gt n (u32 0))
+        (and (eq (second opened) (u32 512)) (eq (call px_get pack (u32 0)) dir))))
+        (call inc_load dir project)
+        empty)
+    (let result_pair (call hist_replay dir project image n op full request candidate)
+    (let closed (call ri_close candidate)
+      (if (not closed)
+        (pair 1 empty)
+      (if (not (call ri_failed))
+        result_pair
+      (if (call io_store (u32 5) (u32 0) pack)
+        (call hist_replay dir project image n op full request empty)
+        (pair 1 empty))))))))))))

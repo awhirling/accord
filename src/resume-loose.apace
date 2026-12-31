@@ -42,7 +42,10 @@
       (if (le (call px_get header (u32 36)) index)
         (fill u8 8192 0)
         (call ac_slice
-          (first (call io_fetch (u32 15) (add rows (div index (u32 6)))))
+          (first
+            (call io_fetch
+              (u32 15)
+              (add (call px_get header (u32 392)) (add rows (div index (u32 6))))))
           (mul (rem index (u32 6)) (u32 75))
           (u32 75)))))))
 
@@ -168,3 +171,19 @@
             (le events (u32 16777216))
           (and (le loose (u32 32768)) (le events (add packed (sub (u32 32768) loose)))))
           (call io_poke_with (u32 5) (u32 0) (u32 57) (u32 0) scratch)))))))
+
+(fn @489b2d4b15019553d140b21a2d7600b1
+  (label ri_keys)
+  (export)
+  (contract (in (header (array u8 8192))) (out bool) (require true) (ensure true))
+  (body
+    (use inc_key_rows @d243c44440d0283ab063731e0b8feadd)
+    (use px_get @cfb8dbbdcf9565c352423a2a1a152d01)
+    (use ri_stage @c3df393aa9b7cbcd7affcae0f62a526f)
+    (let count (call inc_key_rows (call px_get header (u32 36)))
+    (let start (sub (shr (call px_get header (u32 388)) (u32 9)) count)
+      (loop
+        (ok true)
+        (i (range count))
+        (if (call ri_stage header (add start i)) (next ok) (stop false))
+        (finish ok))))))

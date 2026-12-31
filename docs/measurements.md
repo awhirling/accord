@@ -152,3 +152,19 @@ The [instrumented reader](../tests/pack-reads.sh) counts bytes returned to Accor
 Previously, the verifier read the private index to compute its digest, then read it again to restore the tables. Checking the rows during loading reduced private index reads from 42,347,520 to 21,173,760 bytes on the same million-event store. Across the pack pair and this index together, the original reader consumed 583,893,066 bytes per cached check. Reusing the pack and loading the index in one pass brought that to 21,174,222 bytes. The catalog is separate.
 
 Three more alternating pairs on Apple silicon compared the original reader (`cd2cb26`) with both changes together. Median cached verification took 17.464 and 0.731 seconds. The first full check of the final build took 73.01 seconds. The timings come from uninstrumented executables. The [read-count test](../tests/pack-reads.sh) separately checks the private index byte count, bounds pack reads after a newer loose save and confirms full replay still visits the historical attachment.
+
+### Reading only the index pages a command needs
+
+On the same 1,048,577-event synthetic workload, three alternating pairs on Apple silicon compared `ed6b50c` with the [paged reader](replay-index.md#checking-a-page). Median cached verification fell from 749 ms to 6 ms. Peak resident memory during those checks fell from 37.0 to 16.8 MiB. The first full checks took 70.04 and 70.73 seconds in one run each, including creation of the index. Both readers reported the expected head and 699,052 revisions.
+
+The [instrumented reader](../tests/pack-reads.sh) counted bytes returned by reads of the private file separately from those of the two pack files. The catalog is separate. The previous build read all 21,173,760 private bytes for each command. The new file adds 166,752 bytes of checksums (0.79%).
+
+| Command | Private index bytes | Pack index bytes | Pack data bytes |
+| --- | ---: | ---: | ---: |
+| Cached verification or head | 12,640 | 72 | 390 |
+| Latest four revisions | 12,640 | 352 | 2,341 |
+| Resolve the first revision | 29,024 | 128 | 716 |
+| Look up the first receipt | 65,888 | 520 | 3,449 |
+| Retry the first checkpoint | 69,984 | 520 | 3,449 |
+
+These counts depend on the locations of the records and bucket collisions. This workload has no loose dependencies or retired definitions. Writes and newly replayed transitions still load the lifetime definition tables. A long log can need every locator page.

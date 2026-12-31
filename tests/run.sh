@@ -188,7 +188,7 @@ tools/compile.sh "$tools" "$tmp/two"
         echo '(apace 0)'
         cat "$tools/lib/library.apace" src/pack-delta.apace
     } > "$tmp/codec.apace"
-    for probe in identities delta key-parts base-cache pack-index pack-versions fingerprint index-limit path-order; do
+    for probe in identities delta key-parts base-cache pack-index pack-versions fingerprint index-limit index-pages path-order; do
         program=$tmp/all.apace
         entry=hist_binding_slot
         if [ "$probe" = delta ]; then program=$tmp/codec.apace; entry=pd_encode; fi
@@ -198,6 +198,7 @@ tools/compile.sh "$tools" "$tmp/two"
         if [ "$probe" = pack-versions ]; then entry=inc_ordered; fi
         if [ "$probe" = fingerprint ]; then entry=inc_digest; fi
         if [ "$probe" = index-limit ]; then entry=inc_prepare; fi
+        if [ "$probe" = index-pages ]; then entry=ri_path; fi
         if [ "$probe" = path-order ]; then entry=fs_indexes; fi
         "$author" focus "$program" "$entry" > "$tmp/slot"
         {
@@ -218,6 +219,19 @@ tools/compile.sh "$tools" "$tmp/two"
             printf 'pipe' | "$tmp/$probe" > "$tmp/seen"
             dd if=/dev/zero bs=33 count=1 2>/dev/null | cmp - "$tmp/seen"
             echo 'Pack fingerprints, short reads and non-regular inputs passed.'
+        elif [ "$probe" = index-pages ]; then
+            # The writer appends checksum levels to the same file it reads.
+            # Exercise every depth and both sides of a full checksum page.
+            for shape in 4096:4096 4608:64 524288:4096 524800:64 67109376:64; do
+                n=${shape%:*}
+                file=$tmp/pages
+                printf z | dd of="$file" bs=1 seek="$((n-1))" 2>/dev/null
+                "$tmp/$probe" < "$file" >> "$file" 2> "$tmp/name"
+                tail -c "${shape#*:}" "$file" > "$tmp/root"
+                expected=$(reference "$tmp/root")
+                test "$(cat "$tmp/name")" = "0 h${expected#*h}"
+            done
+            echo 'Private index checksum roots, page boundaries and changed digests passed.'
         elif [ "$probe" = pack-index ]; then
             # Synthetic search rows. The last two keys have the same first
             # three bytes. Looking up the first key caches the middle row.

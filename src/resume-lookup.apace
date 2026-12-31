@@ -14,7 +14,9 @@
     (let pack (first (call io_fetch (u32 5) (u32 0)))
     (let idx (call px_get pack (u32 4))
     (let count (call px_get pack (u32 12))
-    (let ordinal (call inc_ref index (u32 0) pack)
+    (let ordinal (band (call inc_ref index (u32 0) pack) (u32 2147483647))
+      (if (gt ordinal (u32 16809984))
+        (put (fill u8 8192 0) (u32 301) 255)
       (if (gt ordinal (u32 16777216))
         (call inc_loose_event pack (sub ordinal (u32 16777217)))
         (let row (call px_read idx count ordinal)
@@ -28,7 +30,7 @@
                 (call ac_slice row (u32 0) (u32 75))
                 (first raw)
                 (second raw))
-              (if (eq (at event (u32 301)) 64) event invalid)))))))))))))
+              (if (eq (at event (u32 301)) 64) event invalid))))))))))))))
 
 (fn @2c7e42dc545269648512ee1fc7604d85
   (label inc_ref)
@@ -39,12 +41,11 @@
     (require true)
     (ensure true))
   (body
-    (use io_peek_with @3459cdd13283927124eea1ef51ed8293)
-    (call io_peek_with
-      (u32 15)
-      (div index (u32 42))
-      (add (mul (rem index (u32 42)) (u32 3)) field_no)
-      scratch)))
+    (use ri_word @2b91783a78d8011b1580a0515abadaab)
+    (use px_get @cfb8dbbdcf9565c352423a2a1a152d01)
+    (call ri_word scratch
+      (add (call px_get scratch (u32 392)) (div index (u32 42)))
+      (add (mul (rem index (u32 42)) (u32 3)) field_no))))
 
 (fn @5614e15bce73ec01849230f96226ac43
   (label inc_chain)
@@ -62,6 +63,8 @@
     (ensure true))
   (body
     (use hist_bucket @13287ee5a8d589b60a768959beb28098)
+    (use io_fetch @f707ce0f848a4dc1fd1fd0cc072a4aaa)
+    (use ri_word @2b91783a78d8011b1580a0515abadaab)
     (use io_peek_with @3459cdd13283927124eea1ef51ed8293)
     (use hist_event @66d654c8cf6bd51983169402815a0891)
     (use inc_ref @2c7e42dc545269648512ee1fc7604d85)
@@ -75,8 +78,15 @@
         empty
         (let offset (if revision (u32 410) (u32 301))
         (let bucket (call hist_bucket width value (u32 0) revision)
-        (let table (add (if saved (u32 13) (u32 1)) (if revision (u32 1) (u32 0)))
-        (let start (call io_peek_with table (div bucket (u32 128)) (rem bucket (u32 128)) value)
+        (let header (if saved (first (call io_fetch (u32 5) (u32 0))) value)
+        (let page (shr bucket (u32 7))
+        (let word (band bucket (u32 127))
+        (let start
+          (if saved
+            (call ri_word header
+              (add page (if revision (add (u32 2) (shr base (u32 7))) (u32 1)))
+              word)
+            (call io_peek_with (if revision (u32 2) (u32 1)) page word value))
           (loop
             (p start)
             (i (range (sub limit first_row)))
@@ -98,9 +108,9 @@
                   (stop (pair p row))
                   (next
                     (if saved
-                      (call inc_ref index (if revision (u32 2) (u32 1)) value)
+                      (call inc_ref index (if revision (u32 2) (u32 1)) header)
                       (call px_get row (if revision (u32 492) (u32 488))))))))))))
-            (finish (if (eq p (u32 0)) empty bad)))))))))))))))
+            (finish (if (eq p (u32 0)) empty bad)))))))))))))))))
 
 (fn @5d8fd1038136b2180b923c6f1d3a361b
   (label inc_count)
@@ -110,3 +120,35 @@
     (use io_peek_with @3459cdd13283927124eea1ef51ed8293)
     (let size (call io_peek_with (u32 5) (u32 0) (u32 5) scratch)
       (if (gt size (u32 16777216)) (u32 0) size))))
+
+(fn @2fbd12ed237a03a7b06b30d28fb7be89
+  (label ri_log_ready)
+  (export)
+  (contract
+    (in (events u32) (end u32) (limit u32) (receipts bool))
+    (out bool)
+    (require true)
+    (ensure true))
+  (body
+    (use io_fetch @f707ce0f848a4dc1fd1fd0cc072a4aaa)
+    (use px_get @cfb8dbbdcf9565c352423a2a1a152d01)
+    (use inc_ref @2c7e42dc545269648512ee1fc7604d85)
+    (use hist_event @66d654c8cf6bd51983169402815a0891)
+    (let header (first (call io_fetch (u32 5) (u32 0)))
+    (let base (call px_get header (u32 20))
+      (or
+        (eq base (u32 0))
+        (loop
+          (left limit)
+          (i (range end))
+          (if (eq left (u32 0))
+            (stop true)
+            (let index (sub end (add i (u32 1)))
+            (let tag
+              (if (gt base index)
+                (call inc_ref index (u32 0) header)
+              (if (eq (at (call hist_event events index) (u32 486)) 1) (u32 2147483648) (u32 0)))
+              (if (eq tag (u32 4294967295))
+                (stop false)
+                (next (if (or receipts (gt (u32 2147483648) tag)) (sub left (u32 1)) left))))))
+          (finish true)))))))

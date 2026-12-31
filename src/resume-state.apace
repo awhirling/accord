@@ -113,30 +113,32 @@
       (project (array u8 8192))
       (directory @173f4488784b64614ef2d6f811ae263b)
       (index @173f4488784b64614ef2d6f811ae263b)
-      (data @173f4488784b64614ef2d6f811ae263b))
+      (data @173f4488784b64614ef2d6f811ae263b)
+      (header (array u8 8192)))
     (out (array u8 8192))
     (require true)
     (ensure true))
   (body
-    (use inc_load @bacfe3c90b1fbfb772271954d7715bb7)
     (use inc_valid @1115fe511ddceb9262f8dfb11e3ad44d)
     (use inc_unshadowed @0b8baca4290e0c8f6cb667b069e9fdfa)
+    (use ri_keys @489b2d4b15019553d140b21a2d7600b1)
     (use inc_loose_ok @00bc7590ed9309a2765b40652170b2bb)
     (use inc_check_pack @62487eeb3372d9ea4672b52263e9b351)
     (use inc_stable @ff488e8bfbb63407d1a52f64774dbac3)
     (use ct_copy @222fcf725fc3deddc6f2f8bd72bf41d4)
     (let empty (fill u8 8192 0)
-    (let header (call inc_load dir project)
       (if
         (and
           (call inc_valid header project)
         (and
-          (and (call inc_unshadowed pack) (call inc_loose_ok dir header))
+          (and
+            (call inc_unshadowed pack)
+          (and (call ri_keys header) (call inc_loose_ok dir header)))
         (and
           (call inc_check_pack pack header index data)
           (call inc_stable pack directory index data))))
         (call ct_copy header (u32 0) pack (u32 0) (u32 20))
-        empty)))))
+        empty))))
 
 (fn @bacfe3c90b1fbfb772271954d7715bb7
   (label inc_load)
@@ -151,14 +153,14 @@
     (use cache_find @60fec42cc0501550aa12f3d600013430)
     (use inc_file @f93887a948198499771c735c808f719f)
     (use io_close @83e2a299af2cb9c3ea00f0f1c56d6e02)
+    (use ri_close @4162131e27147c75530da9afabec2712)
     (let empty (fill u8 8192 0)
     (let slot (call cache_slot dir (put project 0 112) false)
       (if (eq slot (u32 4294967295))
         empty
         (let name (call cache_find slot)
-        (let header
-          (if (eq (second name) (u32 67)) (call inc_file slot (first name) false) empty)
-          (if (call io_close slot) header empty))))))))
+        (let header (if (eq (second name) (u32 67)) (call inc_file slot (first name)) empty)
+          (if (call io_close slot) header (let closed (call ri_close header) empty)))))))))
 
 (fn @bcaf9b567f07024a61599c82d7bfb821
   (label inc_save)
@@ -184,6 +186,7 @@
     (use io_peek @9ed62d0ca84338f693184f7616daa878)
     (use inc_bytes @a82c87d9958d051cebb590bc3dfb880d)
     (use io_file_fits @5a1a402e36de188d9d4fb267a8092ef0)
+    (use ri_size @a4adb06d5427d2145e7ffbedecafbde4)
     (use cache_payload @79f719fbae6d19e21ccbd885c09f8abf)
     (use px_put @9e0cef7b913c653d18f8ea5470ce7186)
     (use ct_copy @222fcf725fc3deddc6f2f8bd72bf41d4)
@@ -193,7 +196,7 @@
     (use io_close @83e2a299af2cb9c3ea00f0f1c56d6e02)
     (let loose (call io_peek (u32 5) (u32 0) (u32 9))
     (let size (call inc_bytes events ids loose)
-      (if (or (eq size (u32 0)) (not (call io_file_fits size (u32 0))))
+      (if (or (eq size (u32 0)) (not (call io_file_fits (call ri_size size) (u32 0))))
         false
         (let marker (call cache_payload image n)
         (let block
@@ -260,8 +263,9 @@
     (use px_get @cfb8dbbdcf9565c352423a2a1a152d01)
     (use io_write @d6e8d024efe18688765e0d8fb2bbbfc2)
     (use ri_tables @b305902a364712ca0140e2b5af09bcbc)
+    (use ri_seal @16ce81fa516343f17cc1a5270fda0d21)
+    (use inc_bytes @a82c87d9958d051cebb590bc3dfb880d)
     (use io_close @83e2a299af2cb9c3ea00f0f1c56d6e02)
-    (use inc_file @f93887a948198499771c735c808f719f)
     (use inc_stable @ff488e8bfbb63407d1a52f64774dbac3)
     (use io_move @b36c58e9ee313ecafe07c0304edbf784)
     (let temp (bytes 8192 "next")
@@ -283,14 +287,20 @@
                 (and
                   (gt (call px_get bound (u32 20)) (u32 0))
                   (call io_write fd bound (u32 512)))
-                (call ri_tables fd bound temp true))
+                (call ri_tables fd bound))
             (let stamp
-              (if (and (call io_close fd) written)
-                (call inc_file slot temp true)
+              (if written
+                (call ri_seal slot temp fd
+                  (call inc_bytes
+                    (call px_get bound (u32 20))
+                    (call px_get bound (u32 28))
+                    (call px_get bound (u32 36))))
                 (fill u8 8192 0))
             (let saved
               (and
-                (and (eq (at stamp 0) 48) (call inc_stable pack directory index data))
+                (and
+                  (call io_close fd)
+                (and (eq (at stamp 0) 48) (call inc_stable pack directory index data)))
               (and
                 (or (eq n (u32 0)) (call io_unlink slot (first old) false))
                 (call io_move slot temp slot stamp (u32 2))))
@@ -318,7 +328,7 @@
   (label inc_file)
   (export)
   (contract
-    (in (slot u32) (name (array u8 8192)) (writing bool))
+    (in (slot u32) (name (array u8 8192)))
     (out (array u8 8192))
     (require true)
     (ensure true))
@@ -326,13 +336,8 @@
     (use obj_regular @1293cfafeb771657b6e0b0b57938c934)
     (use io_stat @fdc0f635b7d28e170853aee9c9f48c63)
     (use inc_private @dcd84cdaf97626bdee377155ff16b177)
-    (use inc_digest @97f347351d07ba57a400c2aea9c9f2df)
-    (use inc_stamp @e8faec8602ba492cd106201c3974753f)
-    (use px_exact @97ee0ecbf0f030e18fc8d951d989b2f8)
-    (use inc_bytes @a82c87d9958d051cebb590bc3dfb880d)
+    (use ri_header @264e0a0a8f9bd76ad38ce23598501f65)
     (use px_get @cfb8dbbdcf9565c352423a2a1a152d01)
-    (use ri_tables @b305902a364712ca0140e2b5af09bcbc)
-    (use io_read @d0ba587be94f1bb5f90afd343b944b87)
     (use inc_same @4bab4de80baca1ec9e839274d9c3cd8d)
     (use io_close @83e2a299af2cb9c3ea00f0f1c56d6e02)
     (let empty (fill u8 8192 0)
@@ -341,35 +346,21 @@
         empty
         (let info (call io_stat fd)
         (let size (field info size_lo)
-        (let outcome
+        (let header
           (if
-            (not
-              (and
-                (call inc_private info)
-              (and
-                (eq (field info size_hi) (u32 0))
-              (and (le (u32 512) size) (le size (u32 1073741824))))))
-            empty
-          (if writing
-            (let digest (call inc_digest fd)
-              (if (eq (at digest 32) 1) (call inc_stamp digest) empty))
-            (let read (call px_exact fd (u32 512))
-            (let header (first read)
-              (if
-                (and
-                  (and
-                    (eq (second read) (u32 512))
-                    (eq size
-                      (call inc_bytes
-                        (call px_get header (u32 20))
-                        (call px_get header (u32 28))
-                        (call px_get header (u32 36)))))
-                (and
-                  (call ri_tables fd header name false)
-                  (eq (second (call io_read fd (u32 1))) (u32 0))))
-                header empty)))))
-        (let stable (call inc_same info (call io_stat fd))
-          (if (and (call io_close fd) stable) outcome empty))))))))))
+            (and
+              (call inc_private info)
+            (and
+              (eq (field info size_hi) (u32 0))
+            (and (le (u32 512) size) (le size (u32 1073741824)))))
+            (call ri_header fd size name)
+            empty)
+          (if
+            (and
+              (gt (call px_get header (u32 20)) (u32 0))
+              (call inc_same info (call io_stat fd)))
+            header
+            (let closed (call io_close fd) empty))))))))))
 
 (fn @fe4918008c246b57c177622859bb7675
   (label inc_names)
@@ -437,6 +428,7 @@
     (use io_peek @9ed62d0ca84338f693184f7616daa878)
     (use io_lookup @7acc1da08a0e94b417cc75db90458c14)
     (use inc_private @dcd84cdaf97626bdee377155ff16b177)
+    (use ri_size @a4adb06d5427d2145e7ffbedecafbde4)
     (use io_close @83e2a299af2cb9c3ea00f0f1c56d6e02)
     (let slot (call cache_slot dir (put project 0 112) false)
       (if (eq slot (u32 4294967295))
@@ -449,5 +441,7 @@
             (let info (call io_lookup slot (first name))
               (and
                 (call inc_private info)
-              (and (eq (field info size_hi) (u32 0)) (eq (field info size_lo) size)))))
+              (and
+                (eq (field info size_hi) (u32 0))
+                (eq (field info size_lo) (call ri_size size))))))
           (and (call io_close slot) present))))))))

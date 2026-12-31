@@ -76,7 +76,12 @@
               (and
                 (eq (second page) n)
                 (eq
-                  (first (call hist_replay dir project (first page) n 0 true (fill u8 8192 0)))
+                  (first
+                    (call hist_replay dir project
+                      (first page)
+                      n 0 true
+                      (fill u8 8192 0)
+                      (fill u8 8192 0)))
                   0))
               (next (add data (call au_rows n)))
               (stop (call hist_error project)))))))))

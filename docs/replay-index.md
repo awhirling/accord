@@ -4,10 +4,10 @@ The [history reader](../src/history.apace) has two independent ways to save work
 
 ## Accepting a prefix
 
-1. [Load the index](../src/resume-state.apace) for this installation, store and project. Check its file identity, contents and exact length. Check the project ID, every recorded loose dependency and both pack files, including whether a loose name could shadow a packed object.
+1. [Load the index](../src/resume-state.apace) for this installation, store and project. Check its file identity, header, checksum path and exact length. Check the project ID, every recorded loose dependency and both pack files, including whether a loose name could shadow a packed object.
 2. Walk the catalog from newest to oldest. A marker must match an ordered sequence of keys covering at least the indexed prefix. Separately match the checksum in the index to the exact row of its catalog page. The link to the previous page is part of that checksum. Two catalogs can share a head and disagree about unchanged receipts.
-3. Only [`inc_prefix`](../src/resume.apace) activates the loaded tables. It writes the checked header to scratch vector 5, row 0. Until then the count at byte 20 stays zero. An unsuccessful probe can leave data in memory, so never infer a hit from a table's length.
-4. Expand the remaining rows and start replay at the saved event count. Keep the original event positions when indexing the suffix. [Lookups](../src/resume-lookup.apace) search its buckets first, then the saved buckets. Decode an old event from its locator only when requested. A failed read must fail the operation, including a lookup for an event that might already have a receipt.
+3. Only [`inc_prefix`](../src/resume.apace) activates the index. It writes the checked header to scratch vector 5, row 0. Until then the count at byte 20 stays zero. An unsuccessful probe can leave data in memory, so never infer a hit from a table's length.
+4. Expand the remaining rows and start replay at the saved event count. Keep the original event positions when indexing the suffix. [Lookups](../src/resume-lookup.apace) search its buckets first, then the saved buckets. Decode an old event from its locator only when requested. An unreadable bucket or locator must never be interpreted as a missing receipt. A bad index page causes one retry without the index. A bad object still fails verification.
 
 When the [refresh interval](checkpoints.md#incremental-verification) expires, the reader skips step 3 and builds a longer index. The marker can still save transition checks. A full replay ignores both shortcuts.
 
@@ -23,9 +23,17 @@ These versions describe ordinary changes on a trusted local filesystem. They can
 
 ## Private file layout
 
-Each installation has its own cache directory. The index slot uses the project ID with a leading `p` in place of `@`, followed by the store device and inode. A writer creates `next`, closes it, computes its digest and publishes it under `0 h` followed by the hex digest. A missing or interrupted publication costs another replay. The digest detects damage. Cache permissions and the installation directory determine who can supply saved decisions.
+Each installation has its own cache directory. The index slot uses the project ID with a leading `p` in place of `@`, followed by the store device and inode. A writer creates `next`, writes the records described below and [appends checksums](../src/resume-pages.apace). After closing the file it publishes it under `0 h` followed by the hexadecimal root digest. A missing or interrupted publication costs another replay. Cache permissions and the installation directory determine who can supply saved decisions.
 
-On a cache hit, [`inc_file`](../src/resume-state.apace) reads the header first and bounds the counts against the exact file size before allocating table space. [`ri_vector`](../src/resume-index.apace) updates the digest from the same 512-byte records it stages. Only a matching digest, an exact end of file and an unchanged descriptor allow the header to reach the catalog check. A mismatch in the last record discards the whole result. Publication still checks the completed file before renaming it.
+### Checking a page
+
+Split the records into 4,096-byte pages. If there is more than one page, append the 32-byte SHA-256 digest of each page in order. Repeat on the appended bytes until one page remains. Hash that page to get the root. Each level can end with a short page. Hash exactly the bytes present, without padding the file. A single-page index needs no extra bytes. The 1 GiB limit allows at most three levels of checksums.
+
+[`ri_header`](../src/resume-pages.apace) reads the first page, derives the table lengths from bounded counts and checks the exact file size including every checksum level. It verifies the page against the filename before reserving table space. For any other page, [`ri_path`](../src/resume-pages.apace) compares the page digest with the corresponding entry in its parent, then checks the parent up to the same root. The descriptor stays open for this attempt, so replacement cannot mix two files.
+
+Scratch vector 15 holds verified records at their file row numbers. Vector 13 tracks which pages are present. Vector 14 keeps the most recent checksum page and its digest at each height. A [log](../src/resume-lookup.apace) checks the locator pages it needs before printing anything. This lets it recover from a damaged page without emitting partial or duplicate JSON. An unused page can stay damaged until a command needs it. A full check ignores this file.
+
+### Record layout
 
 Records are 512 bytes. Integers are little-endian 32-bit words. The first record contains the following fields.
 
@@ -40,20 +48,22 @@ Records are 512 bytes. Integers are little-endian 32-bit words. The first record
 | 225 | One to use file versions in place of pack digests |
 | 228 | Zero on disk. While recording, one enables tracking of loose reads. |
 | 256, 320 | Pack index and data file versions (60 bytes each) |
+| 384, 388, 392 | In memory only. Open index descriptor, total record bytes and first locator row |
+| 400, 468 | In memory only. Published filename and page failure flag |
 
 A version records the device, inode and size as low and high words, then the status change and modification times as seconds (low and high words) and nanoseconds. The last three words are the mode, link count and owner ID.
 
-[`ri_tables`](../src/resume-index.apace) writes the remaining records in this order. Keep [`inc_bytes`](../src/resume-state.apace) in sync with the table sizes.
+[`ri_tables`](../src/resume-index.apace) writes the remaining records in this order. Keep [`inc_bytes`](../src/resume-state.apace) in sync with the table sizes. `ri_size` adds the checksum levels for the file size limit and the existing-index check.
 
 | Table | Scratch vector while recording → restored | Items per record |
 | --- | --- | --- |
-| Event and revision bucket heads | 1 and 2 → 13 and 14 | 128 per table |
-| Lifetime IDs and their bucket heads | 8 and 9 → 8 and 9 | 16 IDs or 128 heads |
-| Event locators and chain links | Decoded events → 15 | 42 triples |
-| Loose dependency keys | 12 → remainder of 15 | Six 75-byte keys |
+| Event and revision bucket heads | 1 and 2 → 15 on demand | 128 per table |
+| Lifetime IDs and their bucket heads | 8 and 9 → 8 and 9 for new transitions | 16 IDs or 128 heads |
+| Event locators and chain links | Decoded events → 15 on demand | 42 triples |
+| Loose dependency keys | 12 → 15 before replay | Six 75-byte keys |
 
-A triple holds the object locator followed by the previous event and revision bucket links. Links are one-based, with zero ending a chain. Locators 1 through 16,777,216 identify pack rows. Subtract 16,777,217 from larger locators to get a zero-based loose key index. Loose references include non-event dependencies and can repeat.
+A triple holds the object locator followed by the previous event and revision bucket links. Links are one-based, with zero ending a chain. The high bit of a locator marks an unchanged receipt so a bounded log can count revisions before reading the objects. With that bit cleared, locators 1 through 16,777,216 identify pack rows. Subtract 16,777,217 from larger locators to get a zero-based loose key index. Loose references include non-event dependencies and can repeat.
 
 Before expanding the events, [`inc_prepare`](../src/resume-loose.apace) accounts for loose pages already seen and allows at most one distinct event per packed object. If even this lower bound exceeds 32,768 loose references, it disables recording. Dependencies read later can also exhaust the budget. In that case `inc_track` marks the count invalid so a partial index cannot be saved. Verification continues in both cases.
 
-[Replay tests](../tests/resume.sh) instrument event expansion independently of the public counters. [Packed history tests](../tests/packed-history.sh) cover sealed pages, loose objects and retries across compaction.
+[Page tests](../tests/index-pages.edit) exercise every checksum depth. [Read budgets](../tests/pack-reads.sh) check actual bytes and recovery after damage. [Replay tests](../tests/resume.sh) instrument event expansion independently of the public counters. [Packed history tests](../tests/packed-history.sh) cover sealed pages, loose objects and retries across compaction.

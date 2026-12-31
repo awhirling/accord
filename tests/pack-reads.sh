@@ -24,6 +24,7 @@ root=$(printf %s "$tmp/cache" | "$author" bytes 8192)
     echo ')'
 } | "$author" change "$source" > "$tmp/reader.apace"
 "$tools/apace-process" --canonical "$tmp/reader.apace" "$tmp/reader"
+tests=$(CDPATH= cd -P "$(dirname "$0")" && pwd)
 cd "$tmp"
 project=$("$ac" id)
 author_id=$("$ac" id)
@@ -34,7 +35,7 @@ data=db/objects/.pack-data
 # A traced command must return the same answer as the installed executable.
 # Count returned bytes, including the 16-byte header read before opening data.
 measure() {
-    ./reader "$@" > out 2> reads
+    "$tmp/reader" "$@" > out 2> reads
     cmp expected out
     od -An -v -tu4 reads | awk '
         NF%2 {exit 1}
@@ -146,3 +147,73 @@ test "$payload" -lt 8192
 measure verify-history db "$project" --full
 test "$payload" -ge 1048576
 echo 'Pack read budgets, newer loose saves, full checks, file replacement and byte fallback passed.'
+
+# The small index above fits on a single page. Use an older receipt and a
+# log crossing 2,047 unchanged saves to force reads far away from the head.
+mkdir paged
+cd paged
+. "$tests/packed-fixture.sh"
+mv db source-store
+mv packed db
+"$ac" verify-history db "$project" --full > expected
+measure verify-history db "$project" --full
+set -- "$tmp/cache/p${project#@}"-*/*
+test "$#" = 1 && test -s "$1" || exit 1
+index=$1
+cp "$index" good
+cache_size=$(wc -c < good)
+test "$cache_size" -gt 40960
+bounded() {
+    "$ac" "$@" > expected
+    measure "$@"
+    test "$other" -gt 0 && test "$other" -le "$budget" || {
+        echo "$1 read $other private bytes with a $budget byte budget." >&2
+        exit 1
+    }
+}
+budget=8192
+bounded head db "$project"
+echo "Paged head read $other of $cache_size private index bytes."
+bounded verify-history db "$project"
+bounded log db "$project" --limit 1
+bounded receipts db "$project" --limit 4
+budget=20480
+first_id=$(printf '@%032d' 1)
+bounded receipt db "$project" "$first_id"
+bounded resolve db "$project" "$root"
+bounded receipts db "$project" --before "$(printf '@%032d' 3)" --limit 2
+
+# A damaged, unused locator does not affect a head lookup. A longer log
+# needs this page. Recover before printing the opening bracket or any rows.
+# One header, two tables of 17 rows, no definitions and one ID bucket row.
+damage_row() {
+    printf '\377\377\377\377' | dd of="$index" bs=1 seek="$(($1 * 512))" conv=notrunc 2>/dev/null
+    if cmp -s good "$index"; then exit 1; fi
+}
+damage_row 36
+budget=8192
+bounded head db "$project"
+if cmp -s good "$index"; then exit 1; fi
+cp expected-log expected
+measure log db "$project" --limit 2
+cmp good "$index"
+damage_row 36
+"$ac" receipt db "$project" "$first_id" > expected
+measure receipt db "$project" "$first_id"
+cmp good "$index"
+
+# An exact retry may need a damaged ID bucket or event locator. Replaying
+# from the marker must find the original receipt without adding an event.
+for row in 35 36; do
+    damage_row "$row"
+    "$ac" receipt db "$project" "$first_id" > expected
+    measure checkpoint db "$project" "$empty" --parent none --author "$author" --event "$first_id"
+    cmp good "$index"
+done
+# The checksum page itself must also match the published root.
+dd if=/dev/zero of="$index" bs=1 count=32 seek="$((cache_size - 32))" conv=notrunc 2>/dev/null
+cp expected-head expected
+measure head db "$project"
+cmp good "$index"
+bounded verify-history db "$project"
+echo 'Paged verification, log, receipt, retry and checksum recovery passed.'
