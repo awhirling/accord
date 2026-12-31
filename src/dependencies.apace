@@ -96,13 +96,22 @@
     (use obj_copy_file @8a9d25e07da6a8d8ecd12224949ab55c)
     (use io_store @ec79091db87b52ea169b3533b0661ec8)
     (use rc_missing @e1d67f373d9d6b000b7a8b4281785abe)
-    (let slot (call hist_bucket (u32 8192) key (u32 0) true)
-    (let previous (first (call io_fetch (u32 3) slot))
-      (or
-        (call ac_eq previous key (u32 75))
-        (if (call obj_copy_file dir key n (u32 4294967295))
-          (call io_store (u32 3) slot key)
-          (let reported (call rc_missing key n) false)))))))
+    (let origin (call hist_bucket (u32 8192) key (u32 0) true)
+      (loop
+        (matched false)
+        (i (range (u32 4)))
+        (let slot (band (add origin i) (u32 8191))
+        (let saved (call io_fetch (u32 3) slot)
+        (let previous (first saved)
+          (if (call ac_eq previous key (u32 75))
+            (stop true)
+          (if (and (not (eq (at previous 0) 0)) (gt (u32 3) i))
+            (next matched)
+            (stop
+              (if (call obj_copy_file dir key n (u32 4294967295))
+                (or (not (eq (second saved) (u32 512))) (call io_store (u32 3) slot key))
+                (let reported (call rc_missing key n) false))))))))
+        (finish false)))))
 
 (fn @8012d7626d15b1aedb02b89046373e90
   (label dep_reset)

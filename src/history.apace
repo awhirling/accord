@@ -1287,7 +1287,7 @@
           (gt reused events)
           (not
             (and
-              (and (call hist_reset_ids) (or (eq reused (u32 0)) (call dep_reset)))
+              (and (call hist_reset_ids) (call dep_reset))
               (or (not need_index) (call hist_tables events)))))
         (pair 1 (fill u8 8192 0))
         (loop

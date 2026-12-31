@@ -50,3 +50,9 @@ The 34 graphs and file maps together needed 39,561 logical bytes and 7,948 bytes
 An Apple silicon run used a packed store with 12,553 objects and seven projects. One project alternated between two snapshots for 2,048 revisions. Across five timed pairs after warm-up, the median cached replay went from 274 ms with per-lookup opens to 217 ms with the [pack files held open](../src/pack-view.apace) for one replay. Full replay went from 290 to 237 ms. The equivalent loose history took 153 and 152 ms on a cached read.
 
 On the 21-event workload above, the cached packed check changed much less, from 231 to 227 ms. The reader still searches the index and reconstructs and checks the requested bytes. These measurements compare one machine and data set. They are not timing assertions for the test suite.
+
+## Whole repositories
+
+A local import took the 66 first-parent commits through [Apace 9f67a8a](https://github.com/awhirling/apace/tree/9f67a8a) and 28 through [Accord d7fa8cd](https://github.com/awhirling/accord/tree/d7fa8cd). Each commit became a checkpoint with the tracked files as ordinary files, preserving executable modes. This exercises long lists of unchanged files. The two projects shared a store with 1,358 objects covering 14,248,887 logical bytes. Ordinary writes used 10,579,193 bytes, and the verified packed copy used 7,332,060 bytes including its index.
+
+On Apple silicon, the cached check for Apace took a median of 4.14 seconds with a single location per file key and 1.51 seconds with four possible locations per key. For the packed copy the times were 4.82 and 2.02 seconds. These changes also included the bounded cache of verified pack bases. The smaller Accord project saw little difference on loose objects, 526 and 533 ms. Each pair ran four times in alternating order after warm-up while other tests were active. All returned the same heads and counts.
