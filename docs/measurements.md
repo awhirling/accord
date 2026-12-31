@@ -44,3 +44,9 @@ Times are medians of five runs after warm-up on the same Apple silicon host. The
 ## What to measure next
 
 The 34 graphs and file maps together needed 39,561 logical bytes and 7,948 bytes in the pack including index entries. A separate tree representation would add a second way to find and verify members. Measure larger, frequently edited indexes and the cost of comparing two snapshots before adding that complexity. For small projects, faster reconstruction of shared bases and fewer repeated file opens are more promising targets.
+
+## Keeping a pack open during replay
+
+An Apple silicon run used a packed store with 12,553 objects and seven projects. One project alternated between two snapshots for 2,048 revisions. Across five timed pairs after warm-up, the median cached replay went from 274 ms with per-lookup opens to 217 ms with the [pack files held open](../src/pack-view.apace) for one replay. Full replay went from 290 to 237 ms. The equivalent loose history took 153 and 152 ms on a cached read.
+
+On the 21-event workload above, the cached packed check changed much less, from 231 to 227 ms. The reader still searches the index and reconstructs and checks the requested bytes. These measurements compare one machine and data set. They are not timing assertions for the test suite.

@@ -138,6 +138,22 @@ for file in .pack-index .pack-data; do
     reject "$p"
     mv saved "$p/objects/$file"
 done
+# Exercise more projects than there are available pairs of pack handles.
+i=0
+while test "$i" -lt 16; do
+    save "$("$ac" id)" "$current" none
+    i=$((i+1))
+done
+(
+    ulimit -n 24
+    "$ac" compact db many
+    "$ac" projects many > first
+    "$ac" compact many repacked
+    "$ac" projects repacked > second
+    cmp first second
+    "$ac" verify-store repacked > report
+    grep -Fq '"projects":18}' report
+)
 # Damage a packed payload without changing the index or its extents.
 data=$p/objects/.pack-data
 chmod 600 "$data"

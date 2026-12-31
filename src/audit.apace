@@ -8,9 +8,11 @@
     (use au_report @da1ee6abbe8ce2a675edaec9e4024caf)
     (use obj_dir @25656f081addab67e8c823725993fb35)
     (use au_collect @d2dc1f87b55c6b734c7c0b7d054f985e)
+    (use pv_begin @e5d6018f34d0c8f1e9ba0d08939a9e06)
     (use au_objects @c0646151d5afb5f69f28e1e6e0321558)
     (use io_resize @f6900121f5f413f954c1c606a3b8f4d1)
     (use au_replay @ab3c74c6f88ee9c49ef843dc46251feb)
+    (use pv_end @ab00970fa25495fe7fdd0db03fd6d654)
     (use io_close @83e2a299af2cb9c3ea00f0f1c56d6e02)
     (let root (call io_arg (u32 2))
       (and
@@ -23,15 +25,17 @@
               (let counts (call au_collect dir)
               (let objects (first counts)
               (let projects (second counts)
+              (let handle (call pv_begin dir)
               (let checked (and (le objects (u32 16777216)) (call au_objects dir objects))
               (let replayed
                 (and
                   (call io_resize (u32 10) (u32 0))
                 (and checked (call au_replay dir projects)))
+              (let ended (call pv_end handle)
               (let released (call io_resize (u32 11) (u32 0))
                 (and
-                  (and (call io_close dir) released)
-                (and replayed (call au_report objects projects))))))))))))))))
+                  (and (call io_close dir) (and ended released))
+                (and replayed (call au_report objects projects))))))))))))))))))
 
 (fn @821a74bdefb0200a92d87b9e880ef1e9
   (label au_rows)
