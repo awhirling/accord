@@ -10,6 +10,7 @@
     (use io_arg @f4959dbe862690799e492d24ddb84d77)
     (use obj_regular @1293cfafeb771657b6e0b0b57938c934)
     (use io_cwd @85788beb5c5886e4e8c148c22133308d)
+    (use ac_error @4f118c3d2097e2cd9cfbba7da46be7f9)
     (use mf_stream @598582c8540881a03398f7ecf2bd64c6)
     (use io_read @d0ba587be94f1bb5f90afd343b944b87)
     (use io_close @83e2a299af2cb9c3ea00f0f1c56d6e02)
@@ -19,12 +20,23 @@
         (call obj_regular (call io_cwd) (first file))
         (u32 4294967295))
       (if (eq fd (u32 4294967295))
-        false
+        (call ac_error
+          (bytes 8192 "Could not open the inventory. Choose a readable regular file.\n"))
         (let good
           (and
             (call mf_stream fd objects projects boundary)
-            (eq (second (call io_read fd (u32 1))) (u32 0)))
-          (and (call io_close fd) good)))))))
+            (let extra (second (call io_read fd (u32 1)))
+              (if (eq extra (u32 0))
+                true
+              (if (eq extra (u32 1))
+                (call ac_error
+                  (bytes 8192 "The inventory has extra data after the last line.\n"))
+                (call ac_error
+                  (bytes 8192 "Could not finish reading the inventory.\n"))))))
+          (if (call io_close fd)
+            good
+            (call ac_error
+              (bytes 8192 "Could not close the inventory.\n")))))))))
 
 (fn @4c1beb975e1b7ec66da570a2df065f31
   (label mf_key)
@@ -52,17 +64,25 @@
     (and
       (call mf_line fd
         (bytes 8192 "accord-inventory 1\n")
-        (u32 19))
+        (u32 19)
+        (u32 1))
     (and
       (call mf_objects fd objects boundary)
     (and
-      (call mf_projects fd projects)
-      (call mf_line fd (bytes 8192 "end\n") (u32 4)))))))
+      (call mf_projects fd projects objects)
+      (call mf_line fd
+        (bytes 8192 "end\n")
+        (u32 4)
+        (add (add objects projects) (u32 2))))))))
 
 (fn @95ef958b06fe9111fe506546a7709d74
   (label mf_projects)
   (export)
-  (contract (in (fd u32) (count u32)) (out bool) (require (le count (u32 1024))) (ensure true))
+  (contract
+    (in (fd u32) (count u32) (objects u32))
+    (out bool)
+    (require (le count (u32 1024)))
+    (ensure true))
   (body
     (use io_fetch @f707ce0f848a4dc1fd1fd0cc072a4aaa)
     (use px_get @cfb8dbbdcf9565c352423a2a1a152d01)
@@ -89,7 +109,7 @@
               (j (range (add k (u32 1))))
               (next (put out_line (add (u32 34) j) (at image j)))
               (finish out_line))
-            (if (call mf_line fd line (add k (u32 35)))
+            (if (call mf_line fd line (add k (u32 35)) (add (add objects i) (u32 2)))
               (next (add block (call au_rows n)))
               (stop false))))))))))
       (finish true))))
@@ -161,7 +181,6 @@
   (body
     (use mf_stream @598582c8540881a03398f7ecf2bd64c6)
     (use mf_match @183921fa71cd36cb2cfee4590d9db3c4)
-    (use ac_error @4f118c3d2097e2cd9cfbba7da46be7f9)
     (use io_resize @f6900121f5f413f954c1c606a3b8f4d1)
     (use au_report @da1ee6abbe8ce2a675edaec9e4024caf)
     (let complete
@@ -172,12 +191,7 @@
           true
         (if (eq kind 1)
           (call mf_stream (u32 4294967295) objects projects boundary)
-        (if (call mf_match objects projects boundary)
-          true
-          (let warning
-            (call ac_error
-              (bytes 8192 "Cannot read the inventory or the store does not match it.\n"))
-            false))))))
+          (call mf_match objects projects boundary)))))
     (let free_rows (call io_resize (u32 10) (u32 0))
     (let free_images (call io_resize (u32 11) (u32 0))
       (and
@@ -188,7 +202,7 @@
   (label mf_line)
   (export)
   (contract
-    (in (fd u32) (data (array u8 8192)) (n u32))
+    (in (fd u32) (data (array u8 8192)) (n u32) (ordinal u32))
     (out bool)
     (require (le n (len data)))
     (ensure true))
@@ -196,10 +210,31 @@
     (use ev_emit @970154a42a4e290fe37763ef89dcd381)
     (use px_exact @97ee0ecbf0f030e18fc8d951d989b2f8)
     (use ac_eq @7f9b626c092baf6eb191e48bd42d95ba)
+    (use mf_difference @c616a05f80b0ee74cc50d6ab1b72ac7e)
     (if (eq fd (u32 4294967295))
       (call ev_emit data n)
       (let found (call px_exact fd n)
-        (and (eq (second found) n) (call ac_eq data (first found) n))))))
+        (or
+          (and (eq (second found) n) (call ac_eq data (first found) n))
+          (call mf_difference ordinal))))))
+
+(fn @c616a05f80b0ee74cc50d6ab1b72ac7e
+  (label mf_difference)
+  (export)
+  (contract (in (line u32)) (out bool) (require true) (ensure true))
+  (body
+    (use ac_len @e70ce6b80ebeb7bf542834e26edf0732)
+    (use ev_decimal @405676a94971a09bf21207ec9f2fc61a)
+    (use ev_size @de17ba36df98c1645464718f70ee2421)
+    (use ac_error @4f118c3d2097e2cd9cfbba7da46be7f9)
+    (let message
+      (bytes 8192 "Could not match the inventory at line ")
+    (let start (call ac_len message)
+    (let digits (call ev_decimal line)
+    (let count (call ev_size digits)
+    (let text
+      (loop (s message) (i (range count)) (next (put s (add start i) (at digits i))) (finish s))
+    (let end (add start count) (call ac_error (put (put text end 46) (add end (u32 1)) 10))))))))))
 
 (fn @fad8f7bc0fa7f00dfeae47ba91359fd8
   (label mf_objects)
@@ -229,7 +264,9 @@
           (if
             (and
               (eq (second row) (u32 512))
-            (and (le n (u32 74)) (call mf_line fd (put data n 10) (add n (u32 1)))))
+            (and
+              (le n (u32 74))
+              (call mf_line fd (put data n 10) (add n (u32 1)) (add i (u32 2)))))
             (next (if from_low (pair (add low (u32 1)) high) (pair low (add high (u32 1)))))
             (stop false))))))))))
         (finish true)))))

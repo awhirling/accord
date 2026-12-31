@@ -35,6 +35,7 @@ printf 'accord-inventory 1\nend\n' | cmp - empty.list
 reject db --manifest extra
 reject db --expect
 reject db --expect missing
+grep -Fq 'Could not open the inventory' err
 reject db --expect db
 ln -s empty.list symbolic
 reject db --expect symbolic
@@ -138,8 +139,18 @@ cmp known observed
 "$ac" verify-store db --expect known | cmp - expected
 sed '$d' known > short
 reject db --expect short
+grep -Fq "line $((count + 4))." err
+# Number the first mismatched line, including the header, objects, both
+# projects and terminator. Never echo bytes from the comparison file.
+for line in 1 2 7 "$((count + 1))" "$((count + 2))" "$((count + 3))" "$((count + 4))"; do
+    sed "${line}s/^/wrong-/" known > changed
+    reject db --expect changed
+    grep -Fq "line $line." err
+    if grep -Fq wrong- err; then exit 1; fi
+done
 { cat known; printf '\0'; } > extra
 reject db --expect extra
+grep -Fq 'extra data after the last line' err
 reject db --expect empty.list
 
 # An object or project can vanish without leaving a dangling reference.
