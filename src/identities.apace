@@ -225,20 +225,29 @@
     (ensure true))
   (body
     (use ac_len @e70ce6b80ebeb7bf542834e26edf0732)
+    (use dep_members @0fd6440310749a5f0bf5732db363528b)
+    (use hist_broken @4aba2c914841b3685077ad1a5faae7fb)
+    (use hist_identities @cf108bbbcac7f13aecb5f252588d5589)
     (use sn_program @131afc7ba995a0d4d403f16859e8d0ec)
     (use sn_read_known @80efb78c64853435b1121de3dc412157)
     (use ac_get @9cc677aa87ad5f5942c1a437bdd55c00)
-    (use hist_broken @4aba2c914841b3685077ad1a5faae7fb)
-    (use hist_identities @cf108bbbcac7f13aecb5f252588d5589)
     (let kn (call ac_len key)
-    (let program (call sn_program dir key kn)
-    (let verified (call sn_read_known dir key kn (first program) (second program))
-      (if (gt (call ac_get verified (u32 0)) (u32 1024))
-        (pair (call hist_broken 10) memo)
-        (call hist_identities ids
-          (first program)
-          (second program)
-          packet revisions code cached memo count)))))))
+      (if cached
+        (let members (call dep_members dir key kn)
+          (if (gt (second members) (u32 33792))
+            (pair (call hist_broken 10) memo)
+            (call hist_identities ids
+              (first members)
+              (second members)
+              packet revisions code true memo count)))
+        (let program (call sn_program dir key kn)
+        (let verified (call sn_read_known dir key kn (first program) (second program))
+          (if (gt (call ac_get verified (u32 0)) (u32 1024))
+            (pair (call hist_broken 10) memo)
+            (call hist_identities ids
+              (first program)
+              (second program)
+              packet revisions code false memo count))))))))
 
 (fn @bf47f4718b8ff4dec70f96f6df203c7c
   (label hist_id_mask)
@@ -291,14 +300,14 @@
         (or
           (gt n (len program))
         (or
-          (gt (u32 10) n)
+          (and (not cached) (gt (u32 10) n))
         (or
           (eq revisions (u32 4294967295))
         (or (eq count (u32 4294967295)) (eq ids (u32 4294967295))))))
         (pair (call hist_broken 10) memo)
         (let row (add (u32 1) (mul (band (at memo (u32 0)) (u32 15)) (u32 1026)))
           (loop
-            (s (pair ids (pair packet (pair (u32 10) memo))))
+            (s (pair ids (pair packet (pair (if cached (u32 0) (u32 10)) memo))))
             (i (range (u32 1025)))
             (let pos (first (second (second s)))
             (let byte (add (u32 827) (mul i (u32 2)))
@@ -319,11 +328,15 @@
                     (stop (pair (call hist_broken verdict) memo))))
               (if (or (eq i (u32 1024)) (gt (add pos (u32 2)) n))
                 (stop (pair (call hist_broken 10) memo))
-                (let kind (if (eq (at program (add pos (u32 1))) 102) 1 2)
-                (let start (add pos (if (eq kind 1) (u32 5) (u32 7)))
+                (let kind
+                  (if cached (at program pos) (if (eq (at program (add pos (u32 1))) 102) 1 2))
+                (let start (add pos (if cached (u32 1) (if (eq kind 1) (u32 5) (u32 7))))
                   (if (gt (add start (u32 32)) n)
                     (stop (pair (call hist_broken 10) memo))
-                    (let end (call hist_line program (add start (u32 32)) n)
+                    (let end
+                      (if cached
+                        (add start (u32 32))
+                        (call hist_line program (add start (u32 32)) n))
                       (if (gt end n)
                         (stop (pair (call hist_broken 10) memo))
                         (let item

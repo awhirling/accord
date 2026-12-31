@@ -1153,6 +1153,7 @@
   (body
     (use hist_events @432c94d18f86324dcef24ba2f86048d1)
     (use hist_reset_ids @365ba2ac9dc155578ceff7664014851d)
+    (use dep_reset @8012d7626d15b1aedb02b89046373e90)
     (use hist_tables @6314d889435a7e4ec72ea87df62a08ec)
     (use hist_event @66d654c8cf6bd51983169402815a0891)
     (use hist_cached @463969e924fba8468c5aa75361ec01ae)
@@ -1169,7 +1170,10 @@
       (if
         (or
           (gt reused events)
-          (not (and (call hist_reset_ids) (or (not need_index) (call hist_tables events)))))
+          (not
+            (and
+              (and (call hist_reset_ids) (or (eq reused (u32 0)) (call dep_reset)))
+              (or (not need_index) (call hist_tables events)))))
         (pair 1 (fill u8 8192 0))
         (loop
           (s (pair (pair (u32 0) (fill u32 16417 (u32 0))) (pair events (u32 0))))

@@ -72,7 +72,7 @@ Accord can reuse decisions for the initial sequence of events already verified b
 
 Both commands report `head`, `events`, `revisions`, `reused` and `replayed`. An unchanged save counts as one event and zero new revisions. The last two counts add up to `events`. Use `--full` to replay every transition from the root. A successful full replay can refresh the cache.
 
-**What gets reused?** Accord skips the transition decisions for the matching events. It still checks the catalog, event records, notes and snapshot dependencies, reconstructs source graphs and rebuilds the history of definition IDs. A damaged object can block a read even if the entire history was verified before. Verification time still grows with the size of the history.
+**What gets reused?** Accord skips the transition decisions for the matching events. It still verifies the catalog, events and notes. For a previously verified snapshot it follows the graph and file map directly, checking definition records, parts, verbatim sources and ordinary files by their exact keys. A single run can reuse a successful check of the same key. A new suffix or a proposed write also rebuilds the history of definition IDs. Full replay reconstructs and parses the sources again. A damaged object can block a read even if the entire history was verified before. Verification time still grows with the size of the history.
 
 Accord reads pages from newest to oldest, checks each event and note, then checks transitions from oldest to newest. A later revision in the same catalog cannot serve as a restore target.
 

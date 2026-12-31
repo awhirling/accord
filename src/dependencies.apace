@@ -1,0 +1,164 @@
+(fn @0a2af5d3aafa96432a3a5e2c47782da1
+  (label dep_parts)
+  (export)
+  (contract (in (dir u32) (data (array u8 8192)) (n u32)) (out u8) (require true) (ensure true))
+  (body
+    (use rc_fields @85c3a9889ad298a3ed8c819b307a4bbf)
+    (use ac_slice @a916201d98fd1fa1cd31c4e836642709)
+    (use dep_leaf @4da0aefb19528b010a7d76b901ed0213)
+    (let parts (call rc_fields data n)
+    (let count (at parts 8)
+      (if (not (or (eq count (u32 4)) (eq count (u32 2))))
+        0
+        (loop
+          (kind (if (eq count (u32 4)) 1 2))
+          (i (range count))
+          (let base (mul i (u32 2))
+          (let width (at parts (add base (u32 1)))
+          (let key (call ac_slice data (at parts base) width)
+            (if (call dep_leaf dir key width) (next kind) (stop 0)))))
+          (finish kind)))))))
+
+(fn @0fd6440310749a5f0bf5732db363528b
+  (label dep_members)
+  (export)
+  (contract
+    (in (dir u32) (key (array u8 8192)) (n u32))
+    (out (pair (array u8 1048576) u32))
+    (require true)
+    (ensure true))
+  (body
+    (use rc_map @00e9e37bb4d52b604cef9fef71cd2630)
+    (use dep_files @ea4dec92d394c9b03c28ca7efa5d6235)
+    (use rc_graph @b0db8757612543d94b19a62e6e7921a2)
+    (use dep_graph @1cfa88d643a0844bf348c9204a6da6a5)
+    (let map_bytes (call rc_map dir key n)
+      (if (not (call dep_files dir (first map_bytes) (second map_bytes)))
+        (pair (fill u8 1048576 0) (u32 4294967295))
+        (let graph (call rc_graph dir key n) (call dep_graph dir (first graph) (second graph)))))))
+
+(fn @1cfa88d643a0844bf348c9204a6da6a5
+  (label dep_graph)
+  (export)
+  (contract
+    (in (dir u32) (src (array u8 1048576)) (n u32))
+    (out (pair (array u8 1048576) u32))
+    (require true)
+    (ensure true))
+  (body
+    (use ac_big_key @4d6570345fb11531215898318252311e)
+    (use dep_definition @bb8c19dd0786e6bbad608ecdffa8646c)
+    (use ac_big_slice @cc7d741841c348e52cc650a73d705cea)
+    (let invalid (pair (fill u8 1048576 0) (u32 4294967295))
+      (if (or (gt n (len src)) (gt (u32 20) n))
+        invalid
+        (loop
+          (s (pair (fill u8 1048576 0) (u32 18)))
+          (i (range (u32 1025)))
+          (let p (second s)
+          (let used (mul i (u32 33))
+            (if (eq (add p (u32 2)) n)
+              (stop (pair (first s) used))
+            (if (or (eq i (u32 1024)) (gt (add p (u32 36)) n))
+              (stop invalid)
+              (let ref (add p (u32 36))
+              (let width (call ac_big_key src ref n)
+                (if (gt width (u32 74))
+                  (stop invalid)
+                  (let kind (call dep_definition dir (call ac_big_slice src ref width) width)
+                    (if (eq kind 0)
+                      (stop invalid)
+                      (next
+                        (pair
+                          (loop
+                            (data (put (first s) used kind))
+                            (j (range (u32 32)))
+                            (next
+                              (put data
+                                (add (add used (u32 1)) j)
+                                (at src (add (add p (u32 3)) j))))
+                            (finish data))
+                          (add (add ref width) (u32 1)))))))))))))
+          (finish invalid))))))
+
+(fn @4da0aefb19528b010a7d76b901ed0213
+  (label dep_leaf)
+  (export)
+  (contract
+    (in (dir u32) (key (array u8 8192)) (n u32))
+    (out bool)
+    (require (and (le (u32 67) n) (le n (u32 74))))
+    (ensure true))
+  (body
+    (use hist_bucket @13287ee5a8d589b60a768959beb28098)
+    (use io_fetch @f707ce0f848a4dc1fd1fd0cc072a4aaa)
+    (use ac_eq @7f9b626c092baf6eb191e48bd42d95ba)
+    (use obj_copy_file @8a9d25e07da6a8d8ecd12224949ab55c)
+    (use io_store @ec79091db87b52ea169b3533b0661ec8)
+    (use rc_missing @e1d67f373d9d6b000b7a8b4281785abe)
+    (let slot (call hist_bucket (u32 8192) key (u32 0) true)
+    (let previous (first (call io_fetch (u32 3) slot))
+      (or
+        (call ac_eq previous key (u32 75))
+        (if (call obj_copy_file dir key n (u32 4294967295))
+          (call io_store (u32 3) slot key)
+          (let reported (call rc_missing key n) false)))))))
+
+(fn @8012d7626d15b1aedb02b89046373e90
+  (label dep_reset)
+  (export)
+  (contract (in) (out bool) (require true) (ensure true))
+  (body
+    (use io_resize @f6900121f5f413f954c1c606a3b8f4d1)
+    (and
+      (and (call io_resize (u32 3) (u32 0)) (call io_resize (u32 4) (u32 0)))
+    (and (call io_resize (u32 3) (u32 8192)) (call io_resize (u32 4) (u32 4096))))))
+
+(fn @bb8c19dd0786e6bbad608ecdffa8646c
+  (label dep_definition)
+  (export)
+  (contract (in (dir u32) (key (array u8 8192)) (n u32)) (out u8) (require true) (ensure true))
+  (body
+    (use hist_bucket @13287ee5a8d589b60a768959beb28098)
+    (use io_fetch @f707ce0f848a4dc1fd1fd0cc072a4aaa)
+    (use ac_eq @7f9b626c092baf6eb191e48bd42d95ba)
+    (use rc_record @fea84b25c102740a64878682ac009d7e)
+    (use dep_parts @0a2af5d3aafa96432a3a5e2c47782da1)
+    (use io_store @ec79091db87b52ea169b3533b0661ec8)
+    (let slot (call hist_bucket (u32 4096) key (u32 0) true)
+    (let previous (first (call io_fetch (u32 4) slot))
+      (if (call ac_eq previous key (u32 75))
+        (at previous (u32 75))
+        (let data (call rc_record dir key n)
+        (let kind (call dep_parts dir (first data) (second data))
+          (if (and (gt kind 0) (call io_store (u32 4) slot (put key (u32 75) kind))) kind 0))))))))
+
+(fn @ea4dec92d394c9b03c28ca7efa5d6235
+  (label dep_files)
+  (export)
+  (contract
+    (in (dir u32) (src (array u8 1048576)) (n u32))
+    (out bool)
+    (require true)
+    (ensure true))
+  (body
+    (use ac_big_key @4d6570345fb11531215898318252311e)
+    (use dep_leaf @4da0aefb19528b010a7d76b901ed0213)
+    (use ac_big_slice @cc7d741841c348e52cc650a73d705cea)
+    (and
+      (and (le n (len src)) (le (u32 10) n))
+      (loop
+        (ok true)
+        (i (range (sub n (u32 9))))
+        (let p (add i (u32 9))
+        (let c (at src p)
+          (if (and (eq (at src (sub p (u32 1))) 32) (and (le 48 c) (le c 57)))
+            (let width (call ac_big_key src p n)
+              (if
+                (and
+                  (le width (u32 74))
+                  (call dep_leaf dir (call ac_big_slice src p width) width))
+                (next ok)
+                (stop false)))
+            (next ok))))
+        (finish ok)))))

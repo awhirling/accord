@@ -103,9 +103,8 @@
   (body
     (use hist_slot @392f24f0b97a6dcbb237315739eb55ee)
     (use hist_recent @689590d2cc2cb586de1d25e370313ceb)
-    (use sn_read @896bded8139bba86a175bb90a24401ea)
+    (use dep_members @0fd6440310749a5f0bf5732db363528b)
     (use ac_len @e70ce6b80ebeb7bf542834e26edf0732)
-    (use ac_get @9cc677aa87ad5f5942c1a437bdd55c00)
     (use hist_broken @4aba2c914841b3685077ad1a5faae7fb)
     (let ok (pair event (pair (u32 0) memo))
       (if (eq (at event (u32 486)) 1)
@@ -113,8 +112,8 @@
         (let key (call hist_slot event (u32 335))
           (if (gt (call hist_recent memo events index key) (u32 0))
             ok
-            (let verified (call sn_read dir key (call ac_len key))
-              (if (gt (call ac_get verified (u32 0)) (u32 1024))
+            (let verified (call dep_members dir key (call ac_len key))
+              (if (gt (second verified) (u32 33792))
                 (pair event (pair (call hist_broken 10) memo))
                 (let slot (at memo (u32 0))
                 (let row (add (u32 1) (mul slot (u32 1026)))

@@ -44,6 +44,8 @@ db=$scratch/store
 tree=$scratch/tree
 mkdir "$db" "$tree"
 cp "$3" "$tree/module"
+# Force a verbatim source reference in the file map.
+printf '\n' >> "$tree/module"
 printf 'asset\000\377' > "$tree/asset"
 printf 'first checkpoint\n' > "$scratch/note"
 author=$("$left" id)
@@ -181,9 +183,12 @@ report "$left" "$head" 4 2 4
 # Verify every dependency of the old source even when the latest tree is empty.
 note=$("$left" key "$scratch/note")
 asset=$("$left" key "$tree/asset")
+verbatim=$("$left" key "$tree/module")
+graph=$("$left" get "$db" "$source" | sed -n 's/^(snapshot 0 (graph \([^)]*\)).*/\1/p')
+[ -n "$graph" ] || exit 1
 part=$(printf '(label cell)\n' | "$left" key)
 cp "$catalog" "$scratch/baseline"
-for key in "$note" "$base" "$updated" "$part" "$asset"; do
+for key in "$note" "$base" "$updated" "$part" "$asset" "$verbatim" "$graph"; do
     object=$db/objects/$key
     cp -p "$object" "$scratch/backup"
     chmod 600 "$object"
