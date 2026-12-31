@@ -49,6 +49,7 @@ cmp readme.md "$store/recovered/readme.md"
 | `./accord diff STORE 'BEFORE' 'AFTER' [--json]` | Show which definitions and files changed between two snapshots. |
 | `./accord read STORE 'KEY' PATH` | Write one file's exact bytes to standard output. |
 | `./accord replace STORE 'KEY' PATH [FILE]` | Save a new snapshot with [one file changed](docs/snapshots.md#replace-one-file). Omit `FILE` to read standard input. |
+| `./accord apply-program STORE 'KEY' [PROGRAM]` | [Apply changed program parts](docs/snapshots.md#apply-a-program-across-source-files) to their original source files and print the new snapshot key. |
 | `./accord checkout STORE 'KEY' DEST` | Recover exact files and executable modes into a new directory. Its parent must exist. |
 | `./accord program STORE 'KEY'` | Emit one canonical program in definition ID order after verifying the whole snapshot. |
 

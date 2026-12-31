@@ -24,6 +24,7 @@ round_trip() {
     snap=$("$ac" snapshot "$store" "$work/tree" --source source)
     "$ac" program "$store" "$snap" > "$work/actual"
     cmp "$work/expected" "$work/actual"
+    test "$snap" = "$("$ac" apply-program "$store" "$snap" "$work/actual")"
     "$ac" checkout "$store" "$snap" "$work/tree-$i"
     cmp "$work/tree/source" "$work/tree-$i/source"
 }

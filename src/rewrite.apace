@@ -1,0 +1,482 @@
+(fn @228c5e59cb0b3ce1b0a778b1d5a788b6
+  (label rw_emit)
+  (export)
+  (contract
+    (in
+      (data (array u8 8388608))
+      (start u32)
+      (end u32)
+      (draft (array u8 2097152))
+      (edits (array @c9f17e2e0b98737d613fb7c300781cb1 4097)))
+    (out (pair (array u8 1048576) u32))
+    (require (and (le start end) (le end (len data))))
+    (ensure true))
+  (body
+    (loop
+      (s
+        (pair
+          (fill u8 1048576 0)
+          (make @6161e29f351cb582c9b9ffe8513856ab (pos start) (change (u32 0)) (copied (u32 0)))))
+      (i (range (u32 1048576)))
+      (let pos (field (second s) pos)
+      (let change (field (second s) change)
+      (let copied (field (second s) copied)
+      (let item (at edits change)
+        (if (eq pos end)
+          (stop (pair (first s) i))
+        (if (eq pos (field item start))
+          (let next_byte (add copied (u32 1))
+          (let final (eq next_byte (field item size))
+            (next
+              (pair
+                (put (first s) i (at draft (add (field item offset) copied)))
+                (make @6161e29f351cb582c9b9ffe8513856ab
+                  (pos (if final (field item after) pos))
+                  (change (if final (add change (u32 1)) change))
+                  (copied (if final (u32 0) next_byte)))))))
+          (next
+            (pair
+              (put (first s) i (at data pos))
+              (make @6161e29f351cb582c9b9ffe8513856ab
+                (pos (add pos (u32 1)))
+                (change change)
+                (copied (u32 0)))))))))))
+      (finish
+        (pair (first s) (if (eq (field (second s) pos) end) (u32 1048576) (u32 4294967295)))))))
+
+(fn @2d6163e64670f530dc720ff140d9085d
+  (label rw_save)
+  (export)
+  (contract
+    (in (dir u32) (updated (array u8 2097152)) (program (array u8 1048576)) (n u32))
+    (out bool)
+    (require (le n (len program)))
+    (ensure true))
+  (body
+    (use sn_build @432fe52245e52d46cdb70398b66e1f33)
+    (use ac_error @4f118c3d2097e2cd9cfbba7da46be7f9)
+    (use sn_program @131afc7ba995a0d4d403f16859e8d0ec)
+    (use ac_show_key @eaf5b149302f1c7b3ddeb37ec6d92491)
+    (let made (call sn_build dir updated true)
+      (if (gt (second made) (u32 74))
+        (call ac_error
+          (bytes 8192 "Could not build a snapshot with the changed parts.\n"))
+        (let result_code (call sn_program dir (first made) (second made))
+          (if
+            (and
+              (eq (second result_code) n)
+              (loop
+                (ok true)
+                (i (range n))
+                (if (eq (at (first result_code) i) (at program i)) (next ok) (stop false))
+                (finish ok)))
+            (call ac_show_key (first made) (second made))
+            (call ac_error
+              (bytes 8192 "The rebuilt program did not match the input.\n"))))))))
+
+(fn @2e65c76f291de92228b6005650cdfad7
+  (label rw_content)
+  (export)
+  (contract
+    (in
+      (data (array u8 8388608))
+      (start u32)
+      (n u32)
+      (source bool)
+      (base (array u8 2097152))
+      (left (array @c88e1535d9fa1c986ae84a1b16ee2ef4 1024))
+      (draft (array u8 2097152))
+      (right (array @c88e1535d9fa1c986ae84a1b16ee2ef4 1024))
+      (count u32))
+    (out (pair (array u8 1048576) u32))
+    (require
+      (and (le count (u32 1024)) (and (le n (u32 1048576)) (le start (sub (len data) n)))))
+    (ensure true))
+  (body
+    (use rw_plan @b564ec8c7b1ead17a237865cda82ba4c)
+    (use rw_emit @228c5e59cb0b3ce1b0a778b1d5a788b6)
+    (if source
+      (let end (add start n)
+      (let edits (call rw_plan data start end base left draft right count)
+        (if (gt (second edits) (u32 4096))
+          (pair (fill u8 1048576 0) (u32 4294967295))
+          (call rw_emit data start end draft (first edits)))))
+      (pair
+        (loop
+          (buf (fill u8 1048576 0))
+          (i (range n))
+          (next (put buf i (at data (add start i))))
+          (finish buf))
+        n))))
+
+(fn @32a97444621852784532f138e62f0e5b
+  (label rw_run)
+  (export)
+  (contract
+    (in (dir u32) (pack (array u8 2097152)) (code (array u8 1048576)) (used u32))
+    (out bool)
+    (require true)
+    (ensure true))
+  (body
+    (use sn_stream @79b9315d2213d39f9ac30cf267b168cf)
+    (use ac_error @4f118c3d2097e2cd9cfbba7da46be7f9)
+    (use rw_program @54db185af3311cdf1ff5c12b506a19ac)
+    (let raw (call sn_stream (u32 4) (u32 1048576))
+    (let n (second raw)
+      (if (or (gt (u32 10) n) (gt n (u32 1048576)))
+        (call ac_error
+          (bytes 8192 "Expected a program of at most 1 MiB.\n"))
+        (let program
+          (loop
+            (buf (fill u8 1048576 0))
+            (i (range n))
+            (next (put buf i (at (first raw) i)))
+            (finish buf))
+          (call rw_program dir pack code used program n)))))))
+
+(fn @435348a0e9583c5ae99947e9b427f763
+  (label rw_files)
+  (export)
+  (contract
+    (in
+      (pack (array u8 2097152))
+      (files u32)
+      (base (array u8 2097152))
+      (left (array @c88e1535d9fa1c986ae84a1b16ee2ef4 1024))
+      (draft (array u8 2097152))
+      (right (array @c88e1535d9fa1c986ae84a1b16ee2ef4 1024))
+      (count u32))
+    (out (array u8 2097152))
+    (require (and (le files (u32 1024)) (le count (u32 1024))))
+    (ensure true))
+  (body
+    (use ac_path @1d157ab8f6e3e9abd91e96d66b0d3d32)
+    (use ac_field @df321006f73e69e380b6568af2514dbc)
+    (use rw_content @2e65c76f291de92228b6005650cdfad7)
+    (use rc_reject @a70e55b99b7548106f0529156dbd24ec)
+    (use rc_insert @53d2af1609975ee3f8c12b7624b56465)
+    (let data
+      (loop
+        (v (fill u8 8388608 0))
+        (i (range (len pack)))
+        (next (put v i (at pack i)))
+        (finish v))
+      (loop
+        (s (pair (fill u8 2097152 0) (u32 20484)))
+        (i (range files))
+        (let start (second s)
+        (let path (call ac_path pack i)
+        (let pn (call ac_field pack i (u32 1))
+        (let kind (call ac_field pack i (u32 4))
+        (let bytes
+          (call rw_content data
+            (call ac_field pack i (u32 2))
+            (call ac_field pack i (u32 3))
+            (eq kind (u32 3))
+            base left draft right count)
+        (let n (second bytes)
+          (if (or (gt n (u32 1048576)) (gt (add pn n) (sub (len pack) start)))
+            (stop (call rc_reject))
+            (next
+              (pair
+                (call rc_insert (first s) i start path pn (first bytes) (u32 0) n kind)
+                (add start (add pn n)))))))))))
+        (finish (first s))))))
+
+(fn @54db185af3311cdf1ff5c12b506a19ac
+  (label rw_program)
+  (export)
+  (contract
+    (in
+      (dir u32)
+      (pack (array u8 2097152))
+      (code (array u8 1048576))
+      (used u32)
+      (program (array u8 1048576))
+      (n u32))
+    (out bool)
+    (require
+      (and
+        (and (le (u32 10) n) (le n (len program)))
+      (and (le (u32 10) used) (le used (len code)))))
+    (ensure true))
+  (body
+    (use project @6ac3bdea7a9f18867a1afbc533cc621a)
+    (use ac_error @4f118c3d2097e2cd9cfbba7da46be7f9)
+    (use sb_index @7c75cd4a7aed136181810f14aa1cce76)
+    (use rw_match @e9773e8ab682f9810d9f95480b0b1034)
+    (use rw_exact @ded2701d14052d37babf5852c7263714)
+    (use rw_files @435348a0e9583c5ae99947e9b427f763)
+    (use ac_get @9cc677aa87ad5f5942c1a437bdd55c00)
+    (use rw_save @2d6163e64670f530dc720ff140d9085d)
+    (let before (call project (put code (sub used (u32 1)) 0) used)
+    (let after (call project (put program (sub n (u32 1)) 0) n)
+      (if (or (not (eq (first before) 0)) (not (eq (first after) 0)))
+        (call ac_error
+          (bytes 8192 "Expected a complete canonical Apace program.\n"))
+        (let base (first (second before))
+        (let draft (first (second after))
+        (let left (call sb_index base (second (second before)))
+        (let right (call sb_index draft (second (second after)))
+        (let count (second left)
+          (if
+            (not
+              (and
+                (and (le count (u32 1024)) (eq count (second right)))
+                (call rw_match base (first left) draft (first right) count)))
+            (call ac_error
+              (bytes 8192 "Keep the same definition IDs and kinds in canonical order.\n"))
+            (let raw
+              (loop
+                (buf (fill u8 2097152 0))
+                (i (range n))
+                (next (put buf i (at program i)))
+                (finish buf))
+              (if (not (call rw_exact raw n draft (first right) count))
+                (call ac_error
+                  (bytes 8192 "Use the canonical program produced by apace-author canon.\n"))
+                (let updated
+                  (call rw_files pack
+                    (call ac_get pack (u32 0))
+                    base
+                    (first left)
+                    draft
+                    (first right)
+                    count)
+                  (call rw_save dir updated program n)))))))))))))))
+
+(type @6161e29f351cb582c9b9ffe8513856ab
+  (label rw_output)
+  (shape (record (pos u32) (change u32) (copied u32))))
+
+(fn @74cc0d87e40fc89d9f8f985abb4b92c8
+  (label rw_blank)
+  (export)
+  (contract (in) (out @c9f17e2e0b98737d613fb7c300781cb1) (require true) (ensure true))
+  (body
+    (make @c9f17e2e0b98737d613fb7c300781cb1
+      (start (u32 0))
+      (after (u32 0))
+      (offset (u32 0))
+      (size (u32 0)))))
+
+(fn @9686e3c1949c06474914add6dcb5f7a2
+  (label rw_changed)
+  (export)
+  (contract
+    (in
+      (base (array u8 2097152))
+      (a @c88e1535d9fa1c986ae84a1b16ee2ef4)
+      (draft (array u8 2097152))
+      (b @c88e1535d9fa1c986ae84a1b16ee2ef4)
+      (part u32)
+      (pos u32)
+      (end u32))
+    (out @c9f17e2e0b98737d613fb7c300781cb1)
+    (require (le part (u32 3)))
+    (ensure true))
+  (body
+    (use sb_part_pos @dfed73d14718ce7b442ea81a8a5b5379)
+    (use rw_blank @74cc0d87e40fc89d9f8f985abb4b92c8)
+    (let p (call sb_part_pos a part)
+    (let q (call sb_part_pos b part)
+    (let following (add part (u32 1))
+    (let n (sub (call sb_part_pos b following) q)
+    (let prior (sub (call sb_part_pos a following) p)
+      (if
+        (or
+          (eq n (u32 0))
+          (and
+            (eq prior n)
+            (loop
+              (ok true)
+              (i (range n))
+              (if (eq (at base (add p i)) (at draft (add q i))) (next ok) (stop false))
+              (finish ok))))
+        (call rw_blank)
+        (make @c9f17e2e0b98737d613fb7c300781cb1
+          (start pos)
+          (after end)
+          (offset q)
+          (size (sub n (u32 1))))))))))))
+
+(type @b1a9bac3ffdd2d6075f2962f577cfb8c
+  (label rw_cursor)
+  (shape (record (pos u32) (member u32) (part u32) (changes u32))))
+
+(fn @b564ec8c7b1ead17a237865cda82ba4c
+  (label rw_plan)
+  (export)
+  (contract
+    (in
+      (data (array u8 8388608))
+      (start u32)
+      (end u32)
+      (base (array u8 2097152))
+      (left (array @c88e1535d9fa1c986ae84a1b16ee2ef4 1024))
+      (draft (array u8 2097152))
+      (right (array @c88e1535d9fa1c986ae84a1b16ee2ef4 1024))
+      (count u32))
+    (out (pair (array @c9f17e2e0b98737d613fb7c300781cb1 4097) u32))
+    (require (and (le count (u32 1024)) (and (le start end) (le end (len data)))))
+    (ensure true))
+  (body
+    (use rw_blank @74cc0d87e40fc89d9f8f985abb4b92c8)
+    (use part_end @1551448e535c2752ed55e96fff1a534f)
+    (use rw_changed @9686e3c1949c06474914add6dcb5f7a2)
+    (use rw_find @e473be826f7bb8b1a389838ffccd321a)
+    (loop
+      (s
+        (pair
+          (fill @c9f17e2e0b98737d613fb7c300781cb1 4097 (call rw_blank))
+          (make @b1a9bac3ffdd2d6075f2962f577cfb8c
+            (pos start)
+            (member count)
+            (part (u32 0))
+            (changes (u32 0)))))
+      (step (range (sub end start)))
+      (let pos (field (second s) pos)
+      (let member (field (second s) member)
+      (let part (field (second s) part)
+      (let changes (field (second s) changes)
+        (if (eq pos end)
+          (stop (pair (first s) changes))
+          (let c (at data pos)
+            (if (and (eq c 40) (gt count member))
+              (if (or (gt part (u32 3)) (eq changes (u32 4096)))
+                (stop (pair (first s) (u32 4294967295)))
+                (let after (call part_end data pos end)
+                (let item
+                  (call rw_changed base (at left member) draft (at right member) part pos after)
+                (let save (gt (field item size) (u32 0))
+                  (next
+                    (pair
+                      (put (first s) changes item)
+                      (make @b1a9bac3ffdd2d6075f2962f577cfb8c
+                        (pos after)
+                        (member member)
+                        (part (add part (u32 1)))
+                        (changes (if save (add changes (u32 1)) changes)))))))))
+            (if (eq c 64)
+              (if (gt (u32 33) (sub end pos))
+                (stop (pair (first s) (u32 4294967295)))
+                (let found (call rw_find data pos base left count)
+                  (if (eq found count)
+                    (stop (pair (first s) (u32 4294967295)))
+                    (next
+                      (pair
+                        (first s)
+                        (make @b1a9bac3ffdd2d6075f2962f577cfb8c
+                          (pos (add pos (u32 33)))
+                          (member found)
+                          (part (u32 0))
+                          (changes changes)))))))
+              (next
+                (pair
+                  (first s)
+                  (make @b1a9bac3ffdd2d6075f2962f577cfb8c
+                    (pos (add pos (u32 1)))
+                    (member (if (eq c 41) count member))
+                    (part part)
+                    (changes changes))))))))))))
+      (finish (pair (first s) (field (second s) changes))))))
+
+(type @c9f17e2e0b98737d613fb7c300781cb1
+  (label rw_change)
+  (shape (record (start u32) (after u32) (offset u32) (size u32))))
+
+(fn @ded2701d14052d37babf5852c7263714
+  (label rw_exact)
+  (export)
+  (contract
+    (in
+      (raw (array u8 2097152))
+      (n u32)
+      (draft (array u8 2097152))
+      (members (array @c88e1535d9fa1c986ae84a1b16ee2ef4 1024))
+      (count u32))
+    (out bool)
+    (require (and (le count (u32 1024)) (and (le (u32 10) n) (le n (len raw)))))
+    (ensure true))
+  (body
+    (use sb_matches @8c61c0df64e4e75173fbaa77aa781039)
+    (let header
+      (bytes 8192 "(apace 0)\n")
+      (and
+        (loop
+          (ok true)
+          (j (range (u32 10)))
+          (if (eq (at raw j) (at header j)) (next ok) (stop false))
+          (finish ok))
+        (loop
+          (pos (u32 10))
+          (i (range count))
+          (let item (at members i)
+          (let size (sub (sub (field item end) (field item start)) (u32 1))
+            (if (and (le size (sub n pos)) (call sb_matches raw pos draft item size))
+              (next (add pos size))
+              (stop false))))
+          (finish (eq pos n)))))))
+
+(fn @e473be826f7bb8b1a389838ffccd321a
+  (label rw_find)
+  (export)
+  (contract
+    (in
+      (data (array u8 8388608))
+      (pos u32)
+      (defs (array u8 2097152))
+      (members (array @c88e1535d9fa1c986ae84a1b16ee2ef4 1024))
+      (count u32))
+    (out u32)
+    (require (and (le pos (sub (len data) (u32 33))) (le count (u32 1024))))
+    (ensure (le result count)))
+  (body
+    (loop
+      (absent count)
+      (i (range count))
+      (let offset (field (at members i) id)
+        (if
+          (loop
+            (ok true)
+            (j (range (u32 33)))
+            (if (eq (at data (add pos j)) (at defs (add offset j))) (next ok) (stop false))
+            (finish ok))
+          (stop i)
+          (next absent)))
+      (finish absent))))
+
+(fn @e9773e8ab682f9810d9f95480b0b1034
+  (label rw_match)
+  (export)
+  (contract
+    (in
+      (base (array u8 2097152))
+      (left (array @c88e1535d9fa1c986ae84a1b16ee2ef4 1024))
+      (draft (array u8 2097152))
+      (right (array @c88e1535d9fa1c986ae84a1b16ee2ef4 1024))
+      (count u32))
+    (out bool)
+    (require (le count (u32 1024)))
+    (ensure true))
+  (body
+    (loop
+      (ok true)
+      (i (range count))
+      (let a (at left i)
+      (let b (at right i)
+        (if
+          (and
+            (eq
+              (at base (add (field a start) (u32 1)))
+              (at draft (add (field b start) (u32 1))))
+            (loop
+              (exact true)
+              (j (range (u32 33)))
+              (if (eq (at base (add (field a id) j)) (at draft (add (field b id) j)))
+                (next exact)
+                (stop false))
+              (finish exact)))
+          (next ok)
+          (stop false))))
+      (finish ok))))

@@ -111,6 +111,36 @@
                       (at pack (add (add start old) (sub i n))))))
                 (finish buf))))))))))))
 
+(fn @79b9315d2213d39f9ac30cf267b168cf
+  (label sn_stream)
+  (export)
+  (contract
+    (in (index u32) (limit u32))
+    (out (pair (array u8 16777292) u32))
+    (require (le limit (u32 16777216)))
+    (ensure true))
+  (body
+    (use io_argc @81c81d065365ea955a4a48b2085ec960)
+    (use io_arg @f4959dbe862690799e492d24ddb84d77)
+    (use ac_matches @077ce591a3e161aa2a6b4d9f0048fb31)
+    (use obj_regular @1293cfafeb771657b6e0b0b57938c934)
+    (use io_cwd @85788beb5c5886e4e8c148c22133308d)
+    (use wd_input @d815a5ca583680257bd7232a2d908e3b)
+    (let name
+      (if (gt (call io_argc) index)
+        (call io_arg index)
+        (pair (bytes 8192 "-") (u32 1)))
+    (let standard (call ac_matches (first name) (second name) (bytes 8192 "-"))
+    (let fd
+      (if standard
+        (u32 0)
+      (if (gt (second name) (u32 8191))
+        (u32 4294967295)
+        (call obj_regular (call io_cwd) (first name))))
+      (if (eq fd (u32 4294967295))
+        (pair (fill u8 16777292 0) (u32 4294967295))
+        (call wd_input fd (not standard) limit)))))))
+
 (fn @8ae36743eb63f8ccbeefbe43bf73e858
   (label sn_index)
   (export)
@@ -201,33 +231,14 @@
     (require (and (gt count index) (le count (u32 1024))))
     (ensure true))
   (body
-    (use io_argc @81c81d065365ea955a4a48b2085ec960)
-    (use io_arg @f4959dbe862690799e492d24ddb84d77)
-    (use ac_matches @077ce591a3e161aa2a6b4d9f0048fb31)
     (use ac_field @df321006f73e69e380b6568af2514dbc)
-    (use obj_regular @1293cfafeb771657b6e0b0b57938c934)
-    (use io_cwd @85788beb5c5886e4e8c148c22133308d)
+    (use sn_stream @79b9315d2213d39f9ac30cf267b168cf)
     (use ac_error @4f118c3d2097e2cd9cfbba7da46be7f9)
-    (use wd_input @d815a5ca583680257bd7232a2d908e3b)
     (use sn_replace @1d886ecbc05aff9c1c0c5d1acc034da7)
-    (let name
-      (if (eq (call io_argc) (u32 6))
-        (call io_arg (u32 5))
-        (pair (bytes 8192 "-") (u32 1)))
-    (let standard (call ac_matches (first name) (second name) (bytes 8192 "-"))
     (let source (eq (call ac_field pack index (u32 4)) (u32 3))
     (let limit (if source (u32 1048576) (u32 16777216))
-    (let fd
-      (if standard
-        (u32 0)
-      (if (gt (second name) (u32 8191))
-        (u32 4294967295)
-        (call obj_regular (call io_cwd) (first name))))
-      (if (eq fd (u32 4294967295))
+    (let raw (call sn_stream (u32 5) limit)
+      (if (gt (second raw) limit)
         (call ac_error
-          (bytes 8192 "Could not open the replacement file.\n"))
-        (let raw (call wd_input fd (not standard) limit)
-          (if (gt (second raw) limit)
-            (call ac_error
-              (bytes 8192 "Could not read the replacement within the file size limit.\n"))
-            (call sn_replace dir pack count index source (first raw) (second raw))))))))))))
+          (bytes 8192 "Could not read the replacement within the file size limit.\n"))
+        (call sn_replace dir pack count index source (first raw) (second raw))))))))

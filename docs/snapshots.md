@@ -45,6 +45,21 @@ The path must match an existing file exactly. Supply a regular file, omit the la
 
 Accord checks the original snapshot before reading the replacement. It checks the project limits and parses all managed sources together. An edit that breaks a binding cannot produce a snapshot. Compile and verify the candidate separately before [saving a checkpoint](checkpoints.md).
 
+## Apply a program across source files
+
+An Apace tool can work with one complete program even when the project splits it across files. Export the program with `accord program` and prepare a draft with the same definition IDs and kinds. To put the edited parts back into their original files, run the following with `apace-author` on your path.
+
+```sh
+set -eu
+apace-author canon draft.apace > "$store/edited"
+candidate=$(./accord apply-program "$store" "$snapshot" "$store/edited")
+./accord diff "$store" "$snapshot" "$candidate"
+```
+
+`apply-program` accepts canonical input from a file or standard input. Use `-` or omit the final argument for standard input. Each changed label, export, contract, body or record shape replaces just that part, in canonical form. All text outside those parts stays byte-for-byte the same, including spacing, quoted bytes, definition order and source file boundaries. Ordinary files keep their bytes and modes. An unchanged program returns the original key.
+
+The [implementation](../src/rewrite.apace) checks IDs and kinds, rebuilds the candidate and compares the exported program to the entire input before returning a key. It never advances a checkpoint. As with `snapshot`, structural checks do not establish types or behavior. For a new definition, a removal or a move, use `snapshot` to specify the intended file layout.
+
 ## Comparison
 
 `./accord diff STORE 'BEFORE' 'AFTER'` verifies the complete snapshots before printing anything. It works offline with only the object store and the two keys. Identical keys still require a valid snapshot. A successful comparison exits with status zero, including when it finds changes. An invalid input fails with a diagnostic and no report.

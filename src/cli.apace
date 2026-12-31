@@ -86,6 +86,7 @@
     (use ac_diff @05fe1b55db73893334fa9a44326e45e3)
     (use sn_program @131afc7ba995a0d4d403f16859e8d0ec)
     (use sn_read_known @80efb78c64853435b1121de3dc412157)
+    (use rw_run @32a97444621852784532f138e62f0e5b)
     (use ac_print_program @e23574b38e66b61fe1facdc72c73892b)
     (use sn_entry @bb17b3d6ab2276be067b1fd51a3b612e)
     (use fs_checkout @8c794b94ee6ef6ae56cf2afa4558a7d8)
@@ -116,6 +117,8 @@
           (let pack (call sn_read_known dir arg n (first code) (second code))
             (and
               (le (call ac_get pack (u32 0)) (u32 1024))
+              (if (eq mode 13)
+                (call rw_run dir pack (first code) (second code))
               (if (eq mode 2)
                 (call ac_show_key arg n)
               (if (eq mode 3)
@@ -125,7 +128,7 @@
                     (le (second dest) (u32 8191))
                     (if (or (eq mode 11) (eq mode 12))
                       (call sn_entry dir pack (first dest) (second dest) (eq mode 12))
-                      (call fs_checkout dir (first dest) pack))))))))))))))
+                      (call fs_checkout dir (first dest) pack)))))))))))))))
 
 (fn @6c6f81ca0d4afc61ed0e67fc2d09d9ff
   (label ac_mode)
@@ -134,6 +137,12 @@
   (body
     (use ac_matches @077ce591a3e161aa2a6b4d9f0048fb31)
     (use mf_mode @997b7f7761e84eb87051b1ecd766e767)
+    (if
+      (and
+        (or (eq argc (u32 4)) (eq argc (u32 5)))
+        (call ac_matches op n
+          (bytes 8192 "apply-program")))
+      13
     (if
       (and
         (or (eq argc (u32 5)) (eq argc (u32 6)))
@@ -199,7 +208,7 @@
         (eq argc (u32 3))
         (call ac_matches op n
           (bytes 8192 "projects")))
-      7 0))))))))))))))
+      7 0)))))))))))))))
 
 (fn @78e1ce901dcec37731515cde078684a0
   (label ac_id_command)
@@ -232,10 +241,16 @@
   (contract (in) (out u8) (require true) (ensure true))
   (body
     (use ac_error @4f118c3d2097e2cd9cfbba7da46be7f9)
-    (let warning
+    (let objects
       (call ac_error
-        (bytes 8192 "Usage: accord COMMAND [ARGUMENTS]\nObjects: key put get verify verify-store usage compact\nProjects: snapshot verify-snapshot program checkout read replace diff\nHistory: projects id checkpoint restore head log resolve receipt verify-history\n"))
-      2)))
+        (bytes 8192 "Usage: accord COMMAND [ARGUMENTS]\nObjects: key put get verify verify-store usage compact\n"))
+    (let projects
+      (call ac_error
+        (bytes 8192 "Projects: snapshot verify-snapshot program checkout read replace apply-program diff\n"))
+    (let history
+      (call ac_error
+        (bytes 8192 "History: projects id checkpoint restore head log resolve receipt verify-history\n"))
+      2)))))
 
 (fn @90f07b311ce51149ddb64542e61cb921
   (label ac_file_command)
