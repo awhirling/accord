@@ -1,0 +1,107 @@
+(fn @12330d4fb897a11ef44b3d954cc586a6
+  (label mb_store)
+  (export)
+  (contract
+    (in (ordinal u32) (depth u8) (data (array u8 1048576)) (n u32))
+    (out bool)
+    (require (and (le n (u32 131072)) (le n (len data))))
+    (ensure true))
+  (body
+    (use mb_slot @6cfde8a53d7bfc463f7d1ad7ca0fa042)
+    (use mb_position @9be414a5e4f4abc538a018ae86b02f77)
+    (use io_poke @a3e54f61521b92ebe2563caf3dd9cca5)
+    (use io_store @ec79091db87b52ea169b3533b0661ec8)
+    (use ac_big_slice @cc7d741841c348e52cc650a73d705cea)
+    (let slot (call mb_slot ordinal (le n (u32 512)))
+    (let start (call mb_position slot)
+      (and
+        (call io_poke (u32 7) slot (u32 0) (u32 0))
+      (and
+        (loop
+          (ok true)
+          (j (range (div (add n (u32 511)) (u32 512))))
+          (if
+            (call io_store
+              (u32 6)
+              (add start j)
+              (call ac_big_slice data (mul j (u32 512)) (u32 512)))
+            (next ok)
+            (stop false))
+          (finish ok))
+      (and
+        (call io_poke (u32 7) slot (u32 1) (convert u32 depth))
+      (and (call io_poke (u32 7) slot (u32 2) n) (call io_poke (u32 7) slot (u32 0) ordinal)))))))))
+
+(fn @329c0b7329992bba00bf7b74163c96de
+  (label mb_load)
+  (export)
+  (contract
+    (in (ordinal u32) (n u32))
+    (out (pair (array u8 1048576) u32))
+    (require (and (le n (u32 131072)) (le n (u32 1048576))))
+    (ensure true))
+  (body
+    (use mb_position @9be414a5e4f4abc538a018ae86b02f77)
+    (use mb_slot @6cfde8a53d7bfc463f7d1ad7ca0fa042)
+    (use io_fetch @f707ce0f848a4dc1fd1fd0cc072a4aaa)
+    (use pk_failed @1c81a9d923b08f79cfd457d17f54fc56)
+    (let start (call mb_position (call mb_slot ordinal (le n (u32 512))))
+      (loop
+        (data (fill u8 1048576 0))
+        (j (range (div (add n (u32 511)) (u32 512))))
+        (let block (call io_fetch (u32 6) (add start j))
+        (let offset (mul j (u32 512))
+        (let left (sub n offset)
+          (if (eq (second block) (u32 512))
+            (next
+              (loop
+                (acc data)
+                (k (range (if (le left (u32 512)) left (u32 512))))
+                (next (put acc (add offset k) (at (first block) k)))
+                (finish acc)))
+            (stop (call pk_failed))))))
+        (finish (pair data n))))))
+
+(fn @6cfde8a53d7bfc463f7d1ad7ca0fa042
+  (label mb_slot)
+  (export)
+  (contract
+    (in (ordinal u32) (small bool))
+    (out u32)
+    (require true)
+    (ensure (gt (u32 272) result)))
+  (body (if small (band ordinal (u32 255)) (add (u32 256) (band ordinal (u32 15))))))
+
+(fn @9be414a5e4f4abc538a018ae86b02f77
+  (label mb_position)
+  (export)
+  (contract (in (slot u32)) (out u32) (require (gt (u32 272) slot)) (ensure true))
+  (body (if (gt (u32 256) slot) slot (shl (sub slot (u32 255)) (u32 8)))))
+
+(fn @d3a783e77a9cd75ff4b645062b744024
+  (label mb_packed)
+  (export)
+  (contract
+    (in (fd u32) (ordinal u32) (depth u8) (scratch (array u8 8192)))
+    (out u32)
+    (require true)
+    (ensure true))
+  (body
+    (use io_peek_with @3459cdd13283927124eea1ef51ed8293)
+    (use mb_slot @6cfde8a53d7bfc463f7d1ad7ca0fa042)
+    (if
+      (or
+        (eq ordinal (u32 0))
+        (not (eq (call io_peek_with (u32 5) (u32 0) (u32 2) scratch) fd)))
+      (u32 4294967295)
+      (loop
+        (miss (u32 4294967295))
+        (i (range (u32 2)))
+        (let slot (call mb_slot ordinal (eq i (u32 0)))
+          (if
+            (and
+              (eq (call io_peek_with (u32 7) slot (u32 0) scratch) ordinal)
+              (eq (call io_peek_with (u32 7) slot (u32 1) scratch) (convert u32 depth)))
+            (stop (call io_peek_with (u32 7) slot (u32 2) scratch))
+            (next miss)))
+        (finish miss)))))

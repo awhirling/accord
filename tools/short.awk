@@ -19,6 +19,8 @@ BEGIN {
     short["ad_file"] = "@f18cea2d4eca4bf7a35e6663b31e850f"
     short["ad_decode"] = "@529a9dcd65354ff79592bf89d2d2a972"
     short["ad_matches"] = "@f2e6452014ce4ec984a0c0c93e61dbe7"
+    short["mb_store"] = "@12f8258fba8a104ea21e5b4ee3a1ea3f"
+    short["mb_load"] = "@c1025ffca1f80bc8a902d890116f5631"
     # Reuse short text, slice and object-key helpers.
     bind["@f36ab4ce7b0f0a963bf7c8e7026ed1a4"] = "@a89e9e341471354c73295f5c60013026"
     bind["@cc7d741841c348e52cc650a73d705cea"] = "@a916201d98fd1fa1cd31c4e836642709"

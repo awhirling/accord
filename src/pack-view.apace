@@ -7,7 +7,10 @@
     (use io_close @83e2a299af2cb9c3ea00f0f1c56d6e02)
     (if (eq (first handle) (u32 4294967295))
       true
-      (let cleared (call io_resize (u32 5) (u32 0))
+      (let cleared
+        (and
+          (call io_resize (u32 5) (u32 0))
+        (and (call io_resize (u32 6) (u32 0)) (call io_resize (u32 7) (u32 0))))
       (let index_ok (call io_close (first handle))
       (let data_ok (or (eq (second handle) (u32 4294967295)) (call io_close (second handle)))
         (and cleared (and index_ok data_ok))))))))
@@ -38,7 +41,9 @@
             (and
               (not (eq fd (u32 4294967295)))
             (and
-              (call io_resize (u32 5) (u32 1))
+              (and
+                (call io_resize (u32 5) (u32 1))
+              (and (call io_resize (u32 6) (u32 4352)) (call io_resize (u32 7) (u32 272))))
             (and
               (call io_poke (u32 5) (u32 0) (u32 1) idx)
             (and

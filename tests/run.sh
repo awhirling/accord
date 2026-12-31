@@ -169,11 +169,12 @@ tools/compile.sh "$tools" "$tmp/two"
         echo '(apace 0)'
         cat "$tools/lib/library.apace" src/pack-delta.apace
     } > "$tmp/codec.apace"
-    for probe in identities delta key-parts; do
+    for probe in identities delta key-parts base-cache; do
         program=$tmp/all.apace
         entry=hist_binding_slot
         if [ "$probe" = delta ]; then program=$tmp/codec.apace; entry=pd_encode; fi
         if [ "$probe" = key-parts ]; then entry=fs_key_length; fi
+        if [ "$probe" = base-cache ]; then entry=mb_packed; fi
         "$author" focus "$program" "$entry" > "$tmp/slot"
         {
             printf '(change %s\n' "$(awk 'NR == 1 {print $2}' "$tmp/slot")"
@@ -184,6 +185,7 @@ tools/compile.sh "$tools" "$tmp/two"
         "$tmp/$probe"
     done
     echo 'All 16,777,217 file sizes and 256 character encodings passed.'
+    echo 'Base cache boundaries, collisions and descriptor isolation passed.'
     echo 'Bounded copy and insert deltas and malformed stream checks passed.'
     echo '1,048,577 lifetime IDs, collisions, retirement and project reset passed.'
 )
