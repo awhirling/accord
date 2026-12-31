@@ -24,7 +24,7 @@ The [Apace CLI](../src/cli.apace) handles arguments and dispatches the object co
 | `usage` | Report object counts and file lengths, including the data and index of a pack. |
 | `compact` | Build an independent copy and verify its objects and published histories before publication. |
 
-The [build](../tools/store.sh) specializes the same Apace definitions for smaller buffers so that a short record can be checked without filling a 16 MiB buffer. Only the object bytes enter the digest. The buffer size and the command that selected the bytes have no effect on the result.
+The [object worker](../store.apace) takes a read-only view of the bytes to check. The same code handles small records and objects up to 16 MiB. Only the selected bytes enter the digest.
 
 ## Automatic differences
 

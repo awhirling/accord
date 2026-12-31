@@ -477,7 +477,7 @@
     (use ct_start @24fffe9010a2b7efbcc03f521eea8e61)
     (use ct_entries @3369001abc3d63fc363b6872fd5722cb)
     (use ac_big_key @4d6570345fb11531215898318252311e)
-    (use store_large_key_for @a95cb8718890930252ccf1886a847893)
+    (use key_for @fd9648dd74340eb3b918e4a68e36558d)
     (let start (call ct_start project image n)
       (if (or (gt start n) (gt n (len image)))
         (u32 0)
@@ -486,7 +486,7 @@
             (u32 0)
             (let h (call ac_big_key image (u32 0) n)
             (let p (add h (u32 1))
-            (let actual (call store_large_key_for image p (sub n p))
+            (let actual (call key_for (view image p (sub n p)))
               (if
                 (and
                   (eq (second actual) h)

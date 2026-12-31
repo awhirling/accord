@@ -12,18 +12,18 @@ case ${1:-}:$# in
 esac
 if [ "$#" = 2 ] && [ "$1" = --tools ] && [ -n "$2" ]; then
     case $2 in /*) tools=$2/lib/process ;; *) tools=$PWD/$2/lib/process ;; esac
-    if [ ! -x "$tools/apace-process" ] || [ ! -f "$tools/b" ] || [ ! -x "$tools/b" ]; then
-        echo 'Pass the tools directory printed by Apace’s apps/build.sh.' >&2
+    if [ ! -x "$tools/apace-process" ] || [ ! -f "$tools/c" ] || [ ! -x "$tools/c" ]; then
+        echo 'Pass the tools directory printed by Apace’s apps/build.py.' >&2
         exit 2
     fi
 elif [ "$#" -ge 1 ] && [ "$#" -le 2 ] && [ -f "$1" ] && [ -x "$1" ]; then
     apace=${2:-"$here/../apace"}
-    if [ ! -x "$apace/compiler/process/build.sh" ]; then
-        echo 'Pass an Apace checkout with compiler/process/build.sh as the second argument.' >&2
+    if [ ! -x "$apace/compiler/process/build.py" ]; then
+        echo 'Pass an Apace checkout with compiler/process/build.py as the second argument.' >&2
         exit 2
     fi
 else
-    echo "Usage: $0 PATH_TO_COMPILER_B [APACE_CHECKOUT] | --tools DIRECTORY | --source | --readable | --author COMMAND ..." >&2
+    echo "Usage: $0 PATH_TO_COMPILER_C [APACE_CHECKOUT] | --tools DIRECTORY | --source | --readable | --author COMMAND ..." >&2
     exit 2
 fi
 out=$here/.build
@@ -33,12 +33,11 @@ release=$(mktemp -d "$out/build.XXXXXXXX")
 trap 'rm -rf "$release"' EXIT
 trap 'exit 1' HUP INT TERM
 if [ "$1" = --tools ]; then
-    # Keep the process compiler and its ordinary B together. Do not copy
-    # the author installation or any of the issuer's task records.
+    # Keep the two C compilers together. Leave the author installation
+    # and the issuer's task records in place.
     cp -R "$tools" "$release/target"
 else
-    "$apace/compiler/process/build.sh" "$1" "$release/target"
-    cp "$1" "$release/target/b"
+    "$apace/compiler/process/build.py" "$1" "$release/target"
 fi
 "$here/tools/compile.sh" "$release/target" "$release/app"
 ln -s "${release##*/}/app/accord" "$release/current"

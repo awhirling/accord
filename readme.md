@@ -6,23 +6,23 @@ Accord is a local version control system under development for [Apace](https://g
 
 ## Build
 
-All commands run in one Apace program. Use a trusted checkout of [Apace `47a1705`](https://github.com/awhirling/apace/tree/47a1705ccebb1306aa34ec8f4eac1907b77c7233247e9822ea4035a9e985bf39) or a compatible newer version and a native compiler B for [Apple silicon](https://github.com/awhirling/apace/blob/main/compiler/macos/readme.md#first-build-with-docker) or [Linux x86-64](https://github.com/awhirling/apace/blob/main/compiler/readme.md#rebuild-from-source). Apace's [process target](https://github.com/awhirling/apace/blob/main/compiler/process/readme.md) uses Apple's command line tools on macOS, or a native assembler and linker through `cc` with glibc on Linux.
+All commands run in one Apace program. Use [Apace compiler C2](https://github.com/awhirling/apace/blob/main/compiler/c/readme.md#build-and-use-c2) for Apple silicon or Linux x86-64. The [process target](https://github.com/awhirling/apace/blob/main/compiler/process/readme.md) uses Apple's command line tools on macOS, or a native assembler and linker through `cc` with glibc on Linux.
 
-If you have a [portable Apace installation](https://github.com/awhirling/apace/tree/47a1705ccebb1306aa34ec8f4eac1907b77c7233247e9822ea4035a9e985bf39#use-apace-in-another-project), pass the directory printed by `apps/build.sh`. You can then build and test Accord without an Apace checkout.
+With a [portable Apace installation](https://github.com/awhirling/apace#use-apace-in-another-project), pass the directory printed by `apps/build.py`. You can build and test Accord without an Apace checkout.
 
 ```sh
 ./build.sh --tools "$HOME/apace-tools"
 ./tests/run.sh
 ```
 
-If you built `apace-author` in a sibling Apace checkout, you can use its copy of compiler B directly.
+If you built `apace-author` in a sibling Apace checkout, you can use its copy of C2 directly.
 
 ```sh
 ./build.sh ../apace/apps/author/.build/compiler
 ./tests/run.sh
 ```
 
-Otherwise run `./build.sh PATH_TO_COMPILER_B PATH_TO_APACE_CHECKOUT`. The second argument defaults to `../apace`. The [launcher](accord) runs `.build/accord`. The executable needs no compiler, other Accord programs, Git, network or Apace checkout at runtime. Rebuild after moving the installation so its [private cache](docs/checkpoints.md#incremental-verification) uses the new location.
+Otherwise run `./build.sh PATH_TO_COMPILER_C PATH_TO_APACE_CHECKOUT`. The second argument defaults to `../apace`. The [launcher](accord) runs `.build/accord`. The executable needs no compiler, other Accord programs, Git, network or Apace checkout at runtime. Rebuild after moving the installation so its [private cache](docs/checkpoints.md#incremental-verification) uses the new location.
 
 **Start with a disposable local store.** For a store created by an earlier build, [check a copy first](#using-an-existing-store).
 

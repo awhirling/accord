@@ -263,11 +263,11 @@
     (ensure true))
   (body
     (use obj_key_text @f50c1b74b4695d942a65ef65cabd43f9)
-    (use store_large_key_for @a95cb8718890930252ccf1886a847893)
+    (use key_for @fd9648dd74340eb3b918e4a68e36558d)
     (use obj_equal @4822ca10a412c465e25388a2646aeb88)
     (and
       (le n (len data))
-      (let actual (call obj_key_text (call store_large_key_for data (u32 0) n))
+      (let actual (call obj_key_text (call key_for (view data (u32 0) n)))
         (and (eq kn (second actual)) (call obj_equal (first actual) key kn))))))
 
 (fn @b0acc33d28eef8bd65135168aca3e331
@@ -345,7 +345,7 @@
     (ensure true))
   (body
     (use obj_key_text @f50c1b74b4695d942a65ef65cabd43f9)
-    (use store_large_key_for @a95cb8718890930252ccf1886a847893)
+    (use key_for @fd9648dd74340eb3b918e4a68e36558d)
     (use obj_equal @4822ca10a412c465e25388a2646aeb88)
     (use ad_header @b0acc33d28eef8bd65135168aca3e331)
     (use ac_big_slice @cc7d741841c348e52cc650a73d705cea)
@@ -358,7 +358,7 @@
         (and (gt size (u32 83)) (le size (len frame)))
       (and
         (and (le (u32 256) n) (le (add size (u32 16)) n))
-        (let key (call obj_key_text (call store_large_key_for (first base) (u32 0) bn))
+        (let key (call obj_key_text (call key_for (view (first base) (u32 0) bn)))
           (call obj_equal
             (call ad_header (first key) (second key))
             (call ac_big_slice frame (u32 0) (u32 83))

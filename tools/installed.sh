@@ -8,5 +8,5 @@ case $link in
         tools=$base/${link%/app/accord}/target
         if [ -x "$tools/apace-process" ]; then printf '%s\n' "$tools"; exit 0; fi ;;
 esac
-echo 'Build Accord first with ./build.sh --tools DIRECTORY or ./build.sh PATH_TO_COMPILER_B [APACE_CHECKOUT]' >&2
+echo 'Build Accord first with ./build.sh --tools DIRECTORY or ./build.sh PATH_TO_COMPILER_C [APACE_CHECKOUT]' >&2
 exit 1

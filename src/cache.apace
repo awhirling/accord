@@ -233,7 +233,7 @@
   (body
     (use ac_size @7427fb4637827b1d2f5e5a8a644ccfdf)
     (use cache_payload @79f719fbae6d19e21ccbd885c09f8abf)
-    (use store_large_key_for @a95cb8718890930252ccf1886a847893)
+    (use key_for @fd9648dd74340eb3b918e4a68e36558d)
     (use obj_widen @a9304ae97291531c25d07d0a7f56b2ff)
     (use ac_eq @7f9b626c092baf6eb191e48bd42d95ba)
     (use cache_count @e1e3f302630478de88f21fb124f63919)
@@ -249,7 +249,7 @@
             (let actual
               (if (eq size prefix)
                 key
-                (let digest (call store_large_key_for payload p prefix)
+                (let digest (call key_for (view payload p prefix))
                   (pair (call obj_widen (first digest) (second digest)) (second digest))))
               (if (and (eq m (second actual)) (call ac_eq marker (first actual) m))
                 (call cache_count payload (add p prefix))

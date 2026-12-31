@@ -87,12 +87,12 @@
     (ensure true))
   (body
     (use constants @ca40af2d3490776e6d68578ea71497e8)
-    (use store_short_schedule @22b9fbc149ca97fcd42bffe5bc1c41e2)
+    (use schedule @0143af22b398b63bb96239935ec7abe0)
     (use compress @cce2370f49ba32ea37e07f872ada24a2)
     (let k (call constants)
       (loop
         (state digest)
         (i (range blocks))
-        (let w (call store_short_schedule data (u32 0) (len data) (len data) (mul i (u32 64)))
+        (let w (call schedule (view data (u32 0) (len data)) (len data) (mul i (u32 64)))
           (next (call compress state w k)))
         (finish state)))))

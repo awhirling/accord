@@ -116,7 +116,7 @@
     (use pk_slice @3d11d92b84d9415ced23295e2f825d47)
     (use pd_decode @e589a6f5bfdb2633c8377b321e106bef)
     (use obj_key_text @f50c1b74b4695d942a65ef65cabd43f9)
-    (use store_large_key_for @a95cb8718890930252ccf1886a847893)
+    (use key_for @fd9648dd74340eb3b918e4a68e36558d)
     (use ac_eq @7f9b626c092baf6eb191e48bd42d95ba)
     (let size (call ac_size row (call ac_len row))
     (let stored (call px_get row (u32 76))
@@ -133,7 +133,7 @@
                 (and
                   (eq (second value) size)
                   (let actual
-                    (call obj_key_text (call store_large_key_for (first value) (u32 0) size))
+                    (call obj_key_text (call key_for (view (first value) (u32 0) size)))
                     (call ac_eq (first actual) row (u32 75))))
                 value
                 (call pk_failed))))))))))

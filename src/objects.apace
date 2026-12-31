@@ -50,14 +50,8 @@
   (export)
   (contract (in (key (array u8 8192)) (n u32)) (out bool) (require true) (ensure true))
   (body
-    (use store_short_valid_key @d494e4f9df178768ba690c7b7af45cca)
-    (and
-      (and (le (u32 67) n) (le n (u32 74)))
-      (loop
-        (bytes (fill u8 76 0))
-        (i (range n))
-        (next (put bytes (add i (u32 2)) (at key i)))
-        (finish (call store_short_valid_key bytes n))))))
+    (use valid_key @00f33baf1798017faffb271285555ae1)
+    (and (and (le (u32 67) n) (le n (u32 74))) (call valid_key (view key (u32 0) n)))))
 
 (fn @1293cfafeb771657b6e0b0b57938c934
   (label obj_regular)
@@ -574,16 +568,14 @@
   (body
     (use obj_narrow @3922a6c8295302f21a14753b3053c15b)
     (use obj_save @247e40799a9381e6803820a6d05e2112)
-    (use obj_key @f4c6803b5f5e86c17905eb57a8648391)
     (use obj_key_text @f50c1b74b4695d942a65ef65cabd43f9)
-    (use store_large_key_for @a95cb8718890930252ccf1886a847893)
+    (use key_for @fd9648dd74340eb3b918e4a68e36558d)
     (use obj_publish_large @54c3c9ff39f6a79237886f9dc75e9987)
     (if (gt n (len data))
       (pair (fill u8 8192 0) (u32 4294967295))
-    (if (le n (u32 8192))
-      (let short (call obj_narrow data n)
-        (if save (call obj_save dir (first short) n) (call obj_key (first short) n)))
-      (let key (call obj_key_text (call store_large_key_for data (u32 0) n))
+    (if (and save (le n (u32 8192)))
+      (let short (call obj_narrow data n) (call obj_save dir (first short) n))
+      (let key (call obj_key_text (call key_for (view data (u32 0) n)))
         (if (or (not save) (call obj_publish_large dir (first key) data n))
           key
           (pair (fill u8 8192 0) (u32 4294967295))))))))
@@ -830,7 +822,7 @@
   (body
     (use obj_key_text @f50c1b74b4695d942a65ef65cabd43f9)
     (use key_for @fd9648dd74340eb3b918e4a68e36558d)
-    (call obj_key_text (call key_for data (u32 0) n))))
+    (call obj_key_text (call key_for (view data (u32 0) n)))))
 
 (fn @e5b0373b973119a842f436c3e40cae3f
   (label object_cli)
@@ -972,10 +964,10 @@
     (ensure true))
   (body
     (use obj_key_text @f50c1b74b4695d942a65ef65cabd43f9)
-    (use store_short_key_for @6465e3730a692dfbf7ab885badf936c9)
+    (use key_for @fd9648dd74340eb3b918e4a68e36558d)
     (if (gt n (len data))
       (pair (fill u8 8192 0) (u32 4294967295))
-      (call obj_key_text (call store_short_key_for data (u32 0) n)))))
+      (call obj_key_text (call key_for (view data (u32 0) n))))))
 
 (fn @f50c1b74b4695d942a65ef65cabd43f9
   (label obj_key_text)

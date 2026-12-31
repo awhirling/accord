@@ -284,7 +284,7 @@ sh tests/projects.sh .build/accord "$tmp/all.apace" "$tools"
 # is installed with the application.
 mkdir "$tmp/stream"
 cp "$tools/lib/author" "$tmp/stream/author"
-cp "$tools/b" "$tmp/stream/compiler"
+cp "$tools/c" "$tmp/stream/compiler"
 (
     export APACE_AUTHOR_BUILD="$tmp/stream"
     author=$tools/lib/apace-author
@@ -292,6 +292,16 @@ cp "$tools/b" "$tmp/stream/compiler"
     "$author" build history.apace "$tmp/stream/history"
 )
 sh tests/decisions.sh "$tmp/stream"
+# The worker borrows just the object or key, excluding the command
+# header and (for verification) the key immediately before the object.
+printf 'K\000abc' | "$tmp/stream/store" > "$tmp/reply"
+printf '%s' "$abc" | cmp - "$tmp/reply"
+printf 'L\103%s' "$abc" | "$tmp/stream/store" > "$tmp/reply"
+printf '%s' "$abc" | cmp - "$tmp/reply"
+printf 'V\103%sabc' "$abc" | "$tmp/stream/store" > "$tmp/reply"
+printf '%s' "$abc" | cmp - "$tmp/reply"
+if printf 'V\103%sabd' "$abc" | "$tmp/stream/store" > "$tmp/reply"; then exit 1; fi
+test ! -s "$tmp/reply"
 # Exercise the Apace batch reader directly at its row limit.
 empty_key=$(./accord key </dev/null)
 printf '\000\000\000\000\103%s' "$empty_key" > "$tmp/row"

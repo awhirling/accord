@@ -21,10 +21,9 @@ BEGIN {
     short["ad_matches"] = "@f2e6452014ce4ec984a0c0c93e61dbe7"
     short["mb_store"] = "@12f8258fba8a104ea21e5b4ee3a1ea3f"
     short["mb_load"] = "@c1025ffca1f80bc8a902d890116f5631"
-    # Reuse short text, slice and object-key helpers.
+    # Reuse short text and slice helpers.
     bind["@f36ab4ce7b0f0a963bf7c8e7026ed1a4"] = "@a89e9e341471354c73295f5c60013026"
     bind["@cc7d741841c348e52cc650a73d705cea"] = "@a916201d98fd1fa1cd31c4e836642709"
-    bind["@a95cb8718890930252ccf1886a847893"] = "@6465e3730a692dfbf7ab885badf936c9"
 }
 {
     name = substr($4, 1, length($4)-1)

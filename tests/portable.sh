@@ -55,8 +55,13 @@ test ! -e rejected
 "$build" --source > actual
 cmp expected actual
 
-# Fail during compilation after copying the tools, then retry from a
-# complete kit. Neither failure may publish a new executable.
+# A kit without the stream compiler cannot run the standalone tests.
+mv moved/lib/process/c compiler-c
+if "$build" --tools moved > output 2> error; then exit 1; fi
+test "$(readlink standalone/.build/accord)" = "$link"
+mv compiler-c moved/lib/process/c
+
+# A failed rebuild after copying the tools must also preserve the release.
 mv moved/lib/process/lib/compiler compiler
 for source in "test kit" moved; do
     if "$build" --tools "$source" > output 2> error; then exit 1; fi

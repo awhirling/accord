@@ -33,7 +33,7 @@ done
 {
     printf '(apace 0)\n'
     cat "$tools/lib/library.apace"
-    "$here/store.sh" "$work/store"
+    sed '1d;s/(export run)/(export)/' "$work/store"
     # Use Apace's byte-literal reader at the graph reader's 1 MiB capacity.
     # The source offset mapper is only needed by interactive authoring tools.
     sed '
