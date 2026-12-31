@@ -31,13 +31,13 @@
     (ensure true))
   (body
     (use ac_key @77ee7ccec5815f8484c115b0350816ef)
-    (use obj_load_large @9230684c6b469b6b3cf0422f3bbcf658)
+    (use obj_payload @cff3289b67fcb7e35fe2345d9e092fef)
     (use rc_big_clean @c26dcea96148d5c6df191408d65d0849)
     (use rc_missing @e1d67f373d9d6b000b7a8b4281785abe)
     (let invalid (pair (fill u8 1048576 0) (u32 4294967295))
       (if (or (gt n (u32 74)) (not (eq n (call ac_key key (u32 0) n))))
         invalid
-        (let fetched (call obj_load_large dir key n)
+        (let fetched (call obj_payload dir key n)
           (if (call rc_big_clean (first fetched) (second fetched))
             fetched
             (let reported (call rc_missing key n) invalid)))))))

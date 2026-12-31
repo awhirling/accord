@@ -120,7 +120,7 @@ Accord automatically stores differences when a similar object is available and t
 ./accord usage ./packed-copy
 ```
 
-`usage` reports object file sizes, including the pack index. Filesystem allocation, catalogs and private metadata are separate. `compact` builds and verifies a complete, independently writable copy at a new path outside the source. It keeps all revisions, unchanged receipts, standalone snapshots and independent objects. The original stays in place. This can help when many small objects each occupy an entire filesystem block. See [storage details](docs/objects.md#packed-copies) for limits and recovery.
+`usage` reports object file sizes, including the pack index. Filesystem allocation, catalogs and private metadata are separate. `compact` builds and verifies a complete, independently writable copy at a new path outside the source. It keeps all revisions, unchanged receipts, standalone snapshots and independent objects. The original stays in place. This can help when many small objects each occupy an entire filesystem block. See [storage details](docs/objects.md#packed-copies) for limits and recovery, or [measure space and replay time](docs/measurements.md) on a disposable store.
 
 ## Backups and recovery
 

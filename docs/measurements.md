@@ -1,0 +1,46 @@
+# Measuring Accord storage and replay
+
+Run the [local benchmark](../tests/measure.sh) after building Accord.
+
+```sh
+./tests/measure.sh .build/accord
+```
+
+The script builds a temporary store, changes one label in a program with 32 definitions across 32 revisions and keeps 32 ordinary files unchanged. It creates a packed copy, checks the head, prints `usage` for each store and times three pairs of full and cached checks. Read each pair of `real` times in that order. It verifies the cache counts and removes its scratch data. The script requires an installation with a working private verification cache.
+
+An Apple silicon run stored 191,492 logical bytes in 87,170 object bytes on ordinary writes. The packed copy used 72,304 payload bytes and a 14,408-byte index. Most of the space benefit of packing this project came from replacing hundreds of separate files with two files. File sizes alone miss that effect. The median warm check took about 90 ms on the original and 100 ms on the copy. Workload, available memory, filesystem and CPU affect these results.
+
+## Where the bytes go
+
+A second experiment used 16 versions of [Accord’s object worker](../store.apace) split into three source files. Each revision changed the batch bound and 16 bytes of a 64 KiB binary file. Four unchanged saves and a restore brought the history to 21 events, each with a note. A standalone file snapshot and six unrelated 16 KiB objects had no published head.
+
+The table groups the original logical bytes by content. The last column includes the index entry for each object. The 16-byte pack header appears only in the total.
+
+| Content | Objects | Logical bytes | Automatic writes | Packed bytes |
+|---|---:|---:|---:|---:|
+| Binary file versions | 16 | 1,048,576 | 69,764 | 69,067 |
+| Verbatim source | 18 | 115,340 | 14,163 | 11,678 |
+| Independent objects | 6 | 98,304 | 98,304 | 98,640 |
+| Graphs | 17 | 24,084 | 3,953 | 3,660 |
+| Definition parts | 59 | 21,215 | 12,268 | 12,278 |
+| File maps | 17 | 15,477 | 4,584 | 4,288 |
+| Definitions | 29 | 9,565 | 9,013 | 6,045 |
+| Revisions | 17 | 6,656 | 5,425 | 4,735 |
+| Snapshots | 17 | 2,888 | 2,888 | 3,382 |
+| Unchanged receipts | 4 | 1,568 | 1,341 | 1,264 |
+| Notes | 21 | 700 | 700 | 1,447 |
+| **Total** | **221** | **1,344,373** | **222,403** | **216,500** |
+
+For the same keys, the sum of allocated regular-file blocks on APFS, including catalogs and hints, fell from 2,031,616 bytes with whole objects to 1,089,536 with automatic differences and 225,280 in the packed copy. Allocation here means `st_blocks × 512` per regular file. It excludes directory blocks and does not measure shared extents. Localized changes to the binary file account for much of the saving. Unrelated files may gain little or even cost slightly more in a pack.
+
+| Same 21 events | Full replay | Warm verification |
+|---|---:|---:|
+| Whole objects | 262 ms | 98 ms |
+| Automatic differences | 345 ms | 166 ms |
+| Packed copy | 458 ms | 230 ms |
+
+Times are medians of five runs after warm-up on the same Apple silicon host. The order of the three stores rotated between trials. In this case repeated reconstruction costs time. All 221 objects were recovered and compared, and the checks included 16 checkouts, the standalone snapshot, full replay, 21 receipts and three exact retries.
+
+## What to measure next
+
+The 34 graphs and file maps together needed 39,561 logical bytes and 7,948 bytes in the pack including index entries. A separate tree representation would add a second way to find and verify members. Measure larger, frequently edited indexes and the cost of comparing two snapshots before adding that complexity. For small projects, faster reconstruction of shared bases and fewer repeated file opens are more promising targets.

@@ -878,6 +878,31 @@
                   (pair (if (eq cursor count) (u32 0) cursor) (pair count word)))))))))))
         (finish (pair (fill u8 1048576 0) (u32 4294967295)))))))
 
+(fn @cff3289b67fcb7e35fe2345d9e092fef
+  (label obj_payload)
+  (export)
+  (contract
+    (in (dir u32) (key (array u8 8192)) (n u32))
+    (out (pair (array u8 1048576) u32))
+    (require true)
+    (ensure true))
+  (body
+    (use ac_size @7427fb4637827b1d2f5e5a8a644ccfdf)
+    (use obj_load_large @9230684c6b469b6b3cf0422f3bbcf658)
+    (use obj_load @77625234e04cc10733aaa4ec7f229448)
+    (use pk_failed @1c81a9d923b08f79cfd457d17f54fc56)
+    (if (gt (call ac_size key n) (u32 8192))
+      (call obj_load_large dir key n)
+      (let short (call obj_load dir key n)
+      (let size (second short)
+        (if (gt size (u32 8192))
+          (call pk_failed)
+          (loop
+            (bytes (fill u8 1048576 0))
+            (i (range size))
+            (next (put bytes i (at (first short) i)))
+            (finish (pair bytes size)))))))))
+
 (fn @d2274e2ad3086c18a124e9f3ff6da0c6
   (label obj_compute)
   (export)

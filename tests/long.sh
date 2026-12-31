@@ -215,6 +215,20 @@ sed -n '1p' log | grep -Fq "\"target\":\"$root\""
 sed -n '2p' log | grep -Fq "\"revision\":\"$edited\",\"parent\":\"$root\""
 sed -n '3p' log | grep -Fq "\"revision\":\"$root\",\"parent\":\"none\""
 
+# A packed copy must carry every sealed page, including off-head receipts.
+"$ac" compact db packed
+"$ac" verify-history packed "$project" --full > packed-full
+grep -Fq '"events":4098,"revisions":3,"reused":0,"replayed":4098' packed-full
+"$ac" log packed "$project" > packed-log
+cmp log packed-log
+event=$(printf '@%032d' 2)
+"$ac" receipt db "$project" "$event" > expected-receipt
+"$ac" checkpoint packed "$project" "$empty" --parent "$root" --author "$author" --event "$event" > actual-receipt
+cmp expected-receipt actual-receipt
+"$ac" restore packed "$project" "$edited" --parent "$head" --author "$author" --event "$("$ac" id)" > packed-restore
+test "$("$ac" resolve packed "$project" "$("$ac" head packed "$project")")" = "$snap"
+test "$("$ac" head db "$project")" = "$head"
+
 # Old links and their records stay mandatory even with a warm marker.
 cp -f "$catalog" good
 for key in "$page1" "$template"; do

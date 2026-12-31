@@ -27,12 +27,10 @@
   (body
     (use ac_len @e70ce6b80ebeb7bf542834e26edf0732)
     (use pk_failed @1c81a9d923b08f79cfd457d17f54fc56)
-    (use obj_load_large @9230684c6b469b6b3cf0422f3bbcf658)
+    (use obj_payload @cff3289b67fcb7e35fe2345d9e092fef)
     (use obj_prefix @6039bf571f058a3f23b01b488032fc89)
     (let kn (call ac_len row)
-      (if (gt kn (u32 74))
-        (call pk_failed)
-        (call obj_load_large dir (call obj_prefix row kn) kn)))))
+      (if (gt kn (u32 74)) (call pk_failed) (call obj_payload dir (call obj_prefix row kn) kn)))))
 
 (fn @784dc28a010ddbfd0fc8a9e61c1416e9
   (label pw_choose)
