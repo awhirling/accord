@@ -3,8 +3,9 @@
 set -eu
 umask 077
 export LC_ALL=C
-if [ "$#" != 2 ] || [ ! -x "$1/apace-process" ] || [ -z "$2" ]; then
-    echo "Usage: $0 PROCESS_TOOLS NEW_DIRECTORY | --source | --readable" >&2
+if [ "$#" -lt 2 ] || [ ! -x "$1/apace-process" ] || [ -z "$2" ] ||
+   { [ "$#" != 2 ] && [ "$2" != --author ]; }; then
+    echo "Usage: $0 PROCESS_TOOLS NEW_DIRECTORY | --source | --readable | --author COMMAND ..." >&2
     exit 2
 fi
 here=$(CDPATH='' cd -P "$(dirname "$0")" && pwd)
@@ -47,9 +48,47 @@ done
     sed '1d;s/(export run)/(export)/' "$work/graph"
     sed '1d;s/(export run)/(export)/' "$work/history"
     sed '1d;s/(export run)/(export)/;s/16777216/8388608/g' "$work/compare"
-    cat "$root"/src/*.apace
-    awk -f "$here/short.awk" "$root"/src/*.apace
-} > "$work/source"
+} > "$work/imports"
+assemble() {
+    cat "$work/imports" "$1"/*.apace
+    awk -f "$here/short.awk" "$1"/*.apace
+}
+if [ "$2" = --author ]; then
+    [ -x "$tools/lib/project" ] || { echo 'Rebuild Accord with Apace project editing support.' >&2; exit 1; }
+    shift 2
+    action=${1:-}
+    case $action in
+        list|focus|callers|canon|check|change|replace) shift ;;
+        *) echo 'Use --author list, focus, callers, canon, check, change or replace.' >&2; exit 2 ;;
+    esac
+    # A draft can only change the originals in src. The small readers
+    # are generated from those originals, so check them again after edits.
+    cat "$work/imports" > "$work/context"
+    awk -f "$here/short.awk" "$root"/src/*.apace >> "$work/context"
+    edit() { "$author" "$action" "$root/src" --context "$work/context" "$@"; }
+    case $action in
+        replace)
+            [ "$#" = 5 ] && [ "$4" = --out ] || exit 2
+            out=$5
+            set -- "$1" "$2" "$3" --out "$work/draft" ;;
+        change)
+            [ "${1:-}" = --out ] && [ "$#" -ge 2 ] || exit 2
+            out=$2
+            shift 2
+            set -- --out "$work/draft" "$@" ;;
+        *) edit "$@"; exit ;;
+    esac
+    case $out in '') exit 2 ;; /*) ;; *) out=$PWD/$out ;; esac
+    [ ! -e "$out" ] && [ ! -L "$out" ] || { echo 'Choose a new draft directory.' >&2; exit 1; }
+    edit "$@" > /dev/null
+    assemble "$work/draft" > "$work/candidate"
+    "$tools/apace-process" --check "$work/candidate" >&2
+    mkdir "$out"
+    cp "$work/draft"/*.apace "$out/"
+    printf '%s\n' "$out"
+    exit
+fi
+assemble "$root/src" > "$work/source"
 if [ "$2" = --readable ]; then
     "$author" compact "$work/source"
     exit 0

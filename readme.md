@@ -140,12 +140,23 @@ History grows in [pages of 2,048 events](docs/checkpoints.md#storage-and-recover
 
 The [build](build.sh) assembles the root Apace programs and [source files](src) into one program. Apace supplies the [platform assembly](https://github.com/awhirling/apace/blob/main/compiler/process/readme.md#implementation-and-tests) for operating system calls. The build keeps the matching compilers and a copy of [`apace-author`](https://github.com/awhirling/apace/blob/main/apps/author/readme.md). The [portable build test](tests/portable.sh) moves the original tools and checks that a failed rebuild leaves the installed command and stored snapshots usable.
 
-After building, `./build.sh --readable` prints the complete program with quoted messages and command names. Use `./build.sh --source` to get the same program in canonical form. Both omit the installation-specific cache path. This example shows how Accord publishes a checkpoint.
+After building with the current Apace tools, use `./build.sh --author` to work on [the source directory](src). It includes the process library, standalone programs and generated readers as read-only context. For example, inspect checkpoint publication or try an equivalent comparison in a draft.
 
 ```sh
-tools=$(./tools/installed.sh)
-./build.sh --readable | APACE_AUTHOR_BUILD="$tools/lib" "$tools/lib/apace-author" focus - ac_commit
+set -eu
+./build.sh --author focus ac_commit --outline
+work=$(mktemp -d)
+./build.sh --author focus px_less --body > "$work/view"
+cat "$work/view"
+base=$(awk 'NR==1 {print $2}' "$work/view")
+echo '(eq 0 (call px_compare a b))' |
+    ./build.sh --author replace px_less 0 "$base" --out "$work/src"
+diff -ru src "$work/src" || test "$?" = 1
 ```
+
+Use `./build.sh --author change --out NEW_DIR` for a proposal affecting several definitions. Append `--into NAME.apace` for additions. Each draft contains the checked `src/*.apace` files. The build regenerates the short readers and checks the whole process before returning the draft. Compare it with the current files before applying changes, then run the relevant tests.
+
+`./build.sh --readable` prints the complete program with quoted messages and command names. Use `./build.sh --source` for the canonical form. Both omit the installation-specific cache path.
 
 For a full compile check of the current sources, run `./tools/compile.sh "$(./tools/installed.sh)" NEW_DIRECTORY` with an unused output path. This checks the complete program against the process target and leaves the installed version untouched. The ordinary compiler used by `apace-author check` has a smaller storage limit.
 

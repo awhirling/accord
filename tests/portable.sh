@@ -30,6 +30,31 @@ cmp standalone/store.apace copy/store.apace
 "$build" --source > actual
 cmp expected actual
 
+# The managed directory must represent the exact process built above.
+# Exercise a nested source edit after moving the kit, without installing it.
+"$build" --author canon > assembled
+cmp expected assembled
+"$build" --author focus px_less --outline > view
+base=$(awk 'NR==1 {print $2}' view)
+echo '(eq 0 (call px_compare a b))' |
+    "$build" --author replace px_less 0 "$base" --out "proposed src"
+grep -Fq '(eq 0 (call px_compare a b))' 'proposed src/pack-index.apace'
+for file in standalone/src/*.apace; do
+    [ "${file##*/}" = pack-index.apace ] || cmp "$file" "proposed src/${file##*/}"
+done
+if echo "(change $base (set io_arg (label renamed)))" |
+    "$build" --author change --out rejected > output 2> error; then exit 1; fi
+grep -Fq 'read-only context' error
+test ! -e rejected
+# The full program still type-checks with the original generated readers.
+# Rebuilding them must fail before a renamed input can leave a draft.
+if echo "(change $base (set pk_failed (label renamed)))" |
+    "$build" --author change --out rejected > output 2> error; then exit 1; fi
+grep -Fq 'Expected one definition of pk_failed' error
+test ! -e rejected
+"$build" --source > actual
+cmp expected actual
+
 # Fail during compilation after copying the tools, then retry from a
 # complete kit. Neither failure may publish a new executable.
 mv moved/lib/process/lib/compiler compiler

@@ -5,10 +5,11 @@ set -eu
 umask 077
 export LC_ALL=C
 here=$(CDPATH='' cd -P "$(dirname "$0")" && pwd)
-if [ "$#" = 1 ] && { [ "$1" = --source ] || [ "$1" = --readable ]; }; then
-    tools=$("$here/tools/installed.sh")
-    exec "$here/tools/compile.sh" "$tools" "$1"
-fi
+case ${1:-}:$# in
+    --author:*|--source:1|--readable:1)
+        tools=$("$here/tools/installed.sh")
+        exec "$here/tools/compile.sh" "$tools" "$@" ;;
+esac
 if [ "$#" = 2 ] && [ "$1" = --tools ] && [ -n "$2" ]; then
     case $2 in /*) tools=$2/lib/process ;; *) tools=$PWD/$2/lib/process ;; esac
     if [ ! -x "$tools/apace-process" ] || [ ! -f "$tools/b" ] || [ ! -x "$tools/b" ]; then
@@ -22,7 +23,7 @@ elif [ "$#" -ge 1 ] && [ "$#" -le 2 ] && [ -f "$1" ] && [ -x "$1" ]; then
         exit 2
     fi
 else
-    echo "Usage: $0 PATH_TO_COMPILER_B [APACE_CHECKOUT] | --tools DIRECTORY | --source | --readable" >&2
+    echo "Usage: $0 PATH_TO_COMPILER_B [APACE_CHECKOUT] | --tools DIRECTORY | --source | --readable | --author COMMAND ..." >&2
     exit 2
 fi
 out=$here/.build
