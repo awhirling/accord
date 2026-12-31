@@ -24,6 +24,7 @@ reject() {
 }
 head_key() { ./accord head "$db" "$project"; }
 page() { ./accord log "$db" "$project" "$@"; }
+receipts() { ./accord receipts "$db" "$project" "$@"; }
 record() {
     ./accord "$1" "$db" "$project" "$2" --author "$author" --parent "$3" --event "$4"
 }
@@ -33,6 +34,7 @@ reject_record() {
 test "$(head_key)" = none
 test "$(./accord log "$db" "$project")" = '[]'
 test "$(page --limit 1)" = '[]'
+test "$(receipts)" = '[]'
 test ! -e "$db/objects"
 empty=$(./accord snapshot "$db" "$root")
 printf '\000\377intent\r\n' > "$tmp/note"
@@ -100,7 +102,8 @@ noop=$(id)
 record checkpoint "$s1" "$r1" "$noop" > "$tmp/noop"
 grep -Fq '"status":"unchanged"' "$tmp/noop"
 test "$(head_key)" = "$r1"
-record checkpoint "$s2" "$r1" "$(id)" > /dev/null
+edit=$(id)
+record checkpoint "$s2" "$r1" "$edit" > /dev/null
 r2=$(head_key)
 test "$(record checkpoint "$s1" "$r1" "$noop")" = \
     "{\"event\":\"$noop\",\"status\":\"unchanged\",\"revision\":\"$r1\",\"snapshot\":\"$s1\",\"head\":\"$r2\"}"
@@ -109,15 +112,34 @@ test "$(head_key)" = "$r2"
 # A new head between pages must not change what comes before r2.
 page --limit 1 > "$tmp/second"
 page --before "$r2" --limit 1 > "$tmp/first"
-record restore "$r1" "$r2" "$(id)" > /dev/null
+back=$(id)
+record restore "$r1" "$r2" "$back" > /dev/null
 r3=$(head_key)
 test "$r3" != "$r1"
-record restore "$r1" "$r3" "$(id)" > "$tmp/same"
+again=$(id)
+record restore "$r1" "$r3" "$again" > "$tmp/same"
 grep -Fq '"status":"unchanged"' "$tmp/same"
 test "$(head_key)" = "$r3"
 ./accord log "$db" "$project" > "$tmp/log"
 test "$(wc -l < "$tmp/log")" -eq 3
 grep -Fq "\"target\":\"$r1\"" "$tmp/log"
+# A single verified page includes unchanged saves, each with the current head.
+receipt() { ./accord receipt "$db" "$project" "$1"; }
+printf '[%s,\n%s,\n%s,\n%s,\n%s]\n' "$(receipt "$again")" "$(receipt "$back")" \
+    "$(receipt "$edit")" "$(receipt "$noop")" "$(receipt "$start")" > "$tmp/expected"
+receipts > "$tmp/receipts"
+cmp "$tmp/receipts" "$tmp/expected"
+test "$(receipts --limit 1)" = "[$(receipt "$again")]"
+test "$(receipts --before "$edit" --limit 1)" = "[$(receipt "$noop")]"
+test "$(receipts --limit 1 --before "$noop")" = "[$(receipt "$start")]"
+test "$(receipts --before "$start")" = '[]'
+reject receipts "$db" "$project" --before "$r2"
+reject receipts "$db" "$project" --before "$(id)"
+reject receipts "$db" "$other" --before "$again"
+reject receipts "$db" "$project" --limit 0
+reject receipts "$db" "$project" --limit 2 --limit 3
+reject receipts "$db" "$project" --before "$start" --before "$edit"
+if receipts >&- 2> "$tmp/error"; then exit 1; fi
 # Pages count revisions, skipping unchanged checkpoints and restores.
 page --limit 1 > "$tmp/newest"
 page --before "$r3" --limit 1 > "$tmp/saved"

@@ -86,7 +86,7 @@ printf 'Update the guide.\n' | ./accord checkpoint "$store" "$project" "$next" \
 ./accord log "$store" "$project"
 ```
 
-Each save checks the revision you started from. If you lose the reply, use `./accord receipt "$store" "$project" "$edit"`. See [local checkpoints](docs/checkpoints.md) for retries, restore and offline recovery.
+Each save checks the revision you started from. If you lose the reply, use `./accord receipt "$store" "$project" "$edit"`. To recover several replies together, run `./accord receipts "$store" "$project" --limit 10`. See [local checkpoints](docs/checkpoints.md) for retries, restore and offline recovery.
 
 Use [`./accord projects STORE`](docs/checkpoints.md#find-a-project) to find a project by its ID or head. It verifies every published history and returns a list with event and revision counts.
 

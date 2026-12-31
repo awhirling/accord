@@ -59,7 +59,7 @@
   (label ev_log)
   (export)
   (contract
-    (in (events u32) (count u32) (limit u32))
+    (in (events u32) (count u32) (limit u32) (receipts bool) (head (array u8 8192)))
     (out bool)
     (require (le count events))
     (ensure true))
@@ -76,15 +76,17 @@
         (if (eq written limit)
           (stop true)
           (let event (call hist_event events (sub count (add i (u32 1))))
-            (if (eq (at event (u32 486)) 1)
+            (if (and (not receipts) (eq (at event (u32 486)) 1))
               (next written)
-              (let line (call ev_format 2 event event (u32 0) (u32 0) (u32 0))
+              (let line (call ev_format (if receipts 4 2) event head (u32 0) (u32 0) (u32 0))
                 (if
                   (and
                     (or
                       (eq written (u32 0))
                       (call ev_emit (bytes 8192 ",\n") (u32 2)))
-                    (call ev_emit (first line) (second line)))
+                    (call ev_emit
+                      (first line)
+                      (if receipts (sub (second line) (u32 1)) (second line))))
                   (next (add written (u32 1)))
                   (stop false))))))
         (finish true))

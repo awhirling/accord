@@ -221,6 +221,12 @@ sed -n '3p' log | grep -Fq "\"revision\":\"$root\",\"parent\":\"none\""
 grep -Fq '"events":4098,"revisions":3,"reused":0,"replayed":4098' packed-full
 "$ac" log packed "$project" > packed-log
 cmp log packed-log
+# A receipt cursor can cross from the second sealed page into the first.
+before=$(printf '@%032d' 2049)
+prior=$(printf '@%032d' 2048)
+expected="[$("$ac" receipt db "$project" "$prior")]"
+test "$("$ac" receipts db "$project" --before "$before" --limit 1)" = "$expected"
+test "$("$ac" receipts packed "$project" --limit 1 --before "$before")" = "$expected"
 # The oldest revision follows 4,095 unchanged receipts across two pages.
 sed -n '3s/^/[/p' log > oldest
 "$ac" log db "$project" --limit 1 --before "$edited" > page
@@ -249,6 +255,7 @@ for key in "$page1" "$template"; do
     reject "$ac" projects db
     reject "$ac" log db "$project"
     reject "$ac" log db "$project" --limit 1
+    reject "$ac" receipts db "$project" --limit 1
     reject "$ac" log db "$project" --before "$root"
     reject submit 4099
     cmp good "$catalog"

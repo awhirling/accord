@@ -258,7 +258,7 @@
         (bytes 8192 "Projects: snapshot verify-snapshot program checkout files read replace apply-program diff\n"))
     (let history
       (call ac_error
-        (bytes 8192 "History: projects id checkpoint restore head log resolve receipt verify-history\n"))
+        (bytes 8192 "History: projects id checkpoint restore head log resolve receipt receipts verify-history\n"))
       2)))))
 
 (fn @90f07b311ce51149ddb64542e61cb921

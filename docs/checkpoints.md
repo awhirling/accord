@@ -17,6 +17,7 @@ Start with the [two-checkpoint example](../readme.md#keep-local-history). Use fu
 | `./accord checkpoint STORE PROJECT SNAPSHOT --parent P --author A --event E [--note FILE]` | Save an existing snapshot and print its receipt. Use `none` for the first parent. |
 | `./accord restore STORE PROJECT TARGET --parent P --author A --event E [--note FILE]` | Select the exact snapshot of an earlier revision on this chain. Print the receipt. |
 | `./accord receipt STORE PROJECT EVENT` | Retrieve a saved result and the current head. An unknown event fails. |
+| `./accord receipts STORE PROJECT [--limit N] [--before EVENT]` | Print receipts for every save, newest first, including unchanged checkpoints and restores. |
 | `./accord log STORE PROJECT [--limit N] [--before REVISION]` | Print a JSON array of revisions, newest first. Each entry includes the author, event, parent, snapshot, note key and action. Restores include their target. |
 | `./accord resolve STORE PROJECT REVISION` | Print the snapshot key for a revision in this project. |
 
@@ -34,6 +35,15 @@ current=$(./accord head "$store" "$project")
 ```
 
 Without `--limit`, the log includes all remaining revisions. An empty page prints `[]`. The limit must be a decimal integer from 1 through 4,294,967,295 without leading zeros. Use each option at most once, in either order. A cursor must name a revision in this project. Accord still verifies the entire history before printing a page.
+
+To recover several replies at once, use `receipts`. It returns a JSON array with the same fields as individual `receipt` lookups. Every item reports the head at the time of this read. The `revision` field still identifies the result of the original save. Several events can have the same revision. Pass the last **event ID** as the next cursor, including when the save left the head unchanged.
+
+```sh
+./accord receipts "$store" "$project" --limit 10
+./accord receipts "$store" "$project" --before "$event" --limit 10
+```
+
+Each page requires one verification pass. If another writer publishes between pages, older events retain their order and the reported head can advance.
 
 ## Find a project
 
