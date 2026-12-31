@@ -118,3 +118,7 @@ At 1,048,577 events, the last resize previously held two allocations totaling 1,
 On the same synthetic history, `verify-store --expect` checked 1,049,097 objects. Keeping [six keys per record](objects.md) during replay reduced the object table from 1,049,097 records to 174,850. During the resize both allocations can coexist. The initial inventory still needs a full record per object.
 
 On Apple silicon the reported peak resident size went from 1,034 MiB to 680 MiB. The two audits took 133 and 141 seconds with other tests running. These are single runs. The change trades an extra pass over the keys for less memory during replay. The resulting 73,438,444-byte manifest matched the independently generated inventory byte for byte.
+
+### Sizing the index hints
+
+The [search hints](objects.md) now grow with the pack. On the million-event store above, increasing their maximum size from 64 KiB to 4 MiB reduced median cached replay from 60.35 to 58.09 seconds and full replay from 74.48 to 70.49 seconds. These were three alternating pairs after warm-up on Apple silicon, with other tests running. At 65,537 events the difference was small in both directions. The medians were 3.61 and 3.59 seconds for a cached read and 4.11 and 4.14 seconds for full replay. Small packs now reserve less space for hints.

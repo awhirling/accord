@@ -27,6 +27,12 @@
           (finish (if (eq actual size) equal (if (gt actual size) 2 0))))
         255))))
 
+(fn @1342222e416552fa20572a5542f97846
+  (label px_hints)
+  (export)
+  (contract (in (count u32)) (out u32) (require true) (ensure (le result (u32 1048575))))
+  (body (if (gt count (u32 1048575)) (u32 1048575) count)))
+
 (fn @2c11a0717fc2e35dfd27c53666032bb1
   (label px_decode)
   (export)
@@ -423,6 +429,7 @@
     (use ac_size @7427fb4637827b1d2f5e5a8a644ccfdf)
     (use px_digest @b79d088fbe54db09e693644409717913)
     (use io_peek_with @3459cdd13283927124eea1ef51ed8293)
+    (use px_hints @1342222e416552fa20572a5542f97846)
     (use px_prefix @8b208acb6f99d3ee697995abc87c360a)
     (use px_descend @4203e2808fabd3b67709b58a94435c3f)
     (use io_seek @5cea9c20101be1192652866f4f7f75c8)
@@ -444,6 +451,7 @@
           (and
             (eq (call io_peek_with (u32 5) (u32 0) (u32 1) key) fd)
             (eq (call io_peek_with (u32 5) (u32 0) (u32 3) key) count))
+        (let hints (call px_hints count)
         (let wanted (call px_prefix digest false)
           (loop
             (search (pair (pair (u32 0) count) (u32 1)))
@@ -455,7 +463,7 @@
                 (stop empty)
                 (let mid (shr (add lo hi) (u32 1))
                 (let ordinal (add mid (u32 1))
-                (let active (and enabled (le node (u32 16383)))
+                (let active (and enabled (le node hints))
                 (let page (add (u32 1) (shr node (u32 7)))
                 (let word (band node (u32 127))
                 (let prefix (if active (call io_peek_with (u32 5) page word key) (u32 0))
@@ -496,7 +504,7 @@
                                   (call px_prefix digest true)
                                   key))
                               (next (call px_descend lo mid hi node (eq order 0)))))))))))))))))))))))
-            (finish empty)))))))))))
+            (finish empty))))))))))))
 
 (fn @ef59f628aec6b3c11d913bfaefffc80f
   (label px_read)
