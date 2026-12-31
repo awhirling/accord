@@ -188,7 +188,7 @@ tools/compile.sh "$tools" "$tmp/two"
         echo '(apace 0)'
         cat "$tools/lib/library.apace" src/pack-delta.apace
     } > "$tmp/codec.apace"
-    for probe in identities delta key-parts base-cache pack-index fingerprint path-order; do
+    for probe in identities delta key-parts base-cache pack-index fingerprint index-limit path-order; do
         program=$tmp/all.apace
         entry=hist_binding_slot
         if [ "$probe" = delta ]; then program=$tmp/codec.apace; entry=pd_encode; fi
@@ -196,6 +196,7 @@ tools/compile.sh "$tools" "$tmp/two"
         if [ "$probe" = base-cache ]; then entry=mb_packed; fi
         if [ "$probe" = pack-index ]; then entry=px_find; fi
         if [ "$probe" = fingerprint ]; then entry=inc_digest; fi
+        if [ "$probe" = index-limit ]; then entry=inc_prepare; fi
         if [ "$probe" = path-order ]; then entry=fs_indexes; fi
         "$author" focus "$program" "$entry" > "$tmp/slot"
         {
@@ -254,6 +255,7 @@ tools/compile.sh "$tools" "$tmp/two"
         fi
     done
     echo 'All 16,777,217 file sizes and 256 character encodings passed.'
+    echo "Loose and packed replay index limits and dependency overflow passed."
     echo 'Base cache boundaries, collisions and descriptor isolation passed.'
     echo 'Bounded copy and insert deltas and malformed stream checks passed.'
     echo '1,048,577 lifetime IDs, collisions, retirement and project reset passed.'

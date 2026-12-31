@@ -215,4 +215,4 @@ events=8
 revisions=5
 check 8 .
 check 0 ........ --full
-echo 'Packed prefix, tail replay, private index recovery, identity and retry checks passed.'
+echo 'Loose and packed prefixes, tail replay, private index recovery, identity and retry checks passed.'

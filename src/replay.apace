@@ -176,6 +176,7 @@
     (require (and (le n (len image)) (le pages (u32 2097151))))
     (ensure true))
   (body
+    (use inc_prepare @8ed9c74d081327390d0d72139f1b560b)
     (use io_resize @f6900121f5f413f954c1c606a3b8f4d1)
     (use io_fetch @f707ce0f848a4dc1fd1fd0cc072a4aaa)
     (use px_get @cfb8dbbdcf9565c352423a2a1a152d01)
@@ -183,7 +184,7 @@
     (use au_read @de80e1044f8585854018aaab5bb75d1d)
     (use ct_start @24fffe9010a2b7efbcc03f521eea8e61)
     (use inc_page @af0f46ae7026edc382126eb77f923699)
-    (if (not (call io_resize (u32 0) total))
+    (if (not (and (call inc_prepare total project) (call io_resize (u32 0) total)))
       1
       (loop
         (remaining total)

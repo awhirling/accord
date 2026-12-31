@@ -136,3 +136,5 @@ Subsequent full checks leave an existing private index of the expected size alon
 ### Histories before compaction
 
 An 8,193-event history with each object stored separately took a median of 1.94 seconds on a cached check before indexing and 1.38 seconds afterward. The first full check went from 2.40 to 3.13 seconds and the median repeat full check from 2.26 to 2.45 seconds. This was a separate Linux x86-64 emulation run with three alternating pairs. The index held six loose keys per 512-byte row. Each check still opened the referenced loose objects and verified their bytes.
+
+With 32,769 loose events the history already needs more than the index can hold. Skipping the attempt before expanding event records reduced median cached verification from 8.47 to 7.56 seconds over three alternating pairs under Linux x86-64 emulation. Peak resident memory reported by the emulator dropped by about 7 MiB. Both builds verified the same bytes and returned the same event count, revision count and head.

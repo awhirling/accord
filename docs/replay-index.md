@@ -36,6 +36,8 @@ Records are 512 bytes. Integers are little-endian 32-bit words. The first record
 | Event locators and chain links | Decoded events → 15 | 42 triples |
 | Loose dependency keys | 12 → remainder of 15 | Six 75-byte keys |
 
-A triple holds the object locator followed by the previous event and revision bucket links. Links are one-based, with zero ending a chain. Locators 1 through 16,777,216 identify pack rows. Subtract 16,777,217 from larger locators to get a zero-based loose key index. Loose references include non-event dependencies and can repeat. If tracking runs out of space, discard the attempted index and finish verification normally.
+A triple holds the object locator followed by the previous event and revision bucket links. Links are one-based, with zero ending a chain. Locators 1 through 16,777,216 identify pack rows. Subtract 16,777,217 from larger locators to get a zero-based loose key index. Loose references include non-event dependencies and can repeat.
+
+Before expanding the events, [`inc_prepare`](../src/resume-loose.apace) accounts for loose pages already seen and allows at most one distinct event per packed object. If even this lower bound exceeds 32,768 loose references, it disables recording. Dependencies read later can also exhaust the budget. In that case `inc_track` marks the count invalid so a partial index cannot be saved. Verification continues in both cases.
 
 [Replay tests](../tests/resume.sh) instrument event expansion independently of the public counters. [Packed history tests](../tests/packed-history.sh) cover sealed pages, loose objects and retries across compaction.

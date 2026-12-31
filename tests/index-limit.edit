@@ -1,0 +1,29 @@
+(set ac_main
+  (body
+    (let ok
+      (and (call io_resize (u32 5) (u32 1))
+      (and (call budget_case (u32 32768) (u32 0) (u32 0) (u32 1))
+      (and (call budget_case (u32 32769) (u32 0) (u32 0) (u32 0))
+      (and (call budget_case (u32 32769) (u32 2) (u32 1) (u32 1))
+      (and (call budget_case (u32 32769) (u32 2) (u32 2) (u32 0))
+      (and (call budget_case (u32 16777216) (u32 16777216) (u32 0) (u32 1))
+      (and (call budget_case (u32 16777217) (u32 16777216) (u32 0) (u32 0))
+           (call dependency_overflow))))))))
+      (pair (if ok 0 1) (pair input (u32 0))))))
+(add (fn budget_case (export)
+  (contract (in (events u32) (packed u32) (loose u32) (expected u32))
+    (out bool) (require true) (ensure true))
+  (body
+    (and (call io_poke (u32 5) (u32 0) (u32 57) (u32 1))
+    (and (call io_poke (u32 5) (u32 0) (u32 3) packed)
+    (and (call io_poke (u32 5) (u32 0) (u32 9) loose)
+    (and (call inc_prepare events (fill u8 8192 0))
+         (eq (call io_peek (u32 5) (u32 0) (u32 57)) expected))))))))
+(add (fn dependency_overflow (export)
+  (contract (in) (out bool) (require true) (ensure true))
+  (body
+    (and (call budget_case (u32 1) (u32 1) (u32 32768) (u32 1))
+    (and (call io_poke (u32 5) (u32 0) (u32 0) (u32 23))
+    (and (call inc_track (u32 23) (fill u8 8192 0))
+    (and (eq (call io_peek (u32 5) (u32 0) (u32 57)) (u32 0))
+         (eq (call inc_bytes (u32 1) (u32 0) (call io_peek (u32 5) (u32 0) (u32 9))) (u32 0)))))))))

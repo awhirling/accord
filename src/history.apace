@@ -1327,6 +1327,7 @@
     (use io_poke_with @e60f0102f953d3fb68e55c360c51bbc2)
     (use hist_events @432c94d18f86324dcef24ba2f86048d1)
     (use inc_count @5d8fd1038136b2180b923c6f1d3a361b)
+    (use io_peek_with @3459cdd13283927124eea1ef51ed8293)
     (use inc_fits @6f12560e95783e406f4f8015564537e1)
     (use inc_unshadowed @0b8baca4290e0c8f6cb667b069e9fdfa)
     (use hist_reset_ids @365ba2ac9dc155578ceff7664014851d)
@@ -1357,7 +1358,8 @@
     (let reused (second (second all_events))
     (let base (call inc_count request)
     (let seed
-      (and recording
+      (and
+        (and recording (eq (call io_peek_with (u32 5) (u32 0) (u32 57) pack) (u32 1)))
       (and
         (and (eq base (u32 0)) (call inc_fits events index_info data_info))
         (call inc_unshadowed pack)))
