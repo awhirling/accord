@@ -1329,6 +1329,7 @@
     (use inc_count @5d8fd1038136b2180b923c6f1d3a361b)
     (use io_peek_with @3459cdd13283927124eea1ef51ed8293)
     (use inc_fits @6f12560e95783e406f4f8015564537e1)
+    (use inc_readonly @ec24120dbc94fe786e59fd42d97bf503)
     (use inc_unshadowed @0b8baca4290e0c8f6cb667b069e9fdfa)
     (use hist_reset_ids @365ba2ac9dc155578ceff7664014851d)
     (use dep_reset @8012d7626d15b1aedb02b89046373e90)
@@ -1361,7 +1362,13 @@
       (and
         (and recording (eq (call io_peek_with (u32 5) (u32 0) (u32 57) pack) (u32 1)))
       (and
-        (and (eq base (u32 0)) (call inc_fits events index_info data_info))
+        (and
+          (eq base (u32 0))
+          (or
+            (call inc_fits events index_info data_info)
+            (and
+              (le events (u32 16777216))
+            (and (call inc_readonly index_info) (call inc_readonly data_info)))))
         (call inc_unshadowed pack)))
     (let cached_read (and (not seed) (and (eq reused events) (le op 5)))
     (let need_index

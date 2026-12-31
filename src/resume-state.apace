@@ -120,11 +120,9 @@
   (body
     (use inc_load @bacfe3c90b1fbfb772271954d7715bb7)
     (use inc_valid @1115fe511ddceb9262f8dfb11e3ad44d)
-    (use inc_fits @6f12560e95783e406f4f8015564537e1)
-    (use px_get @cfb8dbbdcf9565c352423a2a1a152d01)
     (use inc_unshadowed @0b8baca4290e0c8f6cb667b069e9fdfa)
     (use inc_loose_ok @00bc7590ed9309a2765b40652170b2bb)
-    (use inc_pack @1e1226a32ebf7fc5a9e173c8e8270457)
+    (use inc_check_pack @62487eeb3372d9ea4672b52263e9b351)
     (use inc_stable @ff488e8bfbb63407d1a52f64774dbac3)
     (use ct_copy @222fcf725fc3deddc6f2f8bd72bf41d4)
     (let empty (fill u8 8192 0)
@@ -133,12 +131,11 @@
         (and
           (call inc_valid header project)
         (and
-          (call inc_fits (call px_get header (u32 20)) index data)
-        (and (call inc_unshadowed pack) (call inc_loose_ok dir header))))
-        (let checked (call inc_pack pack header false)
-          (if (call inc_stable pack directory index data)
-            (call ct_copy checked (u32 0) pack (u32 0) (u32 20))
-            empty))
+          (and (call inc_unshadowed pack) (call inc_loose_ok dir header))
+        (and
+          (call inc_check_pack pack header index data)
+          (call inc_stable pack directory index data))))
+        (call ct_copy header (u32 0) pack (u32 0) (u32 20))
         empty)))))
 
 (fn @bacfe3c90b1fbfb772271954d7715bb7
@@ -191,9 +188,7 @@
     (use px_put @9e0cef7b913c653d18f8ea5470ce7186)
     (use ct_copy @222fcf725fc3deddc6f2f8bd72bf41d4)
     (use cache_slot @cb6994416c13e13ef006cb325e1108ba)
-    (use inc_pack @1e1226a32ebf7fc5a9e173c8e8270457)
     (use inc_valid @1115fe511ddceb9262f8dfb11e3ad44d)
-    (use inc_stable @ff488e8bfbb63407d1a52f64774dbac3)
     (use inc_publish @e1d0beff4b816ea5c0fae08afd283060)
     (use io_close @83e2a299af2cb9c3ea00f0f1c56d6e02)
     (let loose (call io_peek (u32 5) (u32 0) (u32 9))
@@ -222,12 +217,11 @@
         (let slot (call cache_slot dir (put project 0 112) true)
           (if (eq slot (u32 4294967295))
             false
-            (let checked (call inc_pack pack header true)
             (let ok
               (and
-                (and (le (second marker) (u32 74)) (call inc_valid checked project))
-              (and (call inc_stable pack directory index data) (call inc_publish slot checked)))
-              (and (call io_close slot) ok)))))))))))))
+                (and (le (second marker) (u32 74)) (call inc_valid header project))
+                (call inc_publish slot header pack directory index data))
+              (and (call io_close slot) ok))))))))))))
 
 (fn @dcd84cdaf97626bdee377155ff16b177
   (label inc_private)
@@ -244,18 +238,31 @@
 (fn @e1d0beff4b816ea5c0fae08afd283060
   (label inc_publish)
   (export)
-  (contract (in (slot u32) (header (array u8 8192))) (out bool) (require true) (ensure true))
+  (contract
+    (in
+      (slot u32)
+      (header (array u8 8192))
+      (pack (array u8 8192))
+      (directory @173f4488784b64614ef2d6f811ae263b)
+      (index @173f4488784b64614ef2d6f811ae263b)
+      (data @173f4488784b64614ef2d6f811ae263b))
+    (out bool)
+    (require true)
+    (ensure true))
   (body
     (use io_unlink @820f1c2b15c67c341ae28f61cc44ed4b)
     (use cache_find @60fec42cc0501550aa12f3d600013430)
     (use inc_private @dcd84cdaf97626bdee377155ff16b177)
     (use io_lookup @7acc1da08a0e94b417cc75db90458c14)
     (use io_open @8f8cc1f0a53e920baad2d8ed8a5d9f34)
+    (use inc_bind_pack @936dfa370dda95638c4c99b1fe869d6d)
+    (use io_stat @fdc0f635b7d28e170853aee9c9f48c63)
+    (use px_get @cfb8dbbdcf9565c352423a2a1a152d01)
     (use io_write @d6e8d024efe18688765e0d8fb2bbbfc2)
     (use ri_tables @b305902a364712ca0140e2b5af09bcbc)
-    (use px_get @cfb8dbbdcf9565c352423a2a1a152d01)
     (use io_close @83e2a299af2cb9c3ea00f0f1c56d6e02)
     (use inc_file @f93887a948198499771c735c808f719f)
+    (use inc_stable @ff488e8bfbb63407d1a52f64774dbac3)
     (use io_move @b36c58e9ee313ecafe07c0304edbf784)
     (let temp (bytes 8192 "next")
     (let stale (call io_unlink slot temp false)
@@ -270,9 +277,12 @@
         (let fd (call io_open slot temp (u32 2))
           (if (eq fd (u32 4294967295))
             false
+            (let bound (call inc_bind_pack pack header index data (call io_stat fd))
             (let written
               (and
-                (call io_write fd header (u32 512))
+                (and
+                  (gt (call px_get bound (u32 20)) (u32 0))
+                  (call io_write fd bound (u32 512)))
                 (call ri_tables fd
                   (call px_get header (u32 20))
                   (call px_get header (u32 28))
@@ -284,11 +294,11 @@
                 (fill u8 8192 0))
             (let saved
               (and
-                (eq (at stamp 0) 48)
+                (and (eq (at stamp 0) 48) (call inc_stable pack directory index data))
               (and
                 (or (eq n (u32 0)) (call io_unlink slot (first old) false))
                 (call io_move slot temp slot stamp (u32 2))))
-            (let cleaned (or saved (call io_unlink slot temp false)) saved)))))))))))))
+            (let cleaned (or saved (call io_unlink slot temp false)) saved))))))))))))))
 
 (fn @e8faec8602ba492cd106201c3974753f
   (label inc_stamp)
@@ -415,13 +425,14 @@
     (use fs_version @101145c7466799debb666fbcd1e75ab5)
     (use io_stat @fdc0f635b7d28e170853aee9c9f48c63)
     (use px_get @cfb8dbbdcf9565c352423a2a1a152d01)
+    (use inc_same @4bab4de80baca1ec9e839274d9c3cd8d)
     (and
       (call fs_version directory (call io_stat (call px_get pack (u32 0))))
       (or
         (eq (call px_get pack (u32 12)) (u32 0))
         (and
-          (call fs_version index (call io_stat (call px_get pack (u32 4))))
-          (call fs_version data (call io_stat (call px_get pack (u32 8)))))))))
+          (call inc_same index (call io_stat (call px_get pack (u32 4))))
+          (call inc_same data (call io_stat (call px_get pack (u32 8)))))))))
 
 (fn @23780462c17f1bf2b636dffea6698d57
   (label inc_present)

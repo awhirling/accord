@@ -188,13 +188,14 @@ tools/compile.sh "$tools" "$tmp/two"
         echo '(apace 0)'
         cat "$tools/lib/library.apace" src/pack-delta.apace
     } > "$tmp/codec.apace"
-    for probe in identities delta key-parts base-cache pack-index fingerprint index-limit path-order; do
+    for probe in identities delta key-parts base-cache pack-index pack-versions fingerprint index-limit path-order; do
         program=$tmp/all.apace
         entry=hist_binding_slot
         if [ "$probe" = delta ]; then program=$tmp/codec.apace; entry=pd_encode; fi
         if [ "$probe" = key-parts ]; then entry=fs_key_length; fi
         if [ "$probe" = base-cache ]; then entry=mb_packed; fi
         if [ "$probe" = pack-index ]; then entry=px_find; fi
+        if [ "$probe" = pack-versions ]; then entry=inc_ordered; fi
         if [ "$probe" = fingerprint ]; then entry=inc_digest; fi
         if [ "$probe" = index-limit ]; then entry=inc_prepare; fi
         if [ "$probe" = path-order ]; then entry=fs_indexes; fi
@@ -262,6 +263,7 @@ tools/compile.sh "$tools" "$tmp/two"
 )
 sh tests/incremental.sh "$tmp/one" "$tmp/two" tests/flip.apace
 sh tests/resume.sh "$tools" "$tmp/all.apace" .build/accord tests/flip.apace
+sh tests/pack-reads.sh "$tools" "$tmp/all.apace" .build/accord
 sh tests/projects.sh .build/accord "$tmp/all.apace" "$tools"
 
 # Keep the original standalone worker's batch tests. No worker executable

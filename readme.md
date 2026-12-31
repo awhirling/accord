@@ -90,7 +90,7 @@ Each save checks the revision you started from. If you lose the reply, use `./ac
 
 Use [`./accord projects STORE`](docs/checkpoints.md#find-a-project) to find a project by its ID or head. It verifies every published history and returns a list with event and revision counts.
 
-Commands for a single project automatically reuse verified events. Accord checks the stored bytes and can replay just the newer saves. Compaction lets it check many objects in one pass. Run `./accord verify-history "$store" "$project"` to see how many events were reused and replayed. Append `--full` to [check every transition again](docs/checkpoints.md#incremental-verification).
+Commands for a single project automatically reuse verified events. Accord can replay just the newer saves. After compaction it can usually read only the records it needs from an unchanged, read-only pack. Run `./accord verify-history "$store" "$project"` to see how many events were reused and replayed. Append `--full` to [reread the history and check every transition](docs/checkpoints.md#incremental-verification).
 
 ## Store and recover a file
 

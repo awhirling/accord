@@ -1,0 +1,15 @@
+(set io_read
+  (body
+    (let chunk (call io_capture (call io_request (u32 4) fd limit))
+    (let info (call io_stat fd)
+    (let dir (call io_cwd)
+    (let kind
+      (if (call fs_same_file info (call io_lookup dir (bytes 8192 "db/objects/.pack-index")))
+        (u32 1)
+        (if (call fs_same_file info (call io_lookup dir (bytes 8192 "db/objects/.pack-data")))
+          (u32 2) (u32 0)))
+    (let recorded
+      (or (eq kind (u32 0))
+        (call io_write (u32 2)
+          (call px_put (call px_put (fill u8 8192 0) (u32 0) kind) (u32 4) (second chunk)) (u32 8)))
+      chunk)))))))

@@ -1,0 +1,198 @@
+(fn @ec24120dbc94fe786e59fd42d97bf503
+  (label inc_readonly)
+  (export)
+  (contract
+    (in (info @173f4488784b64614ef2d6f811ae263b))
+    (out bool)
+    (require true)
+    (ensure true))
+  (body
+    (use inc_private @dcd84cdaf97626bdee377155ff16b177)
+    (and
+      (call inc_private info)
+    (and
+      (eq (field info mode) (u32 33024))
+    (and
+      (and (eq (field info changed_hi) (u32 0)) (eq (field info modified_hi) (u32 0)))
+    (and
+      (and (gt (field info changed_ns) (u32 0)) (gt (u32 1000000000) (field info changed_ns)))
+      (gt (u32 1000000000) (field info modified_ns))))))))
+
+(fn @e43766247ce34a63b87fdf45c73a318e
+  (label inc_earlier)
+  (export)
+  (contract
+    (in (seconds u32) (nanos u32) (clock @173f4488784b64614ef2d6f811ae263b))
+    (out bool)
+    (require true)
+    (ensure true))
+  (body
+    (or
+      (gt (field clock modified_lo) seconds)
+      (and (eq (field clock modified_lo) seconds) (gt (field clock modified_ns) nanos)))))
+
+(fn @6f9f3869f1c0f0a024cd901a9aacc60c
+  (label inc_ordered)
+  (export)
+  (contract
+    (in (info @173f4488784b64614ef2d6f811ae263b) (clock @173f4488784b64614ef2d6f811ae263b))
+    (out bool)
+    (require true)
+    (ensure true))
+  (body
+    (use inc_readonly @ec24120dbc94fe786e59fd42d97bf503)
+    (use inc_earlier @e43766247ce34a63b87fdf45c73a318e)
+    (and
+      (call inc_readonly info)
+    (and
+      (and
+        (eq (field info device_lo) (field clock device_lo))
+        (eq (field info device_hi) (field clock device_hi)))
+    (and
+      (call inc_earlier (field info changed_lo) (field info changed_ns) clock)
+      (call inc_earlier (field info modified_lo) (field info modified_ns) clock))))))
+
+(fn @bc7c97a3681cbccaa832b8bfb3370122
+  (label inc_version)
+  (export)
+  (contract
+    (in (info @173f4488784b64614ef2d6f811ae263b))
+    (out (array u8 8192))
+    (require true)
+    (ensure true))
+  (body
+    (use px_put @9e0cef7b913c653d18f8ea5470ce7186)
+    (let device
+      (call px_put
+        (call px_put (fill u8 8192 0) (u32 0) (field info device_lo))
+        (u32 4)
+        (field info device_hi))
+    (let node
+      (call px_put
+        (call px_put device (u32 8) (field info inode_lo))
+        (u32 12)
+        (field info inode_hi))
+    (let length
+      (call px_put
+        (call px_put node (u32 16) (field info size_lo))
+        (u32 20)
+        (field info size_hi))
+    (let changed
+      (call px_put
+        (call px_put
+          (call px_put length (u32 24) (field info changed_lo))
+          (u32 28)
+          (field info changed_hi))
+        (u32 32)
+        (field info changed_ns))
+    (let modified
+      (call px_put
+        (call px_put
+          (call px_put changed (u32 36) (field info modified_lo))
+          (u32 40)
+          (field info modified_hi))
+        (u32 44)
+        (field info modified_ns))
+    (let access
+      (call px_put
+        (call px_put
+          (call px_put modified (u32 48) (field info mode))
+          (u32 52)
+          (field info links))
+        (u32 56)
+        (field info uid))
+      access))))))))
+
+(fn @4bab4de80baca1ec9e839274d9c3cd8d
+  (label inc_same)
+  (export)
+  (contract
+    (in (a @173f4488784b64614ef2d6f811ae263b) (b @173f4488784b64614ef2d6f811ae263b))
+    (out bool)
+    (require true)
+    (ensure true))
+  (body
+    (use ac_eq @7f9b626c092baf6eb191e48bd42d95ba)
+    (use inc_version @bc7c97a3681cbccaa832b8bfb3370122)
+    (and
+      (and (field a valid) (field b valid))
+      (call ac_eq (call inc_version a) (call inc_version b) (u32 60)))))
+
+(fn @936dfa370dda95638c4c99b1fe869d6d
+  (label inc_bind_pack)
+  (export)
+  (contract
+    (in
+      (pack (array u8 8192))
+      (header (array u8 8192))
+      (index @173f4488784b64614ef2d6f811ae263b)
+      (data @173f4488784b64614ef2d6f811ae263b)
+      (clock @173f4488784b64614ef2d6f811ae263b))
+    (out (array u8 8192))
+    (require true)
+    (ensure true))
+  (body
+    (use px_get @cfb8dbbdcf9565c352423a2a1a152d01)
+    (use inc_ordered @6f9f3869f1c0f0a024cd901a9aacc60c)
+    (use ct_copy @222fcf725fc3deddc6f2f8bd72bf41d4)
+    (use inc_version @bc7c97a3681cbccaa832b8bfb3370122)
+    (use inc_fits @6f12560e95783e406f4f8015564537e1)
+    (use inc_pack @1e1226a32ebf7fc5a9e173c8e8270457)
+    (if
+      (and
+        (gt (call px_get pack (u32 12)) (u32 0))
+      (and
+        (and (field clock valid) (eq (field clock modified_hi) (u32 0)))
+      (and
+        (and
+          (gt (field clock modified_ns) (u32 0))
+          (gt (u32 1000000000) (field clock modified_ns)))
+      (and (call inc_ordered index clock) (call inc_ordered data clock)))))
+      (call ct_copy
+        (call ct_copy
+          (put header (u32 225) 1)
+          (u32 256)
+          (call inc_version index)
+          (u32 0)
+          (u32 60))
+        (u32 320)
+        (call inc_version data)
+        (u32 0)
+        (u32 60))
+    (if (call inc_fits (call px_get header (u32 20)) index data)
+      (call inc_pack pack header true)
+      (fill u8 8192 0)))))
+
+(fn @62487eeb3372d9ea4672b52263e9b351
+  (label inc_check_pack)
+  (export)
+  (contract
+    (in
+      (pack (array u8 8192))
+      (header (array u8 8192))
+      (index @173f4488784b64614ef2d6f811ae263b)
+      (data @173f4488784b64614ef2d6f811ae263b))
+    (out bool)
+    (require true)
+    (ensure true))
+  (body
+    (use px_get @cfb8dbbdcf9565c352423a2a1a152d01)
+    (use inc_readonly @ec24120dbc94fe786e59fd42d97bf503)
+    (use ac_eq @7f9b626c092baf6eb191e48bd42d95ba)
+    (use ac_slice @a916201d98fd1fa1cd31c4e836642709)
+    (use inc_version @bc7c97a3681cbccaa832b8bfb3370122)
+    (use inc_fits @6f12560e95783e406f4f8015564537e1)
+    (use inc_pack @1e1226a32ebf7fc5a9e173c8e8270457)
+    (if (eq (at header (u32 225)) 1)
+      (and
+        (gt (call px_get pack (u32 12)) (u32 0))
+      (and
+        (and (call inc_readonly index) (call inc_readonly data))
+      (and
+        (call ac_eq (call ac_slice header (u32 256) (u32 60)) (call inc_version index) (u32 60))
+        (call ac_eq (call ac_slice header (u32 320) (u32 60)) (call inc_version data) (u32 60)))))
+      (and
+        (and
+          (eq (eq (at header (u32 224)) 1) (eq (call px_get pack (u32 12)) (u32 0)))
+          (call inc_fits (call px_get header (u32 20)) index data))
+        (gt (call px_get (call inc_pack pack header false) (u32 20)) (u32 0))))))

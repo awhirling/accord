@@ -1,0 +1,125 @@
+#!/bin/sh
+# Record each read of either pack descriptor in a separate, instrumented build.
+set -eu
+umask 077
+export LC_ALL=C
+if [ "$#" != 3 ] || [ ! -x "$1/apace-process" ] || [ ! -f "$2" ] || [ ! -x "$3" ]; then
+    echo "Usage: $0 PROCESS_TOOLS CANONICAL_SOURCE ACCORD" >&2
+    exit 2
+fi
+tools=$1 source=$2
+case $3 in /*) ac=$3 ;; *) ac=$PWD/$3 ;; esac
+export APACE_AUTHOR_BUILD="$tools/lib"
+author=$tools/lib/apace-author
+tmp=$(mktemp -d "${TMPDIR:-/tmp}/accord-reads.XXXXXXXX")
+trap 'rm -rf "$tmp"' EXIT
+trap 'exit 1' HUP INT TERM
+tmp=$(CDPATH='' cd -P "$tmp" && pwd)
+mkdir "$tmp/cache"
+"$author" focus "$source" io_read > "$tmp/focus"
+root=$(printf %s "$tmp/cache" | "$author" bytes 8192)
+{
+    printf '(change %s (set ac_cache_root (body %s))\n' "$(awk 'NR==1{print $2}' "$tmp/focus")" "$root"
+    cat "$(dirname "$0")/pack-reads.edit"
+    echo ')'
+} | "$author" change "$source" > "$tmp/reader.apace"
+"$tools/apace-process" --canonical "$tmp/reader.apace" "$tmp/reader"
+cd "$tmp"
+project=$("$ac" id)
+author_id=$("$ac" id)
+mkdir tree loose
+idx=db/objects/.pack-index
+data=db/objects/.pack-data
+
+# A traced command must return the same answer as the installed executable.
+# Count returned bytes, including the 16-byte header read before opening data.
+measure() {
+    ./reader "$@" > out 2> reads
+    cmp expected out
+    od -An -v -tu4 reads | awk '
+        NF%2 {exit 1}
+        {for(i=1;i<=NF;i+=2){
+            if(($i!=1 && $i!=2) || $(i+1)>8192) exit 1
+            bytes[$i]+=$(i+1)
+        }}
+        END{print bytes[1]+0,bytes[2]+0}' > totals
+    read ix payload < totals
+    test "$ix" -ge 16
+}
+small() {
+    test "$ix" -lt "$index_size" && test "$payload" -gt 0 && test "$payload" -lt 8192 || {
+        echo "Unexpected warm read of $ix index bytes and $payload data bytes." >&2
+        exit 1
+    }
+}
+scanned() {
+    test "$ix" -ge "$index_size" && test "$payload" -ge "$data_size" || exit 1
+}
+save() {
+    "$ac" checkpoint loose "$project" "$1" --parent "$2" --author "$author_id" --event "$("$ac" id)" > saved
+    head=$("$ac" head loose "$project")
+}
+# The second revision leaves an old attachment that a head lookup need not read.
+dd if=/dev/zero of=tree/old bs=1048576 count=1 2>/dev/null
+save "$("$ac" snapshot loose tree --file old)" none
+empty=$("$ac" snapshot loose tree)
+save "$empty" "$head"
+"$ac" compact loose db
+index_size=$(wc -c < "$idx")
+data_size=$(wc -c < "$data")
+printf '%s\n' "$head" > expected
+measure head db "$project"
+test "$payload" -ge 1048576
+measure head db "$project"
+small
+echo "Cached head read $ix index bytes and $payload data bytes."
+"$ac" verify-history db "$project" --full > expected
+measure verify-history db "$project" --full
+test "$payload" -ge 1048576
+"$ac" verify-history db "$project" > expected
+measure verify-history db "$project"
+small
+
+# Replace each file with identical bytes, sizes, permissions and mtimes.
+# Rebuild on the changed identity, then use the new binding.
+for file in "$idx" "$data"; do
+    cp -p "$file" replacement
+    mv -f replacement "$file"
+    measure verify-history db "$project"
+    test "$payload" -ge 1048576
+    measure verify-history db "$project"
+    small
+done
+
+# A writable file or an extra hard link requires checking bytes on every read.
+chmod 600 "$data"
+measure verify-history db "$project"
+measure verify-history db "$project"
+scanned
+chmod 400 "$data"
+ln "$idx" link
+rm -rf cache
+mkdir cache
+printf '%s\n' "$head" > expected
+measure head db "$project"
+measure head db "$project"
+scanned
+rm link
+
+# A small project in a pack with large unrelated objects used to exceed the
+# digest budget. It must never have to stream the unrelated attachment.
+# Each payload must fit the 1 MiB pack limit. Use different bytes throughout
+# so no pair can be stored as a small difference.
+for byte in a b c d e f g h; do
+    tr "\000" "$byte" < tree/old > tree/unrelated
+    "$ac" put loose tree/unrelated > /dev/null
+done
+mv db previous
+"$ac" compact loose db
+test "$(wc -c < "$data")" -gt 8388608
+index_size=$(wc -c < "$idx")
+measure head db "$project"
+test "$payload" -lt 2097152
+measure head db "$project"
+small
+echo 'Pack read budgets, full checks, file replacement and byte fallback passed.'
