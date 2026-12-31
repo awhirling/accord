@@ -289,7 +289,9 @@ cp "$tools/b" "$tmp/stream/compiler"
     export APACE_AUTHOR_BUILD="$tmp/stream"
     author=$tools/lib/apace-author
     "$author" build store.apace "$tmp/stream/store"
+    "$author" build history.apace "$tmp/stream/history"
 )
+sh tests/decisions.sh "$tmp/stream"
 # Exercise the Apace batch reader directly at its row limit.
 empty_key=$(./accord key </dev/null)
 printf '\000\000\000\000\103%s' "$empty_key" > "$tmp/row"

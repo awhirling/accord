@@ -75,6 +75,7 @@
     (require true)
     (ensure (or (eq (second result) (u32 4294967295)) (le (second result) (u32 1048576)))))
   (body
+    (use pack_layout @3e809e9e587171af346a583e4c9728ad)
     (use obj_valid @0ac083edd5ad72c64a156d508b5ee744)
     (use pk_failed @1c81a9d923b08f79cfd457d17f54fc56)
     (use io_peek_with @3459cdd13283927124eea1ef51ed8293)
@@ -82,18 +83,22 @@
     (use pk_search @c920d04de988949d9586c282047c9fbe)
     (use obj_prefix @6039bf571f058a3f23b01b488032fc89)
     (use io_close @83e2a299af2cb9c3ea00f0f1c56d6e02)
-    (if (not (call obj_valid key n))
-      (call pk_failed)
-      (let held (eq (call io_peek_with (u32 5) (u32 0) (u32 0) key) dir)
-      (let idx
-        (if held
-          (call io_peek_with (u32 5) (u32 0) (u32 1) key)
-          (call obj_regular dir
-            (bytes 8192 ".pack-index")))
-        (if (eq idx (u32 4294967295))
-          (call pk_failed)
-          (let value (call pk_search dir idx (call obj_prefix key n) held)
-            (if (or held (call io_close idx)) value (call pk_failed)))))))))
+    (let pack_fields (call pack_layout)
+      (if (not (call obj_valid key n))
+        (call pk_failed)
+        (let held
+          (eq
+            (call io_peek_with (u32 5) (u32 0) (shr (field pack_fields directory) (u32 2)) key)
+            dir)
+        (let idx
+          (if held
+            (call io_peek_with (u32 5) (u32 0) (shr (field pack_fields index_file) (u32 2)) key)
+            (call obj_regular dir
+              (bytes 8192 ".pack-index")))
+          (if (eq idx (u32 4294967295))
+            (call pk_failed)
+            (let value (call pk_search dir idx (call obj_prefix key n) held)
+              (if (or held (call io_close idx)) value (call pk_failed))))))))))
 
 (fn @97bc029be9ab045efd1f3b0956aa8cfc
   (label pk_step)
@@ -142,6 +147,7 @@
     (require true)
     (ensure true))
   (body
+    (use pack_layout @3e809e9e587171af346a583e4c9728ad)
     (use io_peek_with @3459cdd13283927124eea1ef51ed8293)
     (use px_count @c76196ada7e503a949bbf2536cdf10fb)
     (use pk_failed @1c81a9d923b08f79cfd457d17f54fc56)
@@ -152,7 +158,11 @@
     (use px_get @cfb8dbbdcf9565c352423a2a1a152d01)
     (use pk_chain @eec26d5730583fc1276c33962b1f9d5c)
     (use io_close @83e2a299af2cb9c3ea00f0f1c56d6e02)
-    (let count (if held (call io_peek_with (u32 5) (u32 0) (u32 3) key) (call px_count idx))
+    (let pack_fields (call pack_layout)
+    (let count
+      (if held
+        (call io_peek_with (u32 5) (u32 0) (shr (field pack_fields objects) (u32 2)) key)
+        (call px_count idx))
       (if (or (eq count (u32 0)) (gt count (u32 16777216)))
         (call pk_failed)
         (let row (call px_find idx count key)
@@ -160,16 +170,25 @@
             (call pk_failed)
             (let fd
               (if held
-                (call io_peek_with (u32 5) (u32 0) (u32 2) key)
+                (call io_peek_with
+                  (u32 5)
+                  (u32 0)
+                  (shr (field pack_fields data_file) (u32 2))
+                  key)
                 (call obj_regular dir
                   (bytes 8192 ".pack-data")))
               (if (eq fd (u32 4294967295))
                 (call pk_failed)
                 (let marked
                   (and held
-                    (call io_poke_with (u32 5) (u32 0) (u32 4) (call px_get row (u32 92)) row))
+                    (call io_poke_with
+                      (u32 5)
+                      (u32 0)
+                      (shr (field pack_fields locator) (u32 2))
+                      (call px_get row (u32 92))
+                      row))
                 (let decoded (call pk_chain idx fd count row)
-                  (if (or held (call io_close fd)) decoded (call pk_failed))))))))))))
+                  (if (or held (call io_close fd)) decoded (call pk_failed)))))))))))))
 
 (fn @eec26d5730583fc1276c33962b1f9d5c
   (label pk_chain)
@@ -180,6 +199,7 @@
     (require true)
     (ensure true))
   (body
+    (use pack_layout @3e809e9e587171af346a583e4c9728ad)
     (use pk_failed @1c81a9d923b08f79cfd457d17f54fc56)
     (use px_get @cfb8dbbdcf9565c352423a2a1a152d01)
     (use mb_packed @d3a783e77a9cd75ff4b645062b744024)
@@ -188,6 +208,7 @@
     (use px_read @ef59f628aec6b3c11d913bfaefffc80f)
     (use io_peek_with @3459cdd13283927124eea1ef51ed8293)
     (use mb_store @12330d4fb897a11ef44b3d954cc586a6)
+    (let pack_fields (call pack_layout)
     (let depth (at row (u32 75))
       (if (gt depth 2)
         (call pk_failed)
@@ -213,9 +234,16 @@
                       (eq i depth)
                     (or
                       (gt n (u32 131072))
-                      (not (eq (call io_peek_with (u32 5) (u32 0) (u32 2) row) fd))))
+                      (not
+                        (eq
+                          (call io_peek_with
+                            (u32 5)
+                            (u32 0)
+                            (shr (field pack_fields data_file) (u32 2))
+                            row)
+                          fd))))
                     (next found)
                   (if (call mb_store (call px_get item (u32 92)) i (first found) n)
                     (next found)
                     (stop (call pk_failed))))))))
-                (finish s)))))))))))
+                (finish s))))))))))))

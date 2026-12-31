@@ -173,6 +173,7 @@
   (export)
   (contract (in (header (array u8 8192)) (row u32)) (out bool) (require true) (ensure true))
   (body
+    (use replay_layout @008016570ee1a8fc74487167a7f299a9)
     (use px_get @cfb8dbbdcf9565c352423a2a1a152d01)
     (use io_peek_with @3459cdd13283927124eea1ef51ed8293)
     (use ri_read @e9742711c73651a9bd75c7877b3e13ad)
@@ -181,25 +182,26 @@
     (use ac_slice @a916201d98fd1fa1cd31c4e836642709)
     (use ri_keep @d421b2bf75223544f18232cebb2efb96)
     (use io_poke_with @e60f0102f953d3fb68e55c360c51bbc2)
+    (let offsets (call replay_layout)
     (let page (shr row (u32 3))
     (let slot (shr page (u32 7))
     (let word (band page (u32 127))
-    (let size (call px_get header (u32 388))
+    (let size (call px_get header (field offsets size))
       (and
         (gt (shr size (u32 9)) row)
         (or
           (eq (call io_peek_with (u32 13) slot word header) (u32 1))
-          (let fd (call px_get header (u32 384))
+          (let fd (call px_get header (field offsets file))
           (let block (call ri_read fd (u32 0) size page)
             (and
               (and
                 (le (second block) (u32 4096))
                 (call ri_path fd size page
                   (call ri_hash (first block) (second block))
-                  (call ac_slice header (u32 400) (u32 68))))
+                  (call ac_slice header (field offsets name) (u32 68))))
             (and
               (call ri_keep (u32 15) (shl page (u32 3)) (first block) (second block))
-              (call io_poke_with (u32 13) slot word (u32 1) header)))))))))))))
+              (call io_poke_with (u32 13) slot word (u32 1) header))))))))))))))
 
 (fn @264e0a0a8f9bd76ad38ce23598501f65
   (label ri_header)
@@ -210,6 +212,7 @@
     (require true)
     (ensure true))
   (body
+    (use replay_layout @008016570ee1a8fc74487167a7f299a9)
     (use ri_read @e9742711c73651a9bd75c7877b3e13ad)
     (use ac_slice @a916201d98fd1fa1cd31c4e836642709)
     (use px_get @cfb8dbbdcf9565c352423a2a1a152d01)
@@ -224,12 +227,13 @@
     (use ri_hash @8acf5122163ae8d5f54a16f520694ec3)
     (use ri_keep @d421b2bf75223544f18232cebb2efb96)
     (use io_poke @a3e54f61521b92ebe2563caf3dd9cca5)
+    (let offsets (call replay_layout)
     (let empty (fill u8 8192 0)
     (let read (call ri_read fd (u32 0) size (u32 0))
     (let raw (call ac_slice (first read) (u32 0) (u32 512))
-    (let events (call px_get raw (u32 20))
-    (let loose (call px_get raw (u32 36))
-    (let bytes (call inc_bytes events (call px_get raw (u32 28)) loose)
+    (let events (call px_get raw (field offsets events))
+    (let loose (call px_get raw (field offsets loose))
+    (let bytes (call inc_bytes events (call px_get raw (field offsets ids)) loose)
       (if
         (not
           (and
@@ -242,10 +246,10 @@
         (let header
           (call ct_copy
             (call px_put
-              (call px_put (call px_put raw (u32 384) fd) (u32 388) bytes)
-              (u32 392)
+              (call px_put (call px_put raw (field offsets file) fd) (field offsets size) bytes)
+              (field offsets locators)
               start)
-            (u32 400)
+            (field offsets name)
             name
             (u32 0)
             (u32 68))
@@ -263,26 +267,37 @@
                 (call io_resize (u32 15) rows)
                 (call ri_keep (u32 15) (u32 0) (first read) (second read)))
               (call io_poke (u32 13) (u32 0) (u32 0) (u32 1))))))
-            header empty)))))))))))))
+            header empty))))))))))))))
 
 (fn @f1b00d649082a0c1ea087f198360374c
   (label ri_failed)
   (export)
   (contract (in) (out bool) (require true) (ensure true))
   (body
+    (use replay_layout @008016570ee1a8fc74487167a7f299a9)
     (use io_peek @9ed62d0ca84338f693184f7616daa878)
-    (eq (call io_peek (u32 5) (u32 0) (u32 117)) (u32 1))))
+    (let offsets (call replay_layout)
+      (eq (call io_peek (u32 5) (u32 0) (shr (field offsets failed) (u32 2))) (u32 1)))))
 
 (fn @67783b6cf9d9424a0b88597167cba226
   (label ri_ensure)
   (export)
   (contract (in (header (array u8 8192)) (row u32)) (out bool) (require true) (ensure true))
   (body
+    (use replay_layout @008016570ee1a8fc74487167a7f299a9)
     (use ri_stage @c3df393aa9b7cbcd7affcae0f62a526f)
     (use io_poke_with @e60f0102f953d3fb68e55c360c51bbc2)
-    (if (call ri_stage header row)
-      true
-      (let marked (call io_poke_with (u32 5) (u32 0) (u32 117) (u32 1) header) false))))
+    (let offsets (call replay_layout)
+      (if (call ri_stage header row)
+        true
+        (let marked
+          (call io_poke_with
+            (u32 5)
+            (u32 0)
+            (shr (field offsets failed) (u32 2))
+            (u32 1)
+            header)
+          false)))))
 
 (fn @2b91783a78d8011b1580a0515abadaab
   (label ri_word)
@@ -304,11 +319,13 @@
   (export)
   (contract (in (header (array u8 8192))) (out bool) (require true) (ensure true))
   (body
+    (use replay_layout @008016570ee1a8fc74487167a7f299a9)
     (use px_get @cfb8dbbdcf9565c352423a2a1a152d01)
     (use io_close @83e2a299af2cb9c3ea00f0f1c56d6e02)
-    (or
-      (eq (call px_get header (u32 20)) (u32 0))
-      (call io_close (call px_get header (u32 384))))))
+    (let offsets (call replay_layout)
+      (or
+        (eq (call px_get header (field offsets events)) (u32 0))
+        (call io_close (call px_get header (field offsets file)))))))
 
 (fn @d421b2bf75223544f18232cebb2efb96
   (label ri_keep)

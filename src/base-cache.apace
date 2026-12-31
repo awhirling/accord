@@ -87,21 +87,30 @@
     (require true)
     (ensure true))
   (body
+    (use pack_layout @3e809e9e587171af346a583e4c9728ad)
     (use io_peek_with @3459cdd13283927124eea1ef51ed8293)
     (use mb_slot @6cfde8a53d7bfc463f7d1ad7ca0fa042)
-    (if
-      (or
-        (eq ordinal (u32 0))
-        (not (eq (call io_peek_with (u32 5) (u32 0) (u32 2) scratch) fd)))
-      (u32 4294967295)
-      (loop
-        (miss (u32 4294967295))
-        (i (range (u32 2)))
-        (let slot (call mb_slot ordinal (eq i (u32 0)))
-          (if
-            (and
-              (eq (call io_peek_with (u32 7) slot (u32 0) scratch) ordinal)
-              (eq (call io_peek_with (u32 7) slot (u32 1) scratch) (convert u32 depth)))
-            (stop (call io_peek_with (u32 7) slot (u32 2) scratch))
-            (next miss)))
-        (finish miss)))))
+    (let pack_fields (call pack_layout)
+      (if
+        (or
+          (eq ordinal (u32 0))
+          (not
+            (eq
+              (call io_peek_with
+                (u32 5)
+                (u32 0)
+                (shr (field pack_fields data_file) (u32 2))
+                scratch)
+              fd)))
+        (u32 4294967295)
+        (loop
+          (miss (u32 4294967295))
+          (i (range (u32 2)))
+          (let slot (call mb_slot ordinal (eq i (u32 0)))
+            (if
+              (and
+                (eq (call io_peek_with (u32 7) slot (u32 0) scratch) ordinal)
+                (eq (call io_peek_with (u32 7) slot (u32 1) scratch) (convert u32 depth)))
+              (stop (call io_peek_with (u32 7) slot (u32 2) scratch))
+              (next miss)))
+          (finish miss))))))

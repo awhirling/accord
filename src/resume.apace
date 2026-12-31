@@ -62,28 +62,33 @@
     (require true)
     (ensure true))
   (body
+    (use replay_layout @008016570ee1a8fc74487167a7f299a9)
     (use px_get @cfb8dbbdcf9565c352423a2a1a152d01)
     (use ac_slice @a916201d98fd1fa1cd31c4e836642709)
     (use ac_len @e70ce6b80ebeb7bf542834e26edf0732)
     (use inc_refresh @127db0db3d329598034eec66f61c5378)
     (use cache_match @b1fe90be3de56a35c4bb0ea63e21d110)
     (use io_store @ec79091db87b52ea169b3533b0661ec8)
-    (let events (call px_get header (u32 20))
+    (let offsets (call replay_layout)
+    (let events (call px_get header (field offsets events))
       (if (or (eq events (u32 0)) (gt pending total))
         (u32 0)
         (let rows (add (rem (sub events (u32 1)) (u32 2048)) (u32 1))
-        (let marker (call ac_slice header (u32 80) (u32 75))
+        (let marker (call ac_slice header (field offsets marker) (u32 75))
         (let m (call ac_len marker)
           (if
             (and
               (and (le rows (sub total pending)) (le m (u32 74)))
             (and
               (and
-                (not (call inc_refresh events (call px_get header (u32 36)) (sub total rows)))
+                (not
+                  (call inc_refresh events
+                    (call px_get header (field offsets loose))
+                    (sub total rows)))
                 (eq rows (call cache_match marker m data n)))
               (call io_store (u32 5) (u32 0) header)))
             rows
-            (u32 0)))))))))
+            (u32 0))))))))))
 
 (fn @127db0db3d329598034eec66f61c5378
   (label inc_refresh)

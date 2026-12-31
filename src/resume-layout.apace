@@ -1,0 +1,74 @@
+(type @83e7611322d5edc89326705d9d47c079
+  (label pack_offsets)
+  (shape
+    (record
+      (directory u32)
+      (index_file u32)
+      (data_file u32)
+      (objects u32)
+      (locator u32)
+      (bytes u32))))
+
+(fn @3e809e9e587171af346a583e4c9728ad
+  (label pack_layout)
+  (export)
+  (contract (in) (out @83e7611322d5edc89326705d9d47c079) (require true) (ensure true))
+  (body
+    (make @83e7611322d5edc89326705d9d47c079
+      (directory (u32 0))
+      (index_file (u32 4))
+      (data_file (u32 8))
+      (objects (u32 12))
+      (locator (u32 16))
+      (bytes (u32 20)))))
+
+(type @073544058d0a00aef7ebd8d6f9079c5a
+  (label replay_offsets)
+  (shape
+    (record
+      (events u32)
+      (revisions u32)
+      (ids u32)
+      (head u32)
+      (loose u32)
+      (project u32)
+      (marker u32)
+      (index_digest u32)
+      (data_digest u32)
+      (unpacked u32)
+      (versioned u32)
+      (tracking u32)
+      (index_version u32)
+      (data_version u32)
+      (file u32)
+      (size u32)
+      (locators u32)
+      (name u32)
+      (failed u32))))
+
+(fn @008016570ee1a8fc74487167a7f299a9
+  (label replay_layout)
+  (export)
+  (contract (in) (out @073544058d0a00aef7ebd8d6f9079c5a) (require true) (ensure true))
+  (body
+    (use pack_layout @3e809e9e587171af346a583e4c9728ad)
+    (make @073544058d0a00aef7ebd8d6f9079c5a
+      (events (field (call pack_layout) bytes))
+      (revisions (u32 24))
+      (ids (u32 28))
+      (head (u32 32))
+      (loose (u32 36))
+      (project (u32 40))
+      (marker (u32 80))
+      (index_digest (u32 160))
+      (data_digest (u32 192))
+      (unpacked (u32 224))
+      (versioned (u32 225))
+      (tracking (u32 228))
+      (index_version (u32 256))
+      (data_version (u32 320))
+      (file (u32 384))
+      (size (u32 388))
+      (locators (u32 392))
+      (name (u32 400))
+      (failed (u32 468)))))

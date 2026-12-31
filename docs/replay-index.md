@@ -21,6 +21,27 @@ If the files are ineligible when publishing, Accord can instead fingerprint both
 
 These versions describe ordinary changes on a trusted local filesystem. They cannot detect every form of storage damage. [Full checks](checkpoints.md#incremental-verification) bypass the private index.
 
+## Reading an event
+
+The [event layout and decision codes](../history.apace) are shared by the standalone history worker and the command-line program. The [event codec](../src/events.apace) converts a stored checkpoint into a 512-byte working row. Only the codec knows where fields occur in the stored text. The row and the decision packet below are temporary values.
+
+Use `event_layout` to find the parent, operand, author, note and restore flag that make up a request. The operand is a snapshot for a checkpoint or an earlier revision for a restore. The request ends just before the event ID. The rest of the row holds the ID, selected snapshot, revision key, action, unchanged and retry flags, bucket links and object locator.
+
+Use the [event helpers](../src/event-layout.apace) for decisions. In particular, `ev_missing` means that a search found no event. `ev_unreadable` means a lookup failed. Treating the second case as a miss could accept an event twice. `ev_decision` returns the saved action for a revision and the unchanged decision for a receipt that left the head alone. `ev_advances` excludes both unchanged receipts and exact retries.
+
+[`hist_packet`](../src/history.apace) and `decide` use the same `decision_layout`. It derives the following boundaries from the request size and key width.
+
+| Bytes | Input to the decision |
+| --- | --- |
+| 0–300 | Proposed request |
+| 301–601 | Previous request with the same event ID, or zeros |
+| 602–676 | Head revision |
+| 677–751 | Head snapshot |
+| 752–826 | Restore target snapshot |
+| 827 onward | Pairs of previous ID status and requested kind, up to 1,024 pairs |
+
+The [packet tests](../tests/decisions.sh) supply these bytes independently of the layout helpers. They cover all eleven worker decisions, including a retry differing only in the final request byte. Apace currently needs literal array capacities and several literal contract bounds. Check the worker signature, packet bounds and row access contracts together when changing a layout.
+
 ## Private file layout
 
 Each installation has its own cache directory. The index slot uses the project ID with a leading `p` in place of `@`, followed by the store device and inode. A writer creates `next`, writes the records described below and [appends checksums](../src/resume-pages.apace). After closing the file it publishes it under `0 h` followed by the hexadecimal root digest. A missing or interrupted publication costs another replay. Cache permissions and the installation directory determine who can supply saved decisions.
@@ -35,7 +56,7 @@ Scratch vector 15 holds verified records at their file row numbers. Vector 13 tr
 
 ### Record layout
 
-Records are 512 bytes. Integers are little-endian 32-bit words. The first record contains the following fields.
+Records are 512 bytes. Integers are little-endian 32-bit words. [`pack_layout` and `replay_layout`](../src/resume-layout.apace) give byte offsets in the first record. Scratch word lookups divide these offsets by four.
 
 | Byte offset | Contents |
 | --- | --- |

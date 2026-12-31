@@ -7,33 +7,38 @@
     (require (le start events))
     (ensure true))
   (body
+    (use event_layout @488c37a404aafe26b9380c0ab6d7d124)
     (use hist_event @66d654c8cf6bd51983169402815a0891)
     (use px_get @cfb8dbbdcf9565c352423a2a1a152d01)
     (use ct_copy @222fcf725fc3deddc6f2f8bd72bf41d4)
     (use px_put @9e0cef7b913c653d18f8ea5470ce7186)
+    (use ev_unchanged @afbb6508cb7c317228601253a27d2d94)
     (use io_write @d6e8d024efe18688765e0d8fb2bbbfc2)
+    (let layout (call event_layout)
     (let left (sub events start)
       (loop
         (row (fill u8 8192 0))
         (i (range (if (gt left (u32 42)) (u32 42) left)))
         (let pos (add start i)
         (let event (call hist_event events pos)
-        (let ordinal (call px_get event (u32 496))
+        (let ordinal (call px_get event (field layout locator))
           (if
             (or
               (or (eq ordinal (u32 0)) (gt ordinal (u32 16809984)))
-            (or (gt (call px_get event (u32 488)) pos) (gt (call px_get event (u32 492)) pos)))
+            (or
+              (gt (call px_get event (field layout event_link)) pos)
+              (gt (call px_get event (field layout revision_link)) pos)))
             (stop false)
             (let offset (mul i (u32 12))
               (next
                 (call ct_copy
                   (call px_put row offset
-                    (if (eq (at event (u32 486)) 1) (bor ordinal (u32 2147483648)) ordinal))
+                    (if (call ev_unchanged event) (bor ordinal (u32 2147483648)) ordinal))
                   (add offset (u32 4))
                   event
-                  (u32 488)
+                  (field layout event_link)
                   (u32 8))))))))
-        (finish (call io_write fd row (u32 512)))))))
+        (finish (call io_write fd row (u32 512))))))))
 
 (fn @9d520d3949f6472336e4de5779b9fe6d
   (label ri_vector)
@@ -56,13 +61,15 @@
   (export)
   (contract (in (fd u32) (header (array u8 8192))) (out bool) (require true) (ensure true))
   (body
+    (use replay_layout @008016570ee1a8fc74487167a7f299a9)
     (use px_get @cfb8dbbdcf9565c352423a2a1a152d01)
     (use ri_vector @9d520d3949f6472336e4de5779b9fe6d)
     (use hist_id_mask @bf47f4718b8ff4dec70f96f6df203c7c)
     (use ri_events @3b579c2b830bbe58beecf9ea05ba11e4)
     (use inc_key_rows @d243c44440d0283ab063731e0b8feadd)
-    (let events (call px_get header (u32 20))
-    (let ids (call px_get header (u32 28))
+    (let offsets (call replay_layout)
+    (let events (call px_get header (field offsets events))
+    (let ids (call px_get header (field offsets ids))
     (let heads (add (shr events (u32 7)) (u32 1))
     (let rows (div (add events (u32 41)) (u32 42))
       (and
@@ -77,7 +84,9 @@
           (i (range rows))
           (if (call ri_events fd events (mul i (u32 42))) (next ok) (stop false))
           (finish ok))
-        (call ri_vector fd (u32 12) (call inc_key_rows (call px_get header (u32 36)))))))))))))
+        (call ri_vector fd
+          (u32 12)
+          (call inc_key_rows (call px_get header (field offsets loose))))))))))))))
 
 (fn @ed0bf38097c3b6fca7b3e63adb9a1a9c
   (label ri_copy)
@@ -111,14 +120,16 @@
   (export)
   (contract (in (header (array u8 8192))) (out bool) (require true) (ensure true))
   (body
+    (use replay_layout @008016570ee1a8fc74487167a7f299a9)
     (use px_get @cfb8dbbdcf9565c352423a2a1a152d01)
     (use hist_id_mask @bf47f4718b8ff4dec70f96f6df203c7c)
     (use ri_copy @ed0bf38097c3b6fca7b3e63adb9a1a9c)
-    (let ids (call px_get header (u32 28))
+    (let offsets (call replay_layout)
+    (let ids (call px_get header (field offsets ids))
     (let capacity (add (call hist_id_mask ids) (u32 1))
     (let buckets (shr capacity (u32 7))
-    (let start (sub (call px_get header (u32 392)) buckets)
+    (let start (sub (call px_get header (field offsets locators)) buckets)
     (let bindings (shr (add ids (u32 15)) (u32 4))
       (and
         (call ri_copy header (sub start bindings) (u32 8) bindings (shr capacity (u32 4)))
-        (call ri_copy header start (u32 9) buckets buckets)))))))))
+        (call ri_copy header start (u32 9) buckets buckets))))))))))

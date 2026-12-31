@@ -17,6 +17,7 @@
     (use ct_line_end @5f89f91f78773a8f7a8711d4881992c4)
     (use ac_big_slice @cc7d741841c348e52cc650a73d705cea)
     (use hist_read_event @9e25568229dc36adde06b16bef13b537)
+    (use ev_missing @5d34d3a49a1c4966727ef18dc053b7a4)
     (use io_store @ec79091db87b52ea169b3533b0661ec8)
     (loop
       (pos start)
@@ -27,7 +28,7 @@
           (let size (sub (sub end pos) (u32 1))
           (let key (call ac_big_slice image pos size)
           (let event (call hist_read_event dir project key size total i)
-            (if (eq (at event (u32 301)) 0)
+            (if (call ev_missing event)
               (stop 3)
             (if (call io_store (u32 0) (sub total (add i (u32 1))) event) (next end) (stop 1))))))))
       (finish (if (eq pos n) 0 1)))))
@@ -41,14 +42,16 @@
     (require (and (gt events (u32 0)) (le offset (u32 410))))
     (ensure true))
   (body
+    (use event_layout @488c37a404aafe26b9380c0ab6d7d124)
+    (let layout (call event_layout)
     (let hash
       (loop
         (h (u32 0))
-        (i (range (if revision (u32 75) (u32 33))))
+        (i (range (if revision (field layout key_bytes) (field layout id_bytes))))
         (let x (bxor h (convert u32 (at value (add offset i))))
           (next (bxor (bxor (shl x (u32 7)) (shr x (u32 25))) (shr x (u32 3)))))
         (finish h))
-      (rem hash events))))
+      (rem hash events)))))
 
 (fn @1de55c427edc234707e9a38e89a38fce
   (label hist_stage)
@@ -84,15 +87,17 @@
     (require (gt events index))
     (ensure true))
   (body
+    (use event_layout @488c37a404aafe26b9380c0ab6d7d124)
     (use hist_bucket @13287ee5a8d589b60a768959beb28098)
     (use inc_count @5d8fd1038136b2180b923c6f1d3a361b)
     (use io_peek_with @3459cdd13283927124eea1ef51ed8293)
     (use io_poke_with @e60f0102f953d3fb68e55c360c51bbc2)
+    (let layout (call event_layout)
     (let bucket
       (call hist_bucket
         (sub events (call inc_count event))
         event
-        (if revision (u32 410) (u32 301))
+        (if revision (field layout revision) (field layout event_id))
         revision)
     (let table (if revision (u32 2) (u32 1))
     (let page (div bucket (u32 128))
@@ -105,9 +110,9 @@
         (call io_poke_with
           (u32 0)
           (sub events entry)
-          (if revision (u32 123) (u32 122))
+          (shr (if revision (field layout revision_link) (field layout event_link)) (u32 2))
           old event)
-        (call io_poke_with table page word entry event)))))))))))
+        (call io_poke_with table page word entry event))))))))))))
 
 (fn @3d51b6a05f138d17fbf29885f7abf4b0
   (label hist_add_index)
@@ -132,22 +137,26 @@
     (require (gt events index))
     (ensure true))
   (body
+    (use history_codes @9e13fe06709f06e79c726b2607f34b25)
+    (use event_layout @488c37a404aafe26b9380c0ab6d7d124)
     (use hist_slot @392f24f0b97a6dcbb237315739eb55ee)
     (use hist_bucket @13287ee5a8d589b60a768959beb28098)
     (use hist_key_at @4a3ce3fbd43b0d5e7f6ea3bebaed344f)
     (use dep_members @0fd6440310749a5f0bf5732db363528b)
     (use ac_len @e70ce6b80ebeb7bf542834e26edf0732)
     (use hist_broken @4aba2c914841b3685077ad1a5faae7fb)
-    (let key (call hist_slot event (u32 335))
+    (let codes (call history_codes)
+    (let layout (call event_layout)
+    (let key (call hist_slot event (field layout snapshot))
     (let slot (add (u32 1) (call hist_bucket (sub (len memo) (u32 1)) key (u32 0) true))
     (let prior (at memo slot)
       (if
         (and
           (and (gt prior (u32 0)) (le prior index))
-          (call hist_key_at events (sub prior (u32 1)) (u32 335) key))
+          (call hist_key_at events (sub prior (u32 1)) (field layout snapshot) key))
         slot
         (let verified (call dep_members dir key (call ac_len key))
-          (if (gt (second verified) (u32 33792)) (call hist_broken 10) slot))))))))
+          (if (gt (second verified) (u32 33792)) (call hist_broken (field codes invalid)) slot))))))))))
 
 (fn @6314d889435a7e4ec72ea87df62a08ec
   (label hist_tables)

@@ -46,14 +46,16 @@
   (export)
   (contract (in (code u8)) (out u32) (require true) (ensure (eq result (u32 4294967295))))
   (body
+    (use history_codes @9e13fe06709f06e79c726b2607f34b25)
     (use hist_error @bacf911022115296e85a4b6a3f72b99d)
     (use hist_reason @bc6b40729cd66f2565f4807e999564ca)
+    (let codes (call history_codes)
     (let reported
       (call hist_error
-        (if (eq code 12)
+        (if (eq code (field codes no_space))
           (bytes 8192 "could not extend the definition history")
           (call hist_reason code)))
-      (u32 4294967295))))
+      (u32 4294967295)))))
 
 (fn @6d1837f119452498afdb264160a55855
   (label hist_revisit)
@@ -71,31 +73,35 @@
     (require (le row (u32 15391)))
     (ensure true))
   (body
+    (use history_codes @9e13fe06709f06e79c726b2607f34b25)
+    (use decision_layout @b787f0b24667b9d561e2984a87ebd2cc)
     (use hist_broken @4aba2c914841b3685077ad1a5faae7fb)
     (use hist_id_visit @b198a3587a6c39d6fc63b847c3fe8ace)
     (use decide @3ba784b9558a5009ec77a60534773e8b)
+    (let codes (call history_codes)
+    (let binding_start (field (call decision_layout) bindings)
     (let scratch (fill u8 8192 0)
     (let count (at memo (add row (u32 1)))
       (if (or (gt count (u32 1024)) (eq revisions (u32 4294967295)))
-        (call hist_broken 10)
+        (call hist_broken (field codes invalid))
         (loop
           (bytes_in packet)
           (i (range count))
           (let ordinal (at memo (add (add row (u32 2)) i))
             (if (or (eq ordinal (u32 0)) (gt ordinal ids))
-              (stop (call hist_broken 10))
+              (stop (call hist_broken (field codes invalid)))
               (let prior (call hist_id_visit scratch (sub ordinal (u32 1)) revisions)
               (let kind (if (gt prior 2) (sub prior 2) prior)
-              (let byte (add (u32 827) (mul i (u32 2)))
+              (let byte (add binding_start (mul i (u32 2)))
                 (if (gt prior 4)
-                  (stop (call hist_broken 10))
+                  (stop (call hist_broken (field codes invalid)))
                   (next (put (put bytes_in byte prior) (add byte (u32 1)) kind))))))))
           (finish
             (let verdict
               (if (or cached (eq count (u32 0)))
                 code
-                (call decide bytes_in (add (u32 827) (mul count (u32 2)))))
-              (if (eq verdict code) ids (call hist_broken verdict))))))))))
+                (call decide bytes_in (add binding_start (mul count (u32 2)))))
+              (if (eq verdict code) ids (call hist_broken verdict))))))))))))
 
 (fn @6e6ec683f8d07d9e26d9e9157a6f25cd
   (label hist_id_add)
@@ -224,6 +230,7 @@
     (require true)
     (ensure true))
   (body
+    (use history_codes @9e13fe06709f06e79c726b2607f34b25)
     (use ac_len @e70ce6b80ebeb7bf542834e26edf0732)
     (use dep_members @0fd6440310749a5f0bf5732db363528b)
     (use hist_broken @4aba2c914841b3685077ad1a5faae7fb)
@@ -231,11 +238,12 @@
     (use sn_program @131afc7ba995a0d4d403f16859e8d0ec)
     (use sn_read_known @80efb78c64853435b1121de3dc412157)
     (use ac_get @9cc677aa87ad5f5942c1a437bdd55c00)
+    (let codes (call history_codes)
     (let kn (call ac_len key)
       (if cached
         (let members (call dep_members dir key kn)
           (if (gt (second members) (u32 33792))
-            (pair (call hist_broken 10) memo)
+            (pair (call hist_broken (field codes invalid)) memo)
             (call hist_identities ids
               (first members)
               (second members)
@@ -243,11 +251,11 @@
         (let program (call sn_program dir key kn)
         (let verified (call sn_read_known dir key kn (first program) (second program))
           (if (gt (call ac_get verified (u32 0)) (u32 1024))
-            (pair (call hist_broken 10) memo)
+            (pair (call hist_broken (field codes invalid)) memo)
             (call hist_identities ids
               (first program)
               (second program)
-              packet revisions code false memo count))))))))
+              packet revisions code false memo count)))))))))
 
 (fn @bf47f4718b8ff4dec70f96f6df203c7c
   (label hist_id_mask)
@@ -289,12 +297,16 @@
     (require true)
     (ensure true))
   (body
+    (use history_codes @9e13fe06709f06e79c726b2607f34b25)
+    (use decision_layout @b787f0b24667b9d561e2984a87ebd2cc)
     (use hist_broken @4aba2c914841b3685077ad1a5faae7fb)
     (use decide @3ba784b9558a5009ec77a60534773e8b)
     (use hist_line @0713f34079df6e50ac5456538f4aaea4)
     (use hist_binding_for @ee921a2d6c532f236e897d5934a3b335)
     (use hist_binding_slot @d5a032abc34cef8feeacf22102e471de)
     (use hist_id_visit @b198a3587a6c39d6fc63b847c3fe8ace)
+    (let codes (call history_codes)
+    (let binding_start (field (call decision_layout) bindings)
     (let scratch (fill u8 8192 0)
       (if
         (or
@@ -304,13 +316,13 @@
         (or
           (eq revisions (u32 4294967295))
         (or (eq count (u32 4294967295)) (eq ids (u32 4294967295))))))
-        (pair (call hist_broken 10) memo)
+        (pair (call hist_broken (field codes invalid)) memo)
         (let row (add (u32 1) (mul (band (at memo (u32 0)) (u32 15)) (u32 1026)))
           (loop
             (s (pair ids (pair packet (pair (if cached (u32 0) (u32 10)) memo))))
             (i (range (u32 1025)))
             (let pos (first (second (second s)))
-            (let byte (add (u32 827) (mul i (u32 2)))
+            (let byte (add binding_start (mul i (u32 2)))
               (if (eq pos n)
                 (let verdict
                   (if (or cached (eq i (u32 0))) code (call decide (first (second s)) byte))
@@ -327,28 +339,28 @@
                           (band (add (at memo (u32 0)) (u32 1)) (u32 15)))))
                     (stop (pair (call hist_broken verdict) memo))))
               (if (or (eq i (u32 1024)) (gt (add pos (u32 2)) n))
-                (stop (pair (call hist_broken 10) memo))
+                (stop (pair (call hist_broken (field codes invalid)) memo))
                 (let kind
                   (if cached (at program pos) (if (eq (at program (add pos (u32 1))) 102) 1 2))
                 (let start (add pos (if cached (u32 1) (if (eq kind 1) (u32 5) (u32 7))))
                   (if (gt (add start (u32 32)) n)
-                    (stop (pair (call hist_broken 10) memo))
+                    (stop (pair (call hist_broken (field codes invalid)) memo))
                     (let end
                       (if cached
                         (add start (u32 32))
                         (call hist_line program (add start (u32 32)) n))
                       (if (gt end n)
-                        (stop (pair (call hist_broken 10) memo))
+                        (stop (pair (call hist_broken (field codes invalid)) memo))
                         (let item
                           (call hist_binding_for program start kind (add revisions (u32 1)))
                         (let slot (call hist_binding_slot scratch (first s) item)
                           (if (eq slot (u32 4294967295))
-                            (stop (pair (call hist_broken 12) memo))
+                            (stop (pair (call hist_broken (field codes no_space)) memo))
                             (let ordinal (add slot (u32 1))
                             (let fresh (eq slot (first s))
                             (let prior (if fresh 0 (call hist_id_visit scratch slot revisions))
                               (if (gt prior 4)
-                                (stop (pair (call hist_broken 10) memo))
+                                (stop (pair (call hist_broken (field codes invalid)) memo))
                                 (next
                                   (pair
                                     (if fresh ordinal (first s))
@@ -362,7 +374,7 @@
                                           (second (second (second s)))
                                           (add (add row (u32 2)) i)
                                           ordinal)))))))))))))))))))))
-            (finish (pair (call hist_broken 10) memo))))))))
+            (finish (pair (call hist_broken (field codes invalid)) memo))))))))))
 
 (fn @d5a032abc34cef8feeacf22102e471de
   (label hist_binding_slot)

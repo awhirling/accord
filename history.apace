@@ -1,5 +1,118 @@
 (apace 0)
 
+(type @e54448dffda68fef933adc68ef8b5c8b
+  (label event_offsets)
+  (shape
+    (record
+      (parent u32)
+      (operand u32)
+      (author u32)
+      (note u32)
+      (restore u32)
+      (event_id u32)
+      (snapshot u32)
+      (revision u32)
+      (action u32)
+      (unchanged u32)
+      (retry u32)
+      (event_link u32)
+      (revision_link u32)
+      (locator u32)
+      (key_bytes u32)
+      (id_bytes u32))))
+
+(fn @488c37a404aafe26b9380c0ab6d7d124
+  (label event_layout)
+  (export)
+  (contract (in) (out @e54448dffda68fef933adc68ef8b5c8b) (require true) (ensure true))
+  (body
+    (make @e54448dffda68fef933adc68ef8b5c8b
+      (parent (u32 0))
+      (operand (u32 75))
+      (author (u32 150))
+      (note (u32 225))
+      (restore (u32 300))
+      (event_id (u32 301))
+      (snapshot (u32 335))
+      (revision (u32 410))
+      (action (u32 485))
+      (unchanged (u32 486))
+      (retry (u32 487))
+      (event_link (u32 488))
+      (revision_link (u32 492))
+      (locator (u32 496))
+      (key_bytes (u32 75))
+      (id_bytes (u32 33)))))
+
+(type @ed0ee10e2aea919ac52deed4f8c85294
+  (label decision_offsets)
+  (shape
+    (record
+      (request_bytes u32)
+      (prior u32)
+      (head_revision u32)
+      (head_snapshot u32)
+      (target_snapshot u32)
+      (bindings u32))))
+
+(fn @b787f0b24667b9d561e2984a87ebd2cc
+  (label decision_layout)
+  (export)
+  (contract (in) (out @ed0ee10e2aea919ac52deed4f8c85294) (require true) (ensure true))
+  (body
+    (use event_layout @488c37a404aafe26b9380c0ab6d7d124)
+    (let row (call event_layout)
+    (let request_bytes (field row event_id)
+    (let width (field row key_bytes)
+    (let head (add request_bytes request_bytes)
+    (let snapshot (add head width)
+    (let target (add snapshot width)
+      (make @ed0ee10e2aea919ac52deed4f8c85294
+        (request_bytes request_bytes)
+        (prior request_bytes)
+        (head_revision head)
+        (head_snapshot snapshot)
+        (target_snapshot target)
+        (bindings (add target width)))))))))))
+
+(type @0b8ab6e318dfb9a5653c9fb4523aee39
+  (label decision_codes)
+  (shape
+    (record
+      (bad_restore u8)
+      (start u8)
+      (edit u8)
+      (restore u8)
+      (unchanged u8)
+      (retry u8)
+      (conflict u8)
+      (stale_parent u8)
+      (kind_changed u8)
+      (retired u8)
+      (invalid u8)
+      (duplicate u8)
+      (no_space u8))))
+
+(fn @9e13fe06709f06e79c726b2607f34b25
+  (label history_codes)
+  (export)
+  (contract (in) (out @0b8ab6e318dfb9a5653c9fb4523aee39) (require true) (ensure true))
+  (body
+    (make @0b8ab6e318dfb9a5653c9fb4523aee39
+      (bad_restore 0)
+      (start 1)
+      (edit 2)
+      (restore 3)
+      (unchanged 4)
+      (retry 5)
+      (conflict 6)
+      (stale_parent 7)
+      (kind_changed 8)
+      (retired 9)
+      (invalid 10)
+      (duplicate 11)
+      (no_space 12))))
+
 (fn @3ba784b9558a5009ec77a60534773e8b
   (label decide)
   (export)
@@ -9,28 +122,45 @@
     (require (le used (len data)))
     (ensure (le result 10)))
   (body
+    (use event_layout @488c37a404aafe26b9380c0ab6d7d124)
+    (use decision_layout @b787f0b24667b9d561e2984a87ebd2cc)
+    (use history_codes @9e13fe06709f06e79c726b2607f34b25)
     (use equal @c1b78a8b7d9eab888d9bf97ca28ea801)
     (use identities @d42669bdb284375dd88394dfe3a69df5)
-    (if (or (gt (u32 827) used) (gt (at data (u32 300)) 1))
-      10
-    (if (not (eq (at data (u32 451)) 0))
-      (if (call equal data (u32 0) (u32 301) (u32 301)) 5 6)
-    (if (not (call equal data (u32 0) (u32 602) (u32 75)))
-      7
-      (let restore (eq (at data (u32 300)) 1)
-      (let first_entry (eq (at data (u32 602)) 0)
-        (if
-          (and restore
-            (or first_entry
-            (or (eq (at data (u32 752)) 0) (call equal data (u32 75) (u32 602) (u32 75)))))
-          0
-          (let error (call identities data used restore)
-            (if (not (eq error 0))
-              error
-            (if first_entry 1
-            (if (call equal data (if restore (u32 752) (u32 75)) (u32 677) (u32 75))
-              4
-            (if restore 3 2)))))))))))))
+    (let layout (call event_layout)
+    (let packet (call decision_layout)
+    (let codes (call history_codes)
+    (let width (field layout key_bytes)
+    (let prior (field packet prior)
+    (let head (field packet head_revision)
+    (let target (field packet target_snapshot)
+      (if (or (gt (field packet bindings) used) (gt (at data (field layout restore)) 1))
+        (field codes invalid)
+      (if (not (eq (at data (add prior (field layout author))) 0))
+        (if (call equal data (field layout parent) prior (field packet request_bytes))
+          (field codes retry)
+          (field codes conflict))
+      (if (not (call equal data (field layout parent) head width))
+        (field codes stale_parent)
+        (let restore (eq (at data (field layout restore)) 1)
+        (let first_entry (eq (at data head) 0)
+          (if
+            (and restore
+              (or first_entry
+              (or (eq (at data target) 0) (call equal data (field layout operand) head width))))
+            (field codes bad_restore)
+            (let error (call identities data used restore)
+              (if (not (eq error 0))
+                error
+              (if first_entry
+                (field codes start)
+              (if
+                (call equal data
+                  (if restore target (field layout operand))
+                  (field packet head_snapshot)
+                  width)
+                (field codes unchanged)
+              (if restore (field codes restore) (field codes edit)))))))))))))))))))))
 
 (fn @673a79bbec9b7aa29d1f094eb1231105
   (label history)
@@ -71,23 +201,27 @@
     (require (and (le (u32 827) used) (le used (len data))))
     (ensure (le result 10)))
   (body
-    (loop
-      (ok 0)
-      (i (range (u32 1024)))
-      (let pos (add (u32 827) (mul i (u32 2)))
-        (if (eq pos used)
-          (stop 0)
-        (if (le used (add pos (u32 1)))
-          (stop 10)
-          (let prior (at data pos)
-          (let kind (at data (add pos (u32 1)))
-            (if (or (gt prior 4) (or (eq kind 0) (gt kind 2)))
-              (stop 10)
-            (if (and (gt prior 2) (not restore))
-              (stop 9)
-            (if (and restore (eq prior 0))
-              (stop 8)
-            (if (and (not (eq prior 0)) (not (eq kind (if (gt prior 2) (sub prior 2) prior))))
-              (stop 8)
-              (next ok))))))))))
-      (finish ok))))
+    (use decision_layout @b787f0b24667b9d561e2984a87ebd2cc)
+    (use history_codes @9e13fe06709f06e79c726b2607f34b25)
+    (let packet (call decision_layout)
+    (let codes (call history_codes)
+      (loop
+        (ok 0)
+        (i (range (u32 1024)))
+        (let pos (add (field packet bindings) (mul i (u32 2)))
+          (if (eq pos used)
+            (stop 0)
+          (if (le used (add pos (u32 1)))
+            (stop (field codes invalid))
+            (let prior (at data pos)
+            (let kind (at data (add pos (u32 1)))
+              (if (or (gt prior 4) (or (eq kind 0) (gt kind 2)))
+                (stop (field codes invalid))
+              (if (and (gt prior 2) (not restore))
+                (stop (field codes retired))
+              (if (and restore (eq prior 0))
+                (stop (field codes kind_changed))
+              (if (and (not (eq prior 0)) (not (eq kind (if (gt prior 2) (sub prior 2) prior))))
+                (stop (field codes kind_changed))
+                (next ok))))))))))
+        (finish ok))))))

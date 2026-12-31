@@ -1,0 +1,90 @@
+(fn @1af89bd6e01db796d0d924bbf6da5c74
+  (label ev_present)
+  (export)
+  (contract (in (event (array u8 8192))) (out bool) (require true) (ensure true))
+  (body
+    (use event_layout @488c37a404aafe26b9380c0ab6d7d124)
+    (let layout (call event_layout) (eq (at event (field layout event_id)) 64))))
+
+(fn @5d34d3a49a1c4966727ef18dc053b7a4
+  (label ev_missing)
+  (export)
+  (contract (in (event (array u8 8192))) (out bool) (require true) (ensure true))
+  (body
+    (use event_layout @488c37a404aafe26b9380c0ab6d7d124)
+    (let layout (call event_layout) (eq (at event (field layout event_id)) 0))))
+
+(fn @36cb6794e2aa65123825217d9d1cf4ad
+  (label ev_unreadable)
+  (export)
+  (contract (in (event (array u8 8192))) (out bool) (require true) (ensure true))
+  (body
+    (use event_layout @488c37a404aafe26b9380c0ab6d7d124)
+    (let layout (call event_layout) (eq (at event (field layout event_id)) 255))))
+
+(fn @bbb054a3a30c277130c4c3de37e47a29
+  (label ev_read_error)
+  (export)
+  (contract (in) (out (array u8 8192)) (require true) (ensure true))
+  (body
+    (use event_layout @488c37a404aafe26b9380c0ab6d7d124)
+    (put (fill u8 8192 0) (field (call event_layout) event_id) 255)))
+
+(fn @74da7c0f85ed1f21c194d32d708fd580
+  (label ev_is_restore)
+  (export)
+  (contract (in (event (array u8 8192))) (out bool) (require true) (ensure true))
+  (body
+    (use event_layout @488c37a404aafe26b9380c0ab6d7d124)
+    (let layout (call event_layout) (eq (at event (field layout restore)) 1))))
+
+(fn @afbb6508cb7c317228601253a27d2d94
+  (label ev_unchanged)
+  (export)
+  (contract (in (event (array u8 8192))) (out bool) (require true) (ensure true))
+  (body
+    (use event_layout @488c37a404aafe26b9380c0ab6d7d124)
+    (let layout (call event_layout) (eq (at event (field layout unchanged)) 1))))
+
+(fn @890d766b32a47eb6cf9d7cdeab9dcb31
+  (label ev_is_retry)
+  (export)
+  (contract (in (event (array u8 8192))) (out bool) (require true) (ensure true))
+  (body
+    (use event_layout @488c37a404aafe26b9380c0ab6d7d124)
+    (let layout (call event_layout) (eq (at event (field layout retry)) 1))))
+
+(fn @3febb4ce79dd7c9c1d655d1fe542599c
+  (label ev_advances)
+  (export)
+  (contract (in (event (array u8 8192))) (out bool) (require true) (ensure true))
+  (body
+    (use event_layout @488c37a404aafe26b9380c0ab6d7d124)
+    (use ev_present @1af89bd6e01db796d0d924bbf6da5c74)
+    (let layout (call event_layout)
+      (and
+        (call ev_present event)
+      (and (eq (at event (field layout unchanged)) 0) (eq (at event (field layout retry)) 0))))))
+
+(fn @527c87501801cdb22cf4cd1be1c2b37d
+  (label ev_decision)
+  (export)
+  (contract (in (event (array u8 8192))) (out u8) (require true) (ensure true))
+  (body
+    (use event_layout @488c37a404aafe26b9380c0ab6d7d124)
+    (use ev_unchanged @afbb6508cb7c317228601253a27d2d94)
+    (use history_codes @9e13fe06709f06e79c726b2607f34b25)
+    (let layout (call event_layout)
+      (if (call ev_unchanged event)
+        (field (call history_codes) unchanged)
+        (at event (field layout action))))))
+
+(fn @75e37dd62dc1f4f5e8981b80493d18d7
+  (label ev_id)
+  (export)
+  (contract (in (event (array u8 8192))) (out (array u8 8192)) (require true) (ensure true))
+  (body
+    (use event_layout @488c37a404aafe26b9380c0ab6d7d124)
+    (use ac_slice @a916201d98fd1fa1cd31c4e836642709)
+    (let layout (call event_layout)
+      (call ac_slice event (field layout event_id) (field layout id_bytes)))))

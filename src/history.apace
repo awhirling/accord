@@ -17,47 +17,54 @@
     (require (and (le count events) (or replay (not cached))))
     (ensure true))
   (body
+    (use history_codes @9e13fe06709f06e79c726b2607f34b25)
+    (use event_layout @488c37a404aafe26b9380c0ab6d7d124)
     (use hist_find @3e34e1066a4d06d36284de2c8bad9c19)
-    (use ac_slice @a916201d98fd1fa1cd31c4e836642709)
+    (use ev_id @75e37dd62dc1f4f5e8981b80493d18d7)
+    (use ev_is_restore @74da7c0f85ed1f21c194d32d708fd580)
     (use hist_slot @392f24f0b97a6dcbb237315739eb55ee)
+    (use ev_unreadable @36cb6794e2aa65123825217d9d1cf4ad)
     (use hist_invalid @c84bc6c4efae3c1472fcee6f4efaa845)
     (use hist_packet @22bdfe64bb463f4cb9e9f7cde1d1e5cb)
+    (use ev_decision @527c87501801cdb22cf4cd1be1c2b37d)
     (use decide @3ba784b9558a5009ec77a60534773e8b)
+    (use decision_layout @b787f0b24667b9d561e2984a87ebd2cc)
     (use hist_resolve @691ac3b7789a2b8c0e68d39f6c923683)
+    (use ev_advances @3febb4ce79dd7c9c1d655d1fe542599c)
     (use hist_recent @689590d2cc2cb586de1d25e370313ceb)
     (use hist_snapshot @b33cc360e8e1e900b9e1390754de1cd8)
     (use hist_revisit @6d1837f119452498afdb264160a55855)
+    (let codes (call history_codes)
+    (let layout (call event_layout)
     (let prior
       (if cached
         (fill u8 8192 0)
-        (second (call hist_find events count (call ac_slice event (u32 301) (u32 33)) false)))
+        (second (call hist_find events count (call ev_id event) false)))
     (let target
-      (if (and (not cached) (eq (at event (u32 300)) 1))
-        (second (call hist_find events count (call hist_slot event (u32 75)) true))
+      (if (and (not cached) (call ev_is_restore event))
+        (second
+          (call hist_find events count (call hist_slot event (field layout operand)) true))
         (fill u8 8192 0))
       (if
         (or
-          (eq (at head (u32 301)) 255)
-        (or (eq (at prior (u32 301)) 255) (eq (at target (u32 301)) 255)))
-        (pair (call hist_invalid 10) (pair ids memo))
+          (call ev_unreadable head)
+        (or (call ev_unreadable prior) (call ev_unreadable target)))
+        (pair (call hist_invalid (field codes invalid)) (pair ids memo))
         (let packet (if cached (fill u8 2875 0) (call hist_packet event prior head target))
         (let code
           (if cached
-            (if (eq (at event (u32 486)) 1) 4 (at event (u32 485)))
-            (call decide packet (u32 827)))
+            (call ev_decision event)
+            (call decide packet (field (call decision_layout) bindings)))
         (let resolved (if cached event (call hist_resolve event prior target code replay))
-        (let changed
-          (and
-            (eq (at resolved (u32 301)) 64)
-          (and (eq (at resolved (u32 486)) 0) (eq (at resolved (u32 487)) 0)))
+        (let changed (call ev_advances resolved)
           (pair resolved
             (if changed
-              (let key (call hist_slot resolved (u32 335))
+              (let key (call hist_slot resolved (field layout snapshot))
               (let row (if replay (call hist_recent memo events count key) (u32 0))
                 (if (eq row (u32 0))
                   (call hist_snapshot dir key ids packet revisions code cached memo count)
                   (pair (call hist_revisit ids packet revisions code cached memo row) memo))))
-              (pair ids memo))))))))))))
+              (pair ids memo))))))))))))))
 
 (fn @0713f34079df6e50ac5456538f4aaea4
   (label hist_line)
@@ -107,6 +114,8 @@
     (use io_argc @81c81d065365ea955a4a48b2085ec960)
     (use hist_event @66d654c8cf6bd51983169402815a0891)
     (use ri_failed @f1b00d649082a0c1ea087f198360374c)
+    (use ev_unreadable @36cb6794e2aa65123825217d9d1cf4ad)
+    (use ev_missing @5d34d3a49a1c4966727ef18dc053b7a4)
     (use hist_fail @7d5b1891ca43dd313b892a2de460c6b4)
     (use hr_report @d2f6e6531ad904aa0761f9a53efe9754)
     (if (eq op 2)
@@ -120,9 +129,9 @@
         (if (and extra (gt count (u32 0)))
           (call hist_event events (sub count (u32 1)))
           (fill u8 8192 0))
-        (if (or (call ri_failed) (eq (at selected (u32 301)) 255))
+        (if (or (call ri_failed) (call ev_unreadable selected))
           1
-        (if (and (or (eq op 3) (eq op 4)) (eq (at selected (u32 301)) 0))
+        (if (and (or (eq op 3) (eq op 4)) (call ev_missing selected))
           (call hist_fail
             (if (eq op 3)
               (bytes 8192 "unknown checkpoint revision")
@@ -274,19 +283,25 @@
     (require true)
     (ensure true))
   (body
-    (loop
-      (packet (fill u8 2875 0))
-      (i (range (u32 827)))
-      (let value
-        (if (gt (u32 301) i)
-          (at event i)
-        (if (gt (u32 602) i)
-          (at prior (sub i (u32 301)))
-        (if (gt (u32 677) i)
-          (at head (sub i (u32 192)))
-        (if (gt (u32 752) i) (at head (sub i (u32 342))) (at target (sub i (u32 417)))))))
-        (next (put packet i value)))
-      (finish packet))))
+    (use event_layout @488c37a404aafe26b9380c0ab6d7d124)
+    (use decision_layout @b787f0b24667b9d561e2984a87ebd2cc)
+    (let layout (call event_layout)
+    (let dest (call decision_layout)
+      (loop
+        (packet (fill u8 2875 0))
+        (i (range (field dest bindings)))
+        (let value
+          (if (gt (field dest prior) i)
+            (at event i)
+          (if (gt (field dest head_revision) i)
+            (at prior (sub i (field dest prior)))
+          (if (gt (field dest head_snapshot) i)
+            (at head (add (field layout revision) (sub i (field dest head_revision))))
+          (if (gt (field dest target_snapshot) i)
+            (at head (add (field layout snapshot) (sub i (field dest head_snapshot))))
+            (at target (add (field layout snapshot) (sub i (field dest target_snapshot))))))))
+          (next (put packet i value)))
+        (finish packet))))))
 
 (fn @2919ee32051e92e19f5cef6ef5feb683
   (label hist_id)
@@ -306,13 +321,15 @@
     (require (le count events))
     (ensure true))
   (body
+    (use event_layout @488c37a404aafe26b9380c0ab6d7d124)
     (use hist_key_at @4a3ce3fbd43b0d5e7f6ea3bebaed344f)
-    (loop
-      (absent false)
-      (i (range (if (gt count (u32 16)) (u32 16) count)))
-      (let index (sub count (add i (u32 1)))
-        (if (call hist_key_at events index (u32 225) key) (stop true) (next absent)))
-      (finish absent))))
+    (let layout (call event_layout)
+      (loop
+        (absent false)
+        (i (range (if (gt count (u32 16)) (u32 16) count)))
+        (let index (sub count (add i (u32 1)))
+          (if (call hist_key_at events index (field layout note) key) (stop true) (next absent)))
+        (finish absent)))))
 
 (fn @392f24f0b97a6dcbb237315739eb55ee
   (label hist_slot)
@@ -322,7 +339,10 @@
     (out (array u8 8192))
     (require (le pos (u32 410)))
     (ensure true))
-  (body (use ac_slice @a916201d98fd1fa1cd31c4e836642709) (call ac_slice event pos (u32 75))))
+  (body
+    (use event_layout @488c37a404aafe26b9380c0ab6d7d124)
+    (use ac_slice @a916201d98fd1fa1cd31c4e836642709)
+    (let layout (call event_layout) (call ac_slice event pos (field layout key_bytes)))))
 
 (fn @398818acb697e7b4b0380808f69f543c
   (label hist_with_note)
@@ -339,21 +359,24 @@
     (require (le n (u32 16777216)))
     (ensure true))
   (body
+    (use event_layout @488c37a404aafe26b9380c0ab6d7d124)
     (use obj_compute @d2274e2ad3086c18a124e9f3ff6da0c6)
     (use hist_insert @7b9116a2f3ddd24c4837c296eb05b9e1)
     (use hist_run @1757847da89c937c6adf6e10f76684ae)
     (use obj_publish @7d289ebb86e4509a78126832de058fe7)
     (use hist_advance @3b4933a496bbb0f541fb12df02dd1feb)
     (use hist_fail @7d5b1891ca43dd313b892a2de460c6b4)
+    (let layout (call event_layout)
     (let key (call obj_compute data n)
-    (let prepared (call hist_insert request (u32 225) (first key) (u32 75))
+    (let prepared
+      (call hist_insert request (field layout note) (first key) (field layout key_bytes))
     (let proposal (call hist_run dir project op false prepared)
       (if (not (eq (first proposal) 4))
         (first proposal)
       (if (call obj_publish dir (first key) data n)
         (call hist_advance dir project op prepared proposal)
         (call hist_fail
-          (bytes 8192 "could not save the checkpoint note")))))))))
+          (bytes 8192 "could not save the checkpoint note"))))))))))
 
 (fn @399120e964851ca0a3e46b2bf6247212
   (label hist_key)
@@ -399,31 +422,33 @@
     (require true)
     (ensure true))
   (body
+    (use event_layout @488c37a404aafe26b9380c0ab6d7d124)
     (use hist_run @1757847da89c937c6adf6e10f76684ae)
     (use hist_note_valid @075bb1003fcccdea618d776b136ee881)
     (use hist_slot @392f24f0b97a6dcbb237315739eb55ee)
     (use hist_commit @6b7813303c2b7f08d3527b91c2e6f0fa)
     (use hist_fail @7d5b1891ca43dd313b892a2de460c6b4)
-    (loop
-      (outcome 1)
-      (attempt (range (u32 128)))
-      (let proposal
-        (if (eq attempt (u32 0)) initial (call hist_run dir project op false request))
-        (if (not (eq (first proposal) 4))
-          (stop (first proposal))
-          (let event (first (second proposal))
-          (let catalog (second (second proposal))
-          (let status
-            (if
-              (and
-                (gt attempt (u32 0))
-                (not (call hist_note_valid dir (call hist_slot event (u32 225)))))
-              3
-              (call hist_commit dir project (first catalog) (second catalog) event))
-            (if (eq status 2) (next outcome) (stop status)))))))
-      (finish
-        (call hist_fail
-          (bytes 8192 "checkpoint changed during every retry"))))))
+    (let layout (call event_layout)
+      (loop
+        (outcome 1)
+        (attempt (range (u32 128)))
+        (let proposal
+          (if (eq attempt (u32 0)) initial (call hist_run dir project op false request))
+          (if (not (eq (first proposal) 4))
+            (stop (first proposal))
+            (let event (first (second proposal))
+            (let catalog (second (second proposal))
+            (let status
+              (if
+                (and
+                  (gt attempt (u32 0))
+                  (not (call hist_note_valid dir (call hist_slot event (field layout note)))))
+                3
+                (call hist_commit dir project (first catalog) (second catalog) event))
+              (if (eq status 2) (next outcome) (stop status)))))))
+        (finish
+          (call hist_fail
+            (bytes 8192 "checkpoint changed during every retry")))))))
 
 (fn @3e34e1066a4d06d36284de2c8bad9c19
   (label hist_find)
@@ -436,9 +461,10 @@
   (body
     (use inc_count @5d8fd1038136b2180b923c6f1d3a361b)
     (use inc_chain @5614e15bce73ec01849230f96226ac43)
+    (use ev_missing @5d34d3a49a1c4966727ef18dc053b7a4)
     (let base (call inc_count value)
     (let found (call inc_chain events count base value revision false)
-      (if (or (eq base (u32 0)) (not (eq (at (second found) (u32 301)) 0)))
+      (if (or (eq base (u32 0)) (not (call ev_missing (second found))))
         found
         (call inc_chain events count base value revision true))))))
 
@@ -457,6 +483,7 @@
     (require (le n (len image)))
     (ensure true))
   (body
+    (use replay_layout @008016570ee1a8fc74487167a7f299a9)
     (use ct_start @24fffe9010a2b7efbcc03f521eea8e61)
     (use ct_entries @3369001abc3d63fc363b6872fd5722cb)
     (use ct_count @c66a64fa6f46bcb332632dd7955c64d7)
@@ -468,6 +495,7 @@
     (use px_get @cfb8dbbdcf9565c352423a2a1a152d01)
     (use hist_expand @7f235e5a8bc918215e1fa01b6053a5cd)
     (use obj_load_large @9230684c6b469b6b3cf0422f3bbcf658)
+    (let offsets (call replay_layout)
     (let bad (pair 1 (pair (u32 0) (u32 0)))
     (let missing (u32 4294967295)
       (if (eq n (u32 0))
@@ -506,7 +534,9 @@
                       (let length (call ac_len previous)
                         (if (or (gt skip (u32 0)) (eq length (u32 0)))
                           (let prefix
-                            (if (gt skip (u32 0)) (call px_get header (u32 20)) (u32 0))
+                            (if (gt skip (u32 0))
+                              (call px_get header (field offsets events))
+                              (u32 0))
                           (let extra (sub total skip)
                             (if (gt extra (sub (u32 4294967294) prefix))
                               (stop bad)
@@ -522,7 +552,7 @@
                             (pair
                               (call obj_load_large dir previous length)
                               (pair total pending)))))))))))))))))))
-          (finish bad)))))))
+          (finish bad))))))))
 
 (type @4500acfe21f25682ba8c86ff5371dad3
   (label hist_binding)
@@ -568,18 +598,20 @@
     (require (and (gt events index) (le field_start (u32 437))))
     (ensure true))
   (body
+    (use event_layout @488c37a404aafe26b9380c0ab6d7d124)
     (use io_peek_with @3459cdd13283927124eea1ef51ed8293)
+    (let layout (call event_layout)
     (let row (sub events (add index (u32 1)))
       (loop
         (ok true)
-        (j (range (u32 75)))
+        (j (range (field layout key_bytes)))
         (let pos (add field_start j)
         (let word (call io_peek_with (u32 0) row (shr pos (u32 2)) key)
         (let shift (mul (band pos (u32 3)) (u32 8))
           (if (eq (convert u32 (at key j)) (band (shr word shift) (u32 255)))
             (next ok)
             (stop false)))))
-        (finish ok)))))
+        (finish ok))))))
 
 (fn @4bf958bd60d72b32ed042a5d775fbae8
   (label hist_dispatch)
@@ -639,21 +671,24 @@
     (require (le n (u32 8192)))
     (ensure true))
   (body
+    (use event_layout @488c37a404aafe26b9380c0ab6d7d124)
     (use obj_key @f4c6803b5f5e86c17905eb57a8648391)
     (use hist_insert @7b9116a2f3ddd24c4837c296eb05b9e1)
     (use hist_run @1757847da89c937c6adf6e10f76684ae)
     (use obj_publish_small @0a7fe225786797bfd8ad44937e89898d)
     (use hist_advance @3b4933a496bbb0f541fb12df02dd1feb)
     (use hist_fail @7d5b1891ca43dd313b892a2de460c6b4)
+    (let layout (call event_layout)
     (let key (call obj_key data n)
-    (let prepared (call hist_insert request (u32 225) (first key) (u32 75))
+    (let prepared
+      (call hist_insert request (field layout note) (first key) (field layout key_bytes))
     (let proposal (call hist_run dir project op false prepared)
       (if (not (eq (first proposal) 4))
         (first proposal)
       (if (call obj_publish_small dir (first key) data n)
         (call hist_advance dir project op prepared proposal)
         (call hist_fail
-          (bytes 8192 "could not save the checkpoint note")))))))))
+          (bytes 8192 "could not save the checkpoint note"))))))))))
 
 (fn @6205bb042ea43bede4542aa492d18651
   (label hist_read_note)
@@ -767,19 +802,21 @@
     (require (le count events))
     (ensure (le result (u32 15391))))
   (body
+    (use event_layout @488c37a404aafe26b9380c0ab6d7d124)
     (use hist_key_at @4a3ce3fbd43b0d5e7f6ea3bebaed344f)
-    (loop
-      (absent (u32 0))
-      (i (range (u32 16)))
-      (let row (add (u32 1) (mul i (u32 1026)))
-      (let event (at memo row)
-        (if
-          (and
-            (and (gt event (u32 0)) (le event count))
-            (call hist_key_at events (sub event (u32 1)) (u32 335) key))
-          (stop row)
-          (next absent))))
-      (finish absent))))
+    (let layout (call event_layout)
+      (loop
+        (absent (u32 0))
+        (i (range (u32 16)))
+        (let row (add (u32 1) (mul i (u32 1026)))
+        (let event (at memo row)
+          (if
+            (and
+              (and (gt event (u32 0)) (le event count))
+              (call hist_key_at events (sub event (u32 1)) (field layout snapshot) key))
+            (stop row)
+            (next absent))))
+        (finish absent)))))
 
 (fn @691ac3b7789a2b8c0e68d39f6c923683
   (label hist_resolve)
@@ -795,37 +832,57 @@
     (require true)
     (ensure true))
   (body
+    (use history_codes @9e13fe06709f06e79c726b2607f34b25)
+    (use event_layout @488c37a404aafe26b9380c0ab6d7d124)
+    (use ev_present @1af89bd6e01db796d0d924bbf6da5c74)
+    (use ev_is_restore @74da7c0f85ed1f21c194d32d708fd580)
     (use hist_invalid @c84bc6c4efae3c1472fcee6f4efaa845)
     (use hist_slot @392f24f0b97a6dcbb237315739eb55ee)
     (use ac_eq @7f9b626c092baf6eb191e48bd42d95ba)
     (use hist_insert @7b9116a2f3ddd24c4837c296eb05b9e1)
-    (let known (eq (at prior (u32 301)) 64)
-    (let restore (eq (at event (u32 300)) 1)
+    (let codes (call history_codes)
+    (let layout (call event_layout)
+    (let known (call ev_present prior)
+    (let restore (call ev_is_restore event)
       (if (and replay known)
-        (call hist_invalid 11)
-      (if (and known (eq code 5))
-        (put prior (u32 487) 1)
-      (if (or (eq code 0) (gt code 4))
+        (call hist_invalid (field codes duplicate))
+      (if (and known (eq code (field codes retry)))
+        (put prior (field layout retry) 1)
+      (if (or (eq code (field codes bad_restore)) (gt code (field codes unchanged)))
         (call hist_invalid code)
-      (if (and restore (eq (at target (u32 410)) 0))
-        (call hist_invalid 0)
-        (let unchanged (if (eq code 4) 1 0)
-        (let action (if (eq code 4) (if restore 3 2) code)
+      (if (and restore (eq (at target (field layout revision)) 0))
+        (call hist_invalid (field codes bad_restore))
+        (let unchanged (if (eq code (field codes unchanged)) 1 0)
+        (let action
+          (if (eq code (field codes unchanged))
+            (if restore (field codes restore) (field codes edit))
+            code)
         (let snapshot
-          (if restore (call hist_slot target (u32 335)) (call hist_slot event (u32 75)))
+          (if restore
+            (call hist_slot target (field layout snapshot))
+            (call hist_slot event (field layout operand)))
           (if replay
             (if
               (and
-                (eq (at event (u32 485)) action)
+                (eq (at event (field layout action)) action)
               (and
-                (eq (at event (u32 486)) unchanged)
-                (call ac_eq (call hist_slot event (u32 335)) snapshot (u32 75))))
+                (eq (at event (field layout unchanged)) unchanged)
+                (call ac_eq
+                  (call hist_slot event (field layout snapshot))
+                  snapshot
+                  (field layout key_bytes))))
               event
-              (call hist_invalid 10))
+              (call hist_invalid (field codes invalid)))
             (put
-              (put (call hist_insert event (u32 335) snapshot (u32 75)) (u32 485) action)
-              (u32 486)
-              unchanged)))))))))))))
+              (put
+                (call hist_insert event
+                  (field layout snapshot)
+                  snapshot
+                  (field layout key_bytes))
+                (field layout action)
+                action)
+              (field layout unchanged)
+              unchanged)))))))))))))))
 
 (fn @6b7813303c2b7f08d3527b91c2e6f0fa
   (label hist_commit)
@@ -841,13 +898,16 @@
     (require true)
     (ensure true))
   (body
+    (use event_layout @488c37a404aafe26b9380c0ab6d7d124)
     (use hr_encode @1eb4b25872bd706279df6ad434e5b6ed)
     (use obj_save @247e40799a9381e6803820a6d05e2112)
     (use hist_fail @7d5b1891ca43dd313b892a2de460c6b4)
     (use ac_commit @127e2f8e346ff95328e2f303ee232085)
+    (use ev_unchanged @afbb6508cb7c317228601253a27d2d94)
     (use hist_slot @392f24f0b97a6dcbb237315739eb55ee)
     (use hist_insert @7b9116a2f3ddd24c4837c296eb05b9e1)
     (use hr_report @d2f6e6531ad904aa0761f9a53efe9754)
+    (let layout (call event_layout)
     (let bytes (call hr_encode project event)
       (if (or (eq (second bytes) (u32 0)) (gt (second bytes) (u32 512)))
         1
@@ -862,9 +922,13 @@
                   2
                   (call hist_fail
                     (bytes 8192 "Could not confirm the checkpoint. Check its receipt.")))
-                (let current (if (eq (at event (u32 486)) 1) (call hist_slot event (u32 0)) key)
-                (let committed (call hist_insert event (u32 410) key (u32 75))
-                  (if (call hr_report 4 (u32 0) (u32 0) current (u32 0) (u32 0) committed) 0 1))))))))))))
+                (let current
+                  (if (call ev_unchanged event)
+                    (call hist_slot event (field layout parent))
+                    key)
+                (let committed
+                  (call hist_insert event (field layout revision) key (field layout key_bytes))
+                  (if (call hr_report 4 (u32 0) (u32 0) current (u32 0) (u32 0) committed) 0 1)))))))))))))
 
 (fn @7b9116a2f3ddd24c4837c296eb05b9e1
   (label hist_insert)
@@ -910,14 +974,18 @@
     (require true)
     (ensure true))
   (body
+    (use event_layout @488c37a404aafe26b9380c0ab6d7d124)
     (use hist_slot @392f24f0b97a6dcbb237315739eb55ee)
     (use pr_row @944991faed97862031a4fabfc9dca766)
     (use hist_transition @04e822acba0ab6606b7a2b793912d663)
+    (use ev_missing @5d34d3a49a1c4966727ef18dc053b7a4)
+    (use ev_is_retry @890d766b32a47eb6cf9d7cdeab9dcb31)
     (use ac_remember @85878c4ed3e8f16ac7308748313d8f47)
     (use hr_report @d2f6e6531ad904aa0761f9a53efe9754)
     (use hist_fail @7d5b1891ca43dd313b892a2de460c6b4)
     (use hist_report @12bb83bd8039235cd3e2c6fcaf48f63b)
-    (let head (call hist_slot head_event (u32 410))
+    (let layout (call event_layout)
+    (let head (call hist_slot head_event (field layout revision))
       (if (eq op 0)
         (if (eq count (u32 0))
           (pair 1 (fill u8 8192 0))
@@ -928,9 +996,9 @@
             false false
             (fill u32 16417 (u32 0)))
         (let event (first candidate)
-          (if (or (eq (at event (u32 301)) 0) (eq (first (second candidate)) (u32 4294967295)))
+          (if (or (call ev_missing event) (eq (first (second candidate)) (u32 4294967295)))
             (pair 3 (fill u8 8192 0))
-          (if (eq (at event (u32 487)) 1)
+          (if (call ev_is_retry event)
             (let remembered (and (gt count reused) (call ac_remember dir project image n))
               (pair
                 (if (call hr_report 4 events count head revisions reused event) 0 1)
@@ -944,7 +1012,7 @@
         (let remembered (and (gt count reused) (call ac_remember dir project image n))
           (pair
             (call hist_report op events count head revisions reused request)
-            (fill u8 8192 0))))))))
+            (fill u8 8192 0)))))))))
 
 (fn @84b506c1216fa97b3a4eb0b9e8fe1a8e
   (label hist_log_options)
@@ -1108,29 +1176,34 @@
     (require (le count events))
     (ensure true))
   (body
+    (use pack_layout @3e809e9e587171af346a583e4c9728ad)
+    (use event_layout @488c37a404aafe26b9380c0ab6d7d124)
     (use obj_load @77625234e04cc10733aaa4ec7f229448)
     (use hist_error @bacf911022115296e85a4b6a3f72b99d)
     (use px_put @9e0cef7b913c653d18f8ea5470ce7186)
     (use hr_decode @4ab4fef145797d38d0b348a67bf11921)
     (use io_peek_with @3459cdd13283927124eea1ef51ed8293)
+    (use ev_missing @5d34d3a49a1c4966727ef18dc053b7a4)
     (use hist_slot @392f24f0b97a6dcbb237315739eb55ee)
     (use hist_recent_note @2ee1c155d8549d13d6597a9e5ac1420b)
     (use hist_note_valid @075bb1003fcccdea618d776b136ee881)
+    (let pack_fields (call pack_layout)
+    (let layout (call event_layout)
     (let raw (call obj_load dir key n)
       (if (gt (second raw) (u32 512))
         (let reported (call hist_error key) (fill u8 8192 0))
         (let event
           (call px_put
             (call hr_decode project key (first raw) (second raw))
-            (u32 496)
-            (call io_peek_with (u32 5) (u32 0) (u32 4) key))
-          (if (eq (at event (u32 301)) 0)
+            (field layout locator)
+            (call io_peek_with (u32 5) (u32 0) (shr (field pack_fields locator) (u32 2)) key))
+          (if (call ev_missing event)
             (let reported (call hist_error key) (fill u8 8192 0))
           (if
-            (let note (call hist_slot event (u32 225))
+            (let note (call hist_slot event (field layout note))
               (or (call hist_recent_note events count note) (call hist_note_valid dir note)))
             event
-            (fill u8 8192 0))))))))
+            (fill u8 8192 0))))))))))
 
 (fn @ab7a2ca3ffe985071abb8b91a9181026
   (label hist_prepare)
@@ -1147,13 +1220,20 @@
     (require true)
     (ensure true))
   (body
+    (use event_layout @488c37a404aafe26b9380c0ab6d7d124)
     (use hist_insert @7b9116a2f3ddd24c4837c296eb05b9e1)
-    (let with_parent (call hist_insert (fill u8 8192 0) (u32 0) parent (u32 75))
-    (let with_operand (call hist_insert with_parent (u32 75) operand (u32 75))
-    (let with_author (call hist_insert with_operand (u32 150) author (u32 33))
-    (let with_note (call hist_insert with_author (u32 225) note_key (u32 75))
-    (let with_event (call hist_insert with_note (u32 301) event (u32 33))
-      (put with_event (u32 300) (if restore 1 0)))))))))
+    (let layout (call event_layout)
+    (let with_parent
+      (call hist_insert (fill u8 8192 0) (field layout parent) parent (field layout key_bytes))
+    (let with_operand
+      (call hist_insert with_parent (field layout operand) operand (field layout key_bytes))
+    (let with_author
+      (call hist_insert with_operand (field layout author) author (field layout id_bytes))
+    (let with_note
+      (call hist_insert with_author (field layout note) note_key (field layout key_bytes))
+    (let with_event
+      (call hist_insert with_note (field layout event_id) event (field layout id_bytes))
+      (put with_event (field layout restore) (if restore 1 0))))))))))
 
 (fn @bacf911022115296e85a4b6a3f72b99d
   (label hist_error)
@@ -1170,19 +1250,21 @@
   (export)
   (contract (in (code u8)) (out (array u8 8192)) (require true) (ensure true))
   (body
-    (if (eq code 0)
-      (bytes 8192 "restore requires an earlier revision")
-    (if (eq code 6)
-      (bytes 8192 "event belongs to a different request")
-    (if (eq code 7)
-      (bytes 8192 "stale parent revision")
-    (if (eq code 8)
-      (bytes 8192 "definition kind changed")
-    (if (eq code 9)
-      (bytes 8192 "retired definition ID requires restore")
-    (if (eq code 11)
-      (bytes 8192 "duplicate checkpoint event")
-      (bytes 8192 "invalid checkpoint history")))))))))
+    (use history_codes @9e13fe06709f06e79c726b2607f34b25)
+    (let codes (call history_codes)
+      (if (eq code (field codes bad_restore))
+        (bytes 8192 "restore requires an earlier revision")
+      (if (eq code (field codes conflict))
+        (bytes 8192 "event belongs to a different request")
+      (if (eq code (field codes stale_parent))
+        (bytes 8192 "stale parent revision")
+      (if (eq code (field codes kind_changed))
+        (bytes 8192 "definition kind changed")
+      (if (eq code (field codes retired))
+        (bytes 8192 "retired definition ID requires restore")
+      (if (eq code (field codes duplicate))
+        (bytes 8192 "duplicate checkpoint event")
+        (bytes 8192 "invalid checkpoint history"))))))))))
 
 (fn @c19f73060c406a7edc4a3f465384e7f2
   (label hist_request)
@@ -1339,6 +1421,10 @@
     (require (le n (len image)))
     (ensure true))
   (body
+    (use pack_layout @3e809e9e587171af346a583e4c9728ad)
+    (use replay_layout @008016570ee1a8fc74487167a7f299a9)
+    (use history_codes @9e13fe06709f06e79c726b2607f34b25)
+    (use event_layout @488c37a404aafe26b9380c0ab6d7d124)
     (use io_fetch @f707ce0f848a4dc1fd1fd0cc072a4aaa)
     (use px_get @cfb8dbbdcf9565c352423a2a1a152d01)
     (use io_stat @fdc0f635b7d28e170853aee9c9f48c63)
@@ -1356,31 +1442,46 @@
     (use hist_tables @6314d889435a7e4ec72ea87df62a08ec)
     (use hist_event @66d654c8cf6bd51983169402815a0891)
     (use hist_cached @463969e924fba8468c5aa75361ec01ae)
+    (use ev_missing @5d34d3a49a1c4966727ef18dc053b7a4)
     (use hist_add_index @3d51b6a05f138d17fbf29885f7abf4b0)
     (use hist_transition @04e822acba0ab6606b7a2b793912d663)
+    (use ev_present @1af89bd6e01db796d0d924bbf6da5c74)
     (use hist_invalid @c84bc6c4efae3c1472fcee6f4efaa845)
     (use inc_present @23780462c17f1bf2b636dffea6698d57)
     (use inc_save @bcaf9b567f07024a61599c82d7bfb821)
     (use hist_done @8283c5a4f71556633b243d9454d32448)
+    (let pack_fields (call pack_layout)
+    (let offsets (call replay_layout)
+    (let codes (call history_codes)
+    (let layout (call event_layout)
     (let opened (call io_fetch (u32 5) (u32 0))
     (let pack (first opened)
     (let eligible
-      (and (gt op 0) (and (eq (second opened) (u32 512)) (eq (call px_get pack (u32 0)) dir)))
+      (and
+        (gt op 0)
+      (and
+        (eq (second opened) (u32 512))
+        (eq (call px_get pack (field pack_fields directory)) dir)))
     (let directory (call io_stat dir)
-    (let index_info (call io_stat (call px_get pack (u32 4)))
-    (let data_info (call io_stat (call px_get pack (u32 8)))
+    (let index_info (call io_stat (call px_get pack (field pack_fields index_file)))
+    (let data_info (call io_stat (call px_get pack (field pack_fields data_file)))
     (let header
       (if (and eligible (not full))
         (call inc_probe pack dir project directory index_info data_info candidate)
         (fill u8 8192 0))
-    (let recording (and eligible (call io_poke_with (u32 5) (u32 0) (u32 57) (u32 1) pack))
+    (let recording
+      (and eligible
+        (call io_poke_with (u32 5) (u32 0) (shr (field offsets tracking) (u32 2)) (u32 1) pack))
     (let all_events (call hist_events dir project image n full header)
     (let events (first (second all_events))
     (let reused (second (second all_events))
     (let base (call inc_count request)
     (let seed
       (and
-        (and recording (eq (call io_peek_with (u32 5) (u32 0) (u32 57) pack) (u32 1)))
+        (and recording
+          (eq
+            (call io_peek_with (u32 5) (u32 0) (shr (field offsets tracking) (u32 2)) pack)
+            (u32 1)))
       (and
         (and
           (eq base (u32 0))
@@ -1413,22 +1514,24 @@
           (s
             (pair
               (pair
-                (if (eq base (u32 0)) (u32 0) (call px_get header (u32 28)))
+                (if (eq base (u32 0)) (u32 0) (call px_get header (field offsets ids)))
                 (fill u32 16417 (u32 0)))
               (if (eq base (u32 0))
                 (pair events (u32 0))
-                (pair (call px_get header (u32 32)) (call px_get header (u32 24))))))
+                (pair
+                  (call px_get header (field offsets head))
+                  (call px_get header (field offsets revisions))))))
           (step (range (sub events base)))
           (let i (add base step)
           (let ids (first s)
           (let current (first (second s))
           (let revisions (second (second s))
           (let event (call hist_event events i)
-          (let changed (eq (at event (u32 486)) 0)
+          (let changed (eq (at event (field layout unchanged)) 0)
           (let position (if changed (pair i (add revisions (u32 1))) (second s))
             (if cached_read
               (let slot (if changed (call hist_cached dir events i event (second ids)) (u32 0))
-                (if (or (eq slot (u32 4294967295)) (eq (at event (u32 301)) 0))
+                (if (or (eq slot (u32 4294967295)) (call ev_missing event))
                   (stop (pair 3 (fill u8 8192 0)))
                 (if (and need_index (not (call hist_add_index events i event changed)))
                   (stop (pair 1 (fill u8 8192 0)))
@@ -1444,7 +1547,7 @@
                   (second ids))
                 (if
                   (or
-                    (eq (at (first checked) (u32 301)) 0)
+                    (call ev_missing (first checked))
                     (eq (first (second checked)) (u32 4294967295)))
                   (stop (pair 3 (fill u8 8192 0)))
                 (if (not (call hist_add_index events i event changed))
@@ -1455,15 +1558,15 @@
             (let head_event (call hist_event events head_pos)
             (let revisions (second (second s))
             (let ids (first (first s))
-              (if (and (gt events (u32 0)) (not (eq (at head_event (u32 301)) 64)))
-                (pair 3 (call hist_invalid 10))
+              (if (and (gt events (u32 0)) (not (call ev_present head_event)))
+                (pair 3 (call hist_invalid (field codes invalid)))
                 (let saved
                   (and
                     (and seed (not (and full (call inc_present dir project events ids))))
                     (call inc_save pack dir project image n events revisions ids
                       head_pos directory index_info data_info))
                   (call hist_done dir project image n op events events head_event
-                    revisions reused ids request))))))))))))))))))))))))))))
+                    revisions reused ids request))))))))))))))))))))))))))))))))
 
 (fn @ee921a2d6c532f236e897d5934a3b335
   (label hist_binding_for)
@@ -1499,6 +1602,7 @@
     (require (le n (len image)))
     (ensure true))
   (body
+    (use pack_layout @3e809e9e587171af346a583e4c9728ad)
     (use io_fetch @f707ce0f848a4dc1fd1fd0cc072a4aaa)
     (use px_get @cfb8dbbdcf9565c352423a2a1a152d01)
     (use inc_load @bacfe3c90b1fbfb772271954d7715bb7)
@@ -1506,6 +1610,7 @@
     (use ri_close @4162131e27147c75530da9afabec2712)
     (use ri_failed @f1b00d649082a0c1ea087f198360374c)
     (use io_store @ec79091db87b52ea169b3533b0661ec8)
+    (let pack_fields (call pack_layout)
     (let opened (call io_fetch (u32 5) (u32 0))
     (let pack (first opened)
     (let empty (fill u8 8192 0)
@@ -1515,7 +1620,9 @@
           (and (gt op 0) (not full))
         (and
           (gt n (u32 0))
-        (and (eq (second opened) (u32 512)) (eq (call px_get pack (u32 0)) dir))))
+        (and
+          (eq (second opened) (u32 512))
+          (eq (call px_get pack (field pack_fields directory)) dir))))
         (call inc_load dir project)
         empty)
     (let result_pair (call hist_replay dir project image n op full request candidate)
@@ -1526,4 +1633,4 @@
         result_pair
       (if (call io_store (u32 5) (u32 0) pack)
         (call hist_replay dir project image n op full request empty)
-        (pair 1 empty))))))))))))
+        (pair 1 empty)))))))))))))

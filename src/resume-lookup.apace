@@ -3,34 +3,43 @@
   (export)
   (contract (in (index u32)) (out (array u8 8192)) (require true) (ensure true))
   (body
+    (use pack_layout @3e809e9e587171af346a583e4c9728ad)
+    (use replay_layout @008016570ee1a8fc74487167a7f299a9)
     (use io_fetch @f707ce0f848a4dc1fd1fd0cc072a4aaa)
     (use px_get @cfb8dbbdcf9565c352423a2a1a152d01)
     (use inc_ref @2c7e42dc545269648512ee1fc7604d85)
+    (use ev_read_error @bbb054a3a30c277130c4c3de37e47a29)
     (use inc_loose_event @de85c04ba01afb9ea6aa67cb48876f76)
     (use px_read @ef59f628aec6b3c11d913bfaefffc80f)
     (use short_pk_chain @226e0a045ecc46fd93c9df058679599b)
     (use hr_decode @4ab4fef145797d38d0b348a67bf11921)
     (use ac_slice @a916201d98fd1fa1cd31c4e836642709)
+    (use ev_present @1af89bd6e01db796d0d924bbf6da5c74)
+    (let pack_fields (call pack_layout)
+    (let offsets (call replay_layout)
     (let pack (first (call io_fetch (u32 5) (u32 0)))
-    (let idx (call px_get pack (u32 4))
-    (let count (call px_get pack (u32 12))
+    (let idx (call px_get pack (field pack_fields index_file))
+    (let count (call px_get pack (field pack_fields objects))
     (let ordinal (band (call inc_ref index (u32 0) pack) (u32 2147483647))
       (if (gt ordinal (u32 16809984))
-        (put (fill u8 8192 0) (u32 301) 255)
+        (call ev_read_error)
       (if (gt ordinal (u32 16777216))
         (call inc_loose_event pack (sub ordinal (u32 16777217)))
         (let row (call px_read idx count ordinal)
-        (let invalid (put (fill u8 8192 0) (u32 301) 255)
+        (let invalid (call ev_read_error)
           (if (eq (at row 0) 0)
             invalid
-            (let raw (call short_pk_chain idx (call px_get pack (u32 8)) count row)
+            (let raw
+              (call short_pk_chain idx
+                (call px_get pack (field pack_fields data_file))
+                count row)
             (let event
               (call hr_decode
-                (call ac_slice pack (u32 40) (u32 33))
+                (call ac_slice pack (field offsets project) (u32 33))
                 (call ac_slice row (u32 0) (u32 75))
                 (first raw)
                 (second raw))
-              (if (eq (at event (u32 301)) 64) event invalid))))))))))))))
+              (if (call ev_present event) event invalid))))))))))))))))
 
 (fn @2c7e42dc545269648512ee1fc7604d85
   (label inc_ref)
@@ -41,11 +50,13 @@
     (require true)
     (ensure true))
   (body
+    (use replay_layout @008016570ee1a8fc74487167a7f299a9)
     (use ri_word @2b91783a78d8011b1580a0515abadaab)
     (use px_get @cfb8dbbdcf9565c352423a2a1a152d01)
-    (call ri_word scratch
-      (add (call px_get scratch (u32 392)) (div index (u32 42)))
-      (add (mul (rem index (u32 42)) (u32 3)) field_no))))
+    (let offsets (call replay_layout)
+      (call ri_word scratch
+        (add (call px_get scratch (field offsets locators)) (div index (u32 42)))
+        (add (mul (rem index (u32 42)) (u32 3)) field_no)))))
 
 (fn @5614e15bce73ec01849230f96226ac43
   (label inc_chain)
@@ -62,21 +73,25 @@
     (require true)
     (ensure true))
   (body
+    (use event_layout @488c37a404aafe26b9380c0ab6d7d124)
+    (use ev_read_error @bbb054a3a30c277130c4c3de37e47a29)
     (use hist_bucket @13287ee5a8d589b60a768959beb28098)
     (use io_fetch @f707ce0f848a4dc1fd1fd0cc072a4aaa)
     (use ri_word @2b91783a78d8011b1580a0515abadaab)
     (use io_peek_with @3459cdd13283927124eea1ef51ed8293)
     (use hist_event @66d654c8cf6bd51983169402815a0891)
+    (use ev_present @1af89bd6e01db796d0d924bbf6da5c74)
     (use inc_ref @2c7e42dc545269648512ee1fc7604d85)
     (use px_get @cfb8dbbdcf9565c352423a2a1a152d01)
+    (let layout (call event_layout)
     (let empty (pair (u32 0) (fill u8 8192 0))
-    (let bad (pair (u32 0) (put (fill u8 8192 0) (u32 301) 255))
+    (let bad (pair (u32 0) (call ev_read_error))
     (let width (if saved base (sub events base))
     (let first_row (if saved (u32 0) base)
     (let limit (if saved base count)
       (if (le limit first_row)
         empty
-        (let offset (if revision (u32 410) (u32 301))
+        (let offset (if revision (field layout revision) (field layout event_id))
         (let bucket (call hist_bucket width value (u32 0) revision)
         (let header (if saved (first (call io_fetch (u32 5) (u32 0))) value)
         (let page (shr bucket (u32 7))
@@ -99,27 +114,30 @@
               (let found
                 (loop
                   (ok true)
-                  (j (range (if revision (u32 75) (u32 33))))
+                  (j (range (if revision (field layout key_bytes) (field layout id_bytes))))
                   (if (eq (at row (add offset j)) (at value j)) (next ok) (stop false))
                   (finish ok))
-                (if (not (eq (at row (u32 301)) 64))
+                (if (not (call ev_present row))
                   (stop bad)
                 (if found
                   (stop (pair p row))
                   (next
                     (if saved
                       (call inc_ref index (if revision (u32 2) (u32 1)) header)
-                      (call px_get row (if revision (u32 492) (u32 488))))))))))))
-            (finish (if (eq p (u32 0)) empty bad)))))))))))))))))
+                      (call px_get row
+                        (if revision (field layout revision_link) (field layout event_link))))))))))))
+            (finish (if (eq p (u32 0)) empty bad))))))))))))))))))
 
 (fn @5d8fd1038136b2180b923c6f1d3a361b
   (label inc_count)
   (export)
   (contract (in (scratch (array u8 8192))) (out u32) (require true) (ensure true))
   (body
+    (use replay_layout @008016570ee1a8fc74487167a7f299a9)
     (use io_peek_with @3459cdd13283927124eea1ef51ed8293)
-    (let size (call io_peek_with (u32 5) (u32 0) (u32 5) scratch)
-      (if (gt size (u32 16777216)) (u32 0) size))))
+    (let offsets (call replay_layout)
+    (let size (call io_peek_with (u32 5) (u32 0) (shr (field offsets events) (u32 2)) scratch)
+      (if (gt size (u32 16777216)) (u32 0) size)))))
 
 (fn @2fbd12ed237a03a7b06b30d28fb7be89
   (label ri_log_ready)
@@ -130,12 +148,15 @@
     (require true)
     (ensure true))
   (body
+    (use replay_layout @008016570ee1a8fc74487167a7f299a9)
     (use io_fetch @f707ce0f848a4dc1fd1fd0cc072a4aaa)
     (use px_get @cfb8dbbdcf9565c352423a2a1a152d01)
     (use inc_ref @2c7e42dc545269648512ee1fc7604d85)
+    (use ev_unchanged @afbb6508cb7c317228601253a27d2d94)
     (use hist_event @66d654c8cf6bd51983169402815a0891)
+    (let offsets (call replay_layout)
     (let header (first (call io_fetch (u32 5) (u32 0)))
-    (let base (call px_get header (u32 20))
+    (let base (call px_get header (field offsets events))
       (or
         (eq base (u32 0))
         (loop
@@ -147,8 +168,8 @@
             (let tag
               (if (gt base index)
                 (call inc_ref index (u32 0) header)
-              (if (eq (at (call hist_event events index) (u32 486)) 1) (u32 2147483648) (u32 0)))
+              (if (call ev_unchanged (call hist_event events index)) (u32 2147483648) (u32 0)))
               (if (eq tag (u32 4294967295))
                 (stop false)
                 (next (if (or receipts (gt (u32 2147483648) tag)) (sub left (u32 1)) left))))))
-          (finish true)))))))
+          (finish true))))))))

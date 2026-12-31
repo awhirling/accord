@@ -3,21 +3,30 @@
   (export)
   (contract (in (pack (array u8 8192))) (out bool) (require true) (ensure true))
   (body
+    (use pack_layout @3e809e9e587171af346a583e4c9728ad)
     (use px_get @cfb8dbbdcf9565c352423a2a1a152d01)
     (use io_open @8f8cc1f0a53e920baad2d8ed8a5d9f34)
     (use io_names @e326b3efe3f19dd9af409e0009c29f10)
     (use inc_names @fe4918008c246b57c177622859bb7675)
     (use io_end @8573c47d0ccdcad9ef6314b820c4709e)
     (use io_close @83e2a299af2cb9c3ea00f0f1c56d6e02)
-    (or
-      (eq (call px_get pack (u32 12)) (u32 0))
-      (let fd (call io_open (call px_get pack (u32 0)) (bytes 8192 ".") (u32 1))
-        (if (eq fd (u32 4294967295))
-          false
-        (if (call io_names fd)
-          (let ok (call inc_names (call px_get pack (u32 4)) (call px_get pack (u32 12)))
-            (and (call io_end) ok))
-          (let closed (call io_close fd) false)))))))
+    (let pack_fields (call pack_layout)
+      (or
+        (eq (call px_get pack (field pack_fields objects)) (u32 0))
+        (let fd
+          (call io_open
+            (call px_get pack (field pack_fields directory))
+            (bytes 8192 ".")
+            (u32 1))
+          (if (eq fd (u32 4294967295))
+            false
+          (if (call io_names fd)
+            (let ok
+              (call inc_names
+                (call px_get pack (field pack_fields index_file))
+                (call px_get pack (field pack_fields objects)))
+              (and (call io_end) ok))
+            (let closed (call io_close fd) false))))))))
 
 (fn @1115fe511ddceb9262f8dfb11e3ad44d
   (label inc_valid)
@@ -28,18 +37,20 @@
     (require true)
     (ensure true))
   (body
+    (use replay_layout @008016570ee1a8fc74487167a7f299a9)
     (use px_get @cfb8dbbdcf9565c352423a2a1a152d01)
     (use ac_eq @7f9b626c092baf6eb191e48bd42d95ba)
     (use ac_slice @a916201d98fd1fa1cd31c4e836642709)
-    (let count (call px_get header (u32 20))
-    (let revisions (call px_get header (u32 24))
+    (let offsets (call replay_layout)
+    (let count (call px_get header (field offsets events))
+    (let revisions (call px_get header (field offsets revisions))
       (and
         (and (gt count (u32 0)) (le count (u32 16777216)))
       (and
         (and (gt revisions (u32 0)) (le revisions count))
       (and
-        (gt count (call px_get header (u32 32)))
-        (call ac_eq project (call ac_slice header (u32 40) (u32 33)) (u32 33)))))))))
+        (gt count (call px_get header (field offsets head)))
+        (call ac_eq project (call ac_slice header (field offsets project) (u32 33)) (u32 33))))))))))
 
 (fn @1e1226a32ebf7fc5a9e173c8e8270457
   (label inc_pack)
@@ -50,36 +61,48 @@
     (require true)
     (ensure true))
   (body
+    (use pack_layout @3e809e9e587171af346a583e4c9728ad)
+    (use replay_layout @008016570ee1a8fc74487167a7f299a9)
     (use px_get @cfb8dbbdcf9565c352423a2a1a152d01)
     (use inc_digest @97f347351d07ba57a400c2aea9c9f2df)
     (use ac_eq @7f9b626c092baf6eb191e48bd42d95ba)
     (use ac_slice @a916201d98fd1fa1cd31c4e836642709)
     (use ct_copy @222fcf725fc3deddc6f2f8bd72bf41d4)
+    (let pack_fields (call pack_layout)
+    (let offsets (call replay_layout)
     (let empty (fill u8 8192 0)
-      (if (eq (call px_get pack (u32 12)) (u32 0))
-        (if (or writing (eq (at header (u32 224)) 1)) (put header (u32 224) 1) empty)
-        (let idx (call inc_digest (call px_get pack (u32 4)))
+      (if (eq (call px_get pack (field pack_fields objects)) (u32 0))
+        (if (or writing (eq (at header (field offsets unpacked)) 1))
+          (put header (field offsets unpacked) 1)
+          empty)
+        (let idx (call inc_digest (call px_get pack (field pack_fields index_file)))
           (if
             (or
               (not (eq (at idx 32) 1))
               (and
                 (not writing)
-                (not (call ac_eq idx (call ac_slice header (u32 160) (u32 32)) (u32 32)))))
+                (not
+                  (call ac_eq idx
+                    (call ac_slice header (field offsets index_digest) (u32 32))
+                    (u32 32)))))
             empty
-            (let data (call inc_digest (call px_get pack (u32 8)))
+            (let data (call inc_digest (call px_get pack (field pack_fields data_file)))
               (if
                 (or
                   (not (eq (at data 32) 1))
                   (and
                     (not writing)
-                    (not (call ac_eq data (call ac_slice header (u32 192) (u32 32)) (u32 32)))))
+                    (not
+                      (call ac_eq data
+                        (call ac_slice header (field offsets data_digest) (u32 32))
+                        (u32 32)))))
                 empty
                 (call ct_copy
-                  (call ct_copy header (u32 160) idx (u32 0) (u32 32))
-                  (u32 192)
+                  (call ct_copy header (field offsets index_digest) idx (u32 0) (u32 32))
+                  (field offsets data_digest)
                   data
                   (u32 0)
-                  (u32 32))))))))))
+                  (u32 32))))))))))))
 
 (fn @a82c87d9958d051cebb590bc3dfb880d
   (label inc_bytes)
@@ -119,6 +142,7 @@
     (require true)
     (ensure true))
   (body
+    (use pack_layout @3e809e9e587171af346a583e4c9728ad)
     (use inc_valid @1115fe511ddceb9262f8dfb11e3ad44d)
     (use inc_unshadowed @0b8baca4290e0c8f6cb667b069e9fdfa)
     (use ri_keys @489b2d4b15019553d140b21a2d7600b1)
@@ -126,6 +150,7 @@
     (use inc_check_pack @62487eeb3372d9ea4672b52263e9b351)
     (use inc_stable @ff488e8bfbb63407d1a52f64774dbac3)
     (use ct_copy @222fcf725fc3deddc6f2f8bd72bf41d4)
+    (let pack_fields (call pack_layout)
     (let empty (fill u8 8192 0)
       (if
         (and
@@ -137,8 +162,12 @@
         (and
           (call inc_check_pack pack header index data)
           (call inc_stable pack directory index data))))
-        (call ct_copy header (u32 0) pack (u32 0) (u32 20))
-        empty))))
+        (call ct_copy header
+          (field pack_fields directory)
+          pack
+          (field pack_fields directory)
+          (field pack_fields bytes))
+        empty)))))
 
 (fn @bacfe3c90b1fbfb772271954d7715bb7
   (label inc_load)
@@ -183,6 +212,7 @@
     (require true)
     (ensure true))
   (body
+    (use replay_layout @008016570ee1a8fc74487167a7f299a9)
     (use io_peek @9ed62d0ca84338f693184f7616daa878)
     (use inc_bytes @a82c87d9958d051cebb590bc3dfb880d)
     (use io_file_fits @5a1a402e36de188d9d4fb267a8092ef0)
@@ -194,7 +224,8 @@
     (use inc_valid @1115fe511ddceb9262f8dfb11e3ad44d)
     (use inc_publish @e1d0beff4b816ea5c0fae08afd283060)
     (use io_close @83e2a299af2cb9c3ea00f0f1c56d6e02)
-    (let loose (call io_peek (u32 5) (u32 0) (u32 9))
+    (let offsets (call replay_layout)
+    (let loose (call io_peek (u32 5) (u32 0) (shr (field offsets loose) (u32 2)))
     (let size (call inc_bytes events ids loose)
       (if (or (eq size (u32 0)) (not (call io_file_fits (call ri_size size) (u32 0))))
         false
@@ -203,17 +234,20 @@
           (call px_put
             (call px_put
               (call px_put
-                (call px_put (call px_put (fill u8 8192 0) (u32 36) loose) (u32 20) events)
-                (u32 24)
+                (call px_put
+                  (call px_put (fill u8 8192 0) (field offsets loose) loose)
+                  (field offsets events)
+                  events)
+                (field offsets revisions)
                 revisions)
-              (u32 28)
+              (field offsets ids)
               ids)
-            (u32 32)
+            (field offsets head)
             head)
         (let header
           (call ct_copy
-            (call ct_copy block (u32 40) project (u32 0) (u32 33))
-            (u32 80)
+            (call ct_copy block (field offsets project) project (u32 0) (u32 33))
+            (field offsets marker)
             (first marker)
             (u32 0)
             (u32 75))
@@ -224,7 +258,7 @@
               (and
                 (and (le (second marker) (u32 74)) (call inc_valid header project))
                 (call inc_publish slot header pack directory index data))
-              (and (call io_close slot) ok))))))))))))
+              (and (call io_close slot) ok)))))))))))))
 
 (fn @dcd84cdaf97626bdee377155ff16b177
   (label inc_private)
@@ -253,6 +287,7 @@
     (require true)
     (ensure true))
   (body
+    (use replay_layout @008016570ee1a8fc74487167a7f299a9)
     (use io_unlink @820f1c2b15c67c341ae28f61cc44ed4b)
     (use cache_find @60fec42cc0501550aa12f3d600013430)
     (use inc_private @dcd84cdaf97626bdee377155ff16b177)
@@ -268,6 +303,7 @@
     (use io_close @83e2a299af2cb9c3ea00f0f1c56d6e02)
     (use inc_stable @ff488e8bfbb63407d1a52f64774dbac3)
     (use io_move @b36c58e9ee313ecafe07c0304edbf784)
+    (let offsets (call replay_layout)
     (let temp (bytes 8192 "next")
     (let stale (call io_unlink slot temp false)
     (let old (call cache_find slot)
@@ -285,16 +321,16 @@
             (let written
               (and
                 (and
-                  (gt (call px_get bound (u32 20)) (u32 0))
+                  (gt (call px_get bound (field offsets events)) (u32 0))
                   (call io_write fd bound (u32 512)))
                 (call ri_tables fd bound))
             (let stamp
               (if written
                 (call ri_seal slot temp fd
                   (call inc_bytes
-                    (call px_get bound (u32 20))
-                    (call px_get bound (u32 28))
-                    (call px_get bound (u32 36))))
+                    (call px_get bound (field offsets events))
+                    (call px_get bound (field offsets ids))
+                    (call px_get bound (field offsets loose))))
                 (fill u8 8192 0))
             (let saved
               (and
@@ -304,7 +340,7 @@
               (and
                 (or (eq n (u32 0)) (call io_unlink slot (first old) false))
                 (call io_move slot temp slot stamp (u32 2))))
-            (let cleaned (or saved (call io_unlink slot temp false)) saved))))))))))))))
+            (let cleaned (or saved (call io_unlink slot temp false)) saved)))))))))))))))
 
 (fn @e8faec8602ba492cd106201c3974753f
   (label inc_stamp)
@@ -333,6 +369,7 @@
     (require true)
     (ensure true))
   (body
+    (use replay_layout @008016570ee1a8fc74487167a7f299a9)
     (use obj_regular @1293cfafeb771657b6e0b0b57938c934)
     (use io_stat @fdc0f635b7d28e170853aee9c9f48c63)
     (use inc_private @dcd84cdaf97626bdee377155ff16b177)
@@ -340,6 +377,7 @@
     (use px_get @cfb8dbbdcf9565c352423a2a1a152d01)
     (use inc_same @4bab4de80baca1ec9e839274d9c3cd8d)
     (use io_close @83e2a299af2cb9c3ea00f0f1c56d6e02)
+    (let offsets (call replay_layout)
     (let empty (fill u8 8192 0)
     (let fd (call obj_regular slot name)
       (if (eq fd (u32 4294967295))
@@ -357,10 +395,10 @@
             empty)
           (if
             (and
-              (gt (call px_get header (u32 20)) (u32 0))
+              (gt (call px_get header (field offsets events)) (u32 0))
               (call inc_same info (call io_stat fd)))
             header
-            (let closed (call io_close fd) empty))))))))))
+            (let closed (call io_close fd) empty)))))))))))
 
 (fn @fe4918008c246b57c177622859bb7675
   (label inc_names)
@@ -401,17 +439,21 @@
     (require true)
     (ensure true))
   (body
+    (use pack_layout @3e809e9e587171af346a583e4c9728ad)
     (use fs_version @101145c7466799debb666fbcd1e75ab5)
     (use io_stat @fdc0f635b7d28e170853aee9c9f48c63)
     (use px_get @cfb8dbbdcf9565c352423a2a1a152d01)
     (use inc_same @4bab4de80baca1ec9e839274d9c3cd8d)
-    (and
-      (call fs_version directory (call io_stat (call px_get pack (u32 0))))
-      (or
-        (eq (call px_get pack (u32 12)) (u32 0))
-        (and
-          (call inc_same index (call io_stat (call px_get pack (u32 4))))
-          (call inc_same data (call io_stat (call px_get pack (u32 8)))))))))
+    (let pack_fields (call pack_layout)
+      (and
+        (call fs_version directory
+          (call io_stat (call px_get pack (field pack_fields directory))))
+        (or
+          (eq (call px_get pack (field pack_fields objects)) (u32 0))
+          (and
+            (call inc_same index
+              (call io_stat (call px_get pack (field pack_fields index_file))))
+            (call inc_same data (call io_stat (call px_get pack (field pack_fields data_file))))))))))
 
 (fn @23780462c17f1bf2b636dffea6698d57
   (label inc_present)
@@ -422,6 +464,7 @@
     (require true)
     (ensure true))
   (body
+    (use replay_layout @008016570ee1a8fc74487167a7f299a9)
     (use cache_slot @cb6994416c13e13ef006cb325e1108ba)
     (use cache_find @60fec42cc0501550aa12f3d600013430)
     (use inc_bytes @a82c87d9958d051cebb590bc3dfb880d)
@@ -430,11 +473,14 @@
     (use inc_private @dcd84cdaf97626bdee377155ff16b177)
     (use ri_size @a4adb06d5427d2145e7ffbedecafbde4)
     (use io_close @83e2a299af2cb9c3ea00f0f1c56d6e02)
+    (let offsets (call replay_layout)
     (let slot (call cache_slot dir (put project 0 112) false)
       (if (eq slot (u32 4294967295))
         false
         (let name (call cache_find slot)
-        (let size (call inc_bytes events ids (call io_peek (u32 5) (u32 0) (u32 9)))
+        (let size
+          (call inc_bytes events ids
+            (call io_peek (u32 5) (u32 0) (shr (field offsets loose) (u32 2))))
         (let present
           (and
             (and (eq (second name) (u32 67)) (gt size (u32 0)))
@@ -444,4 +490,4 @@
               (and
                 (eq (field info size_hi) (u32 0))
                 (eq (field info size_lo) (call ri_size size))))))
-          (and (call io_close slot) present))))))))
+          (and (call io_close slot) present)))))))))

@@ -20,12 +20,14 @@
   (export)
   (contract (in (dir u32)) (out (pair u32 u32)) (require true) (ensure true))
   (body
+    (use pack_layout @3e809e9e587171af346a583e4c9728ad)
     (use obj_regular @1293cfafeb771657b6e0b0b57938c934)
     (use px_count @c76196ada7e503a949bbf2536cdf10fb)
     (use io_resize @f6900121f5f413f954c1c606a3b8f4d1)
     (use px_hints @1342222e416552fa20572a5542f97846)
     (use io_poke @a3e54f61521b92ebe2563caf3dd9cca5)
     (use pv_end @ab00970fa25495fe7fdd0db03fd6d654)
+    (let pack_fields (call pack_layout)
     (let miss (pair (u32 4294967295) (u32 4294967295))
     (let idx
       (call obj_regular dir
@@ -46,11 +48,11 @@
                 (call io_resize (u32 5) (add (u32 2) (shr (call px_hints count) (u32 7))))
               (and (call io_resize (u32 6) (u32 4352)) (call io_resize (u32 7) (u32 272))))
             (and
-              (call io_poke (u32 5) (u32 0) (u32 1) idx)
+              (call io_poke (u32 5) (u32 0) (shr (field pack_fields index_file) (u32 2)) idx)
             (and
-              (call io_poke (u32 5) (u32 0) (u32 2) fd)
+              (call io_poke (u32 5) (u32 0) (shr (field pack_fields data_file) (u32 2)) fd)
             (and
-              (call io_poke (u32 5) (u32 0) (u32 3) count)
-              (call io_poke (u32 5) (u32 0) (u32 0) dir))))))
+              (call io_poke (u32 5) (u32 0) (shr (field pack_fields objects) (u32 2)) count)
+              (call io_poke (u32 5) (u32 0) (shr (field pack_fields directory) (u32 2)) dir))))))
             (pair idx fd)
-            (let closed (call pv_end (pair idx fd)) miss)))))))))
+            (let closed (call pv_end (pair idx fd)) miss))))))))))

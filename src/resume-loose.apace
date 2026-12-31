@@ -3,27 +3,59 @@
   (export)
   (contract (in (dir u32) (name (array u8 8192))) (out bool) (require true) (ensure true))
   (body
+    (use pack_layout @3e809e9e587171af346a583e4c9728ad)
+    (use replay_layout @008016570ee1a8fc74487167a7f299a9)
     (use io_peek_with @3459cdd13283927124eea1ef51ed8293)
     (use inc_remember_key @104b6689476d817f9327b1495f208aff)
     (use io_poke_with @e60f0102f953d3fb68e55c360c51bbc2)
-    (if
-      (not
-        (and
-          (eq (call io_peek_with (u32 5) (u32 0) (u32 57) name) (u32 1))
-          (eq (call io_peek_with (u32 5) (u32 0) (u32 0) name) dir)))
-      true
-      (let count (call io_peek_with (u32 5) (u32 0) (u32 9) name)
-      (let ok
-        (and
-          (gt (u32 32768) count)
-        (and
-          (call inc_remember_key count name)
-          (call io_poke_with (u32 5) (u32 0) (u32 4) (add (u32 16777217) count) name)))
-        (if ok
-          (call io_poke_with (u32 5) (u32 0) (u32 9) (add count (u32 1)) name)
+    (let pack_fields (call pack_layout)
+    (let offsets (call replay_layout)
+      (if
+        (not
           (and
-            (call io_poke_with (u32 5) (u32 0) (u32 9) (u32 4294967295) name)
-            (call io_poke_with (u32 5) (u32 0) (u32 57) (u32 0) name))))))))
+            (eq
+              (call io_peek_with (u32 5) (u32 0) (shr (field offsets tracking) (u32 2)) name)
+              (u32 1))
+            (eq
+              (call io_peek_with
+                (u32 5)
+                (u32 0)
+                (shr (field pack_fields directory) (u32 2))
+                name)
+              dir)))
+        true
+        (let count (call io_peek_with (u32 5) (u32 0) (shr (field offsets loose) (u32 2)) name)
+        (let ok
+          (and
+            (gt (u32 32768) count)
+          (and
+            (call inc_remember_key count name)
+            (call io_poke_with
+              (u32 5)
+              (u32 0)
+              (shr (field pack_fields locator) (u32 2))
+              (add (u32 16777217) count)
+              name)))
+          (if ok
+            (call io_poke_with
+              (u32 5)
+              (u32 0)
+              (shr (field offsets loose) (u32 2))
+              (add count (u32 1))
+              name)
+            (and
+              (call io_poke_with
+                (u32 5)
+                (u32 0)
+                (shr (field offsets loose) (u32 2))
+                (u32 4294967295)
+                name)
+              (call io_poke_with
+                (u32 5)
+                (u32 0)
+                (shr (field offsets tracking) (u32 2))
+                (u32 0)
+                name))))))))))
 
 (fn @a5598c1e4903151587ed952ce676dbb5
   (label inc_loose_key)
@@ -34,38 +66,42 @@
     (require true)
     (ensure true))
   (body
+    (use replay_layout @008016570ee1a8fc74487167a7f299a9)
     (use px_get @cfb8dbbdcf9565c352423a2a1a152d01)
     (use ac_slice @a916201d98fd1fa1cd31c4e836642709)
     (use io_fetch @f707ce0f848a4dc1fd1fd0cc072a4aaa)
-    (let events (call px_get header (u32 20))
+    (let offsets (call replay_layout)
+    (let events (call px_get header (field offsets events))
     (let rows (div (add events (u32 41)) (u32 42))
-      (if (le (call px_get header (u32 36)) index)
+      (if (le (call px_get header (field offsets loose)) index)
         (fill u8 8192 0)
         (call ac_slice
           (first
             (call io_fetch
               (u32 15)
-              (add (call px_get header (u32 392)) (add rows (div index (u32 6))))))
+              (add (call px_get header (field offsets locators)) (add rows (div index (u32 6))))))
           (mul (rem index (u32 6)) (u32 75))
-          (u32 75)))))))
+          (u32 75))))))))
 
 (fn @00bc7590ed9309a2765b40652170b2bb
   (label inc_loose_ok)
   (export)
   (contract (in (dir u32) (header (array u8 8192))) (out bool) (require true) (ensure true))
   (body
+    (use replay_layout @008016570ee1a8fc74487167a7f299a9)
     (use px_get @cfb8dbbdcf9565c352423a2a1a152d01)
     (use inc_loose_key @a5598c1e4903151587ed952ce676dbb5)
     (use obj_copy_file @8a9d25e07da6a8d8ecd12224949ab55c)
     (use ac_len @e70ce6b80ebeb7bf542834e26edf0732)
-    (loop
-      (ok true)
-      (i (range (call px_get header (u32 36))))
-      (let key (call inc_loose_key header i)
-        (if (call obj_copy_file dir key (call ac_len key) (u32 4294967295))
-          (next ok)
-          (stop false)))
-      (finish ok))))
+    (let offsets (call replay_layout)
+      (loop
+        (ok true)
+        (i (range (call px_get header (field offsets loose))))
+        (let key (call inc_loose_key header i)
+          (if (call obj_copy_file dir key (call ac_len key) (u32 4294967295))
+            (next ok)
+            (stop false)))
+        (finish ok)))))
 
 (fn @de85c04ba01afb9ea6aa67cb48876f76
   (label inc_loose_event)
@@ -76,17 +112,28 @@
     (require true)
     (ensure true))
   (body
+    (use pack_layout @3e809e9e587171af346a583e4c9728ad)
+    (use replay_layout @008016570ee1a8fc74487167a7f299a9)
     (use inc_loose_key @a5598c1e4903151587ed952ce676dbb5)
     (use obj_load @77625234e04cc10733aaa4ec7f229448)
     (use px_get @cfb8dbbdcf9565c352423a2a1a152d01)
     (use ac_len @e70ce6b80ebeb7bf542834e26edf0732)
     (use hr_decode @4ab4fef145797d38d0b348a67bf11921)
     (use ac_slice @a916201d98fd1fa1cd31c4e836642709)
+    (use ev_present @1af89bd6e01db796d0d924bbf6da5c74)
+    (use ev_read_error @bbb054a3a30c277130c4c3de37e47a29)
+    (let pack_fields (call pack_layout)
+    (let offsets (call replay_layout)
     (let key (call inc_loose_key pack index)
-    (let raw (call obj_load (call px_get pack (u32 0)) key (call ac_len key))
+    (let raw
+      (call obj_load (call px_get pack (field pack_fields directory)) key (call ac_len key))
     (let event
-      (call hr_decode (call ac_slice pack (u32 40) (u32 33)) key (first raw) (second raw))
-      (if (eq (at event (u32 301)) 64) event (put (fill u8 8192 0) (u32 301) 255)))))))
+      (call hr_decode
+        (call ac_slice pack (field offsets project) (u32 33))
+        key
+        (first raw)
+        (second raw))
+      (if (call ev_present event) event (call ev_read_error)))))))))
 
 (fn @104b6689476d817f9327b1495f208aff
   (label inc_remember_key)
@@ -134,10 +181,12 @@
   (export)
   (contract (in (dir u32)) (out bool) (require true) (ensure true))
   (body
+    (use pack_layout @3e809e9e587171af346a583e4c9728ad)
     (use inc_missing @779a29d67f2fc34e5247de12d2f0f90c)
     (use io_resize @f6900121f5f413f954c1c606a3b8f4d1)
     (use io_store @ec79091db87b52ea169b3533b0661ec8)
     (use px_put @9e0cef7b913c653d18f8ea5470ce7186)
+    (let pack_fields (call pack_layout)
     (let bad (u32 4294967295)
       (and
         (and
@@ -151,39 +200,59 @@
           (u32 5)
           (u32 0)
           (call px_put
-            (call px_put (call px_put (fill u8 8192 0) (u32 0) dir) (u32 4) bad)
-            (u32 8)
-            bad)))))))
+            (call px_put
+              (call px_put (fill u8 8192 0) (field pack_fields directory) dir)
+              (field pack_fields index_file)
+              bad)
+            (field pack_fields data_file)
+            bad))))))))
 
 (fn @8ed9c74d081327390d0d72139f1b560b
   (label inc_prepare)
   (export)
   (contract (in (events u32) (scratch (array u8 8192))) (out bool) (require true) (ensure true))
   (body
+    (use pack_layout @3e809e9e587171af346a583e4c9728ad)
+    (use replay_layout @008016570ee1a8fc74487167a7f299a9)
     (use io_peek_with @3459cdd13283927124eea1ef51ed8293)
     (use io_poke_with @e60f0102f953d3fb68e55c360c51bbc2)
-    (if (not (eq (call io_peek_with (u32 5) (u32 0) (u32 57) scratch) (u32 1)))
-      true
-      (let packed (call io_peek_with (u32 5) (u32 0) (u32 3) scratch)
-      (let loose (call io_peek_with (u32 5) (u32 0) (u32 9) scratch)
-        (or
-          (and
-            (le events (u32 16777216))
-          (and (le loose (u32 32768)) (le events (add packed (sub (u32 32768) loose)))))
-          (call io_poke_with (u32 5) (u32 0) (u32 57) (u32 0) scratch)))))))
+    (let pack_fields (call pack_layout)
+    (let offsets (call replay_layout)
+      (if
+        (not
+          (eq
+            (call io_peek_with (u32 5) (u32 0) (shr (field offsets tracking) (u32 2)) scratch)
+            (u32 1)))
+        true
+        (let packed
+          (call io_peek_with (u32 5) (u32 0) (shr (field pack_fields objects) (u32 2)) scratch)
+        (let loose
+          (call io_peek_with (u32 5) (u32 0) (shr (field offsets loose) (u32 2)) scratch)
+          (or
+            (and
+              (le events (u32 16777216))
+            (and (le loose (u32 32768)) (le events (add packed (sub (u32 32768) loose)))))
+            (call io_poke_with
+              (u32 5)
+              (u32 0)
+              (shr (field offsets tracking) (u32 2))
+              (u32 0)
+              scratch)))))))))
 
 (fn @489b2d4b15019553d140b21a2d7600b1
   (label ri_keys)
   (export)
   (contract (in (header (array u8 8192))) (out bool) (require true) (ensure true))
   (body
+    (use replay_layout @008016570ee1a8fc74487167a7f299a9)
     (use inc_key_rows @d243c44440d0283ab063731e0b8feadd)
     (use px_get @cfb8dbbdcf9565c352423a2a1a152d01)
     (use ri_stage @c3df393aa9b7cbcd7affcae0f62a526f)
-    (let count (call inc_key_rows (call px_get header (u32 36)))
-    (let start (sub (shr (call px_get header (u32 388)) (u32 9)) count)
+    (let offsets (call replay_layout)
+    (let count (call inc_key_rows (call px_get header (field offsets loose)))
+    (let start (sub (shr (call px_get header (field offsets size)) (u32 9)) count)
       (loop
         (ok true)
         (i (range count))
         (if (call ri_stage header (add start i)) (next ok) (stop false))
-        (finish ok))))))
+        (finish ok)))))))

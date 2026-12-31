@@ -168,3 +168,9 @@ The [instrumented reader](../tests/pack-reads.sh) counted bytes returned by read
 | Retry the first checkpoint | 69,984 | 520 | 3,449 |
 
 These counts depend on the locations of the records and bucket collisions. This workload has no loose dependencies or retired definitions. Writes and newly replayed transitions still load the lifetime definition tables. A long log can need every locator page.
+
+### Cost of named layouts
+
+After replacing byte offsets and decision codes with [named fields](replay-index.md#reading-an-event), all six commands above read the same numbers of bytes. The two paged readers produced identical index files. Three new alternating pairs of the single-pass reader (`ed6b50c`) and the named-layout build measured median cached verification times of 729.43 ms and 5.58 ms on the million-event store. Median peak memory was 37.06 and 16.81 MiB.
+
+To isolate the layout change, a separate 65,537-event packed history compared the paged reader (`a6861a3`) with the named-layout build. After creating both indexes, three alternating pairs of `verify-history --full` took medians of 3.954 and 4.036 seconds. Both still replayed every event. The current compiler constructs layout records at runtime. This small timing difference is worth checking again when the compiler can resolve the fields at compile time.

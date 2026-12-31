@@ -425,6 +425,7 @@
     (require true)
     (ensure true))
   (body
+    (use pack_layout @3e809e9e587171af346a583e4c9728ad)
     (use ac_len @e70ce6b80ebeb7bf542834e26edf0732)
     (use ac_size @7427fb4637827b1d2f5e5a8a644ccfdf)
     (use px_digest @b79d088fbe54db09e693644409717913)
@@ -441,6 +442,7 @@
     (use obj_prefix @6039bf571f058a3f23b01b488032fc89)
     (use io_capture @0b1ae670a8998ae4361179f7fced2b0d)
     (use io_poke_with @e60f0102f953d3fb68e55c360c51bbc2)
+    (let pack_fields (call pack_layout)
     (let empty (fill u8 8192 0)
     (let n (call ac_len key)
     (let size (call ac_size key n)
@@ -449,8 +451,16 @@
         (let digest (call px_digest key n)
         (let enabled
           (and
-            (eq (call io_peek_with (u32 5) (u32 0) (u32 1) key) fd)
-            (eq (call io_peek_with (u32 5) (u32 0) (u32 3) key) count))
+            (eq
+              (call io_peek_with
+                (u32 5)
+                (u32 0)
+                (shr (field pack_fields index_file) (u32 2))
+                key)
+              fd)
+            (eq
+              (call io_peek_with (u32 5) (u32 0) (shr (field pack_fields objects) (u32 2)) key)
+              count))
         (let hints (call px_hints count)
         (let wanted (call px_prefix digest false)
           (loop
@@ -504,7 +514,7 @@
                                   (call px_prefix digest true)
                                   key))
                               (next (call px_descend lo mid hi node (eq order 0)))))))))))))))))))))))
-            (finish empty))))))))))))
+            (finish empty)))))))))))))
 
 (fn @ef59f628aec6b3c11d913bfaefffc80f
   (label px_read)
