@@ -15,7 +15,7 @@ With a [portable Apace installation](https://github.com/awhirling/apace#use-apac
 ./tests/run.sh
 ```
 
-If you built `apace-author` in a sibling Apace checkout, you can use its copy of C2 directly.
+Building directly from an Apace checkout requires Python 3. If you built `apace-author` in a sibling checkout, you can use its copy of C2.
 
 ```sh
 ./build.sh ../apace/apps/author/.build/compiler

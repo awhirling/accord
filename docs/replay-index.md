@@ -40,7 +40,7 @@ Use the [event helpers](../src/event-layout.apace) for decisions. In particular,
 | 752–826 | Restore target snapshot |
 | 827 onward | Pairs of previous ID status and requested kind, up to 1,024 pairs |
 
-The [packet tests](../tests/decisions.sh) supply these bytes independently of the layout helpers. They cover all eleven worker decisions, including a retry differing only in the final request byte. Apace currently needs literal array capacities and several literal contract bounds. Check the worker signature, packet bounds and row access contracts together when changing a layout.
+The [packet tests](../tests/decisions.sh) supply these bytes independently of the layout helpers. They cover all eleven worker decisions, including a retry differing only in the final request byte. The worker uses literal array capacities and several literal contract bounds. Check the worker signature, packet bounds and row access contracts together when changing a layout.
 
 ## Private file layout
 
