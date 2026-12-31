@@ -1269,8 +1269,8 @@
     (use hist_tables @6314d889435a7e4ec72ea87df62a08ec)
     (use hist_event @66d654c8cf6bd51983169402815a0891)
     (use hist_cached @463969e924fba8468c5aa75361ec01ae)
+    (use hist_add_index @3d51b6a05f138d17fbf29885f7abf4b0)
     (use hist_transition @04e822acba0ab6606b7a2b793912d663)
-    (use hist_index @3851d7a0d8fa5764a77bb2f267b14552)
     (use hist_done @8283c5a4f71556633b243d9454d32448)
     (let all_events (call hist_events dir project image n full)
     (let events (first (second all_events))
@@ -1297,33 +1297,32 @@
           (let current (first (second s))
           (let revisions (second (second s))
           (let event (call hist_event events i)
-          (let checked
+          (let changed (eq (at event (u32 486)) 0)
+          (let position (if changed (pair i (add revisions (u32 1))) (second s))
             (if cached_read
-              (call hist_cached dir events i event (second ids))
-              (call hist_transition dir events i
-                (if (gt reused i) (fill u8 8192 0) (call hist_event events current))
-                revisions
-                (first ids)
-                event true
-                (gt reused i)
-                (second ids)))
-            (if
-              (or
-                (eq (at (first checked) (u32 301)) 0)
-                (eq (first (second checked)) (u32 4294967295)))
-              (stop (pair 3 (fill u8 8192 0)))
-              (let changed (eq (at event (u32 486)) 0)
-                (if
-                  (and need_index
-                    (not
-                      (and
-                        (call hist_index events i event false)
-                        (or (not changed) (call hist_index events i event true)))))
+              (let slot (if changed (call hist_cached dir events i event (second ids)) (u32 0))
+                (if (or (eq slot (u32 4294967295)) (eq (at event (u32 301)) 0))
+                  (stop (pair 3 (fill u8 8192 0)))
+                (if (and need_index (not (call hist_add_index events i event changed)))
                   (stop (pair 1 (fill u8 8192 0)))
                   (next
-                    (pair
-                      (second checked)
-                      (if changed (pair i (add revisions (u32 1))) (second s))))))))))))
+                    (pair (pair (u32 0) (put (second (first s)) slot (add i (u32 1)))) position)))))
+              (let checked
+                (call hist_transition dir events i
+                  (if (gt reused i) (fill u8 8192 0) (call hist_event events current))
+                  revisions
+                  (first ids)
+                  event true
+                  (gt reused i)
+                  (second ids))
+                (if
+                  (or
+                    (eq (at (first checked) (u32 301)) 0)
+                    (eq (first (second checked)) (u32 4294967295)))
+                  (stop (pair 3 (fill u8 8192 0)))
+                (if (not (call hist_add_index events i event changed))
+                  (stop (pair 1 (fill u8 8192 0)))
+                  (next (pair (second checked) position))))))))))))
           (finish
             (call hist_done dir project image n op events events
               (call hist_event events (first (second s)))

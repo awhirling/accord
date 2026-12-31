@@ -209,4 +209,24 @@ tip=$("$left" head "$db" "$project")
 report "$left" "$tip" 5 3 5
 report "$right" "$tip" 5 3 0
 report "$right" "$tip" 5 3 5
+# These two snapshots of doc both select slot 14138. A hit still needs
+# the exact prior key. Losing either file must block the cached read.
+for version in 40 96; do
+    printf 'path %s' "$version" > "$tree/doc"
+    snapshot=$("$left" snapshot "$db" "$tree" --file doc)
+    "$left" checkpoint "$db" "$project" "$snapshot" --parent "$tip" \
+        --author "$author" --event "$("$left" id)" > "$scratch/receipt"
+    tip=$("$left" head "$db" "$project")
+done
+report "$left" "$tip" 7 5 7
+for version in 40 96; do
+    key=$(printf 'path %s' "$version" | "$left" key)
+    mv "$db/objects/$key" "$scratch/hidden"
+    reject verify-history "$db" "$project"
+    grep -Fq "$key" "$scratch/error"
+    mv "$scratch/hidden" "$db/objects/$key"
+done
+report "$left" "$tip" 7 5 7
+report "$right" "$tip" 7 5 5
+report "$right" "$tip" 7 5 7
 echo 'Native history replay, exact prefixes, cache isolation and dependency checks passed.'

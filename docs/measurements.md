@@ -72,3 +72,9 @@ The [reader](../src/recover.apace) copies an ordinary file’s key straight from
 ### Selecting many paths
 
 A snapshot of 1,024 five-byte files with a common 53-byte filename prefix took 2.13 seconds before changing path selection and 1.58 seconds after. With a common 185-byte prefix, the times were 3.42 and 1.87 seconds. These are medians of six alternating warm runs per version on Apple silicon. Short names saw little change. The [path selector](../src/paths.apace) searches sorted names and checks directory entries from both ends. It still checks the full spelling, file identity and metadata of every selected path.
+
+### Returning to earlier snapshots
+
+A read covered by a verified prefix can use the membership workspace for snapshot lookups. One test saved 1,024 revisions cycling through 17 one-file snapshots, with the same note on every revision. A list of 16 recent snapshots had to reopen every map. With the [new lookup](../src/replay.apace), median verification time over five interleaved warm runs on Apple silicon fell from 632 to 86 ms. For a packed copy it fell from 612 to 95 ms.
+
+A second test alternated two snapshots for 2,048 revisions. The same comparison took 158 and 151 ms for loose objects, 169 and 164 ms for packed objects. This change helps most when revisions revisit many earlier snapshots. A lookup must match the entire snapshot key. The [incremental tests](../tests/incremental.sh) check that two keys selecting the same slot cannot hide a missing file.

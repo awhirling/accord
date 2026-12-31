@@ -92,38 +92,45 @@
           old event)
         (call io_poke_with table page word entry event)))))))))))
 
+(fn @3d51b6a05f138d17fbf29885f7abf4b0
+  (label hist_add_index)
+  (export)
+  (contract
+    (in (events u32) (index u32) (event (array u8 8192)) (changed bool))
+    (out bool)
+    (require (gt events index))
+    (ensure true))
+  (body
+    (use hist_index @3851d7a0d8fa5764a77bb2f267b14552)
+    (and
+      (call hist_index events index event false)
+      (or (not changed) (call hist_index events index event true)))))
+
 (fn @463969e924fba8468c5aa75361ec01ae
   (label hist_cached)
   (export)
   (contract
     (in (dir u32) (events u32) (index u32) (event (array u8 8192)) (memo (array u32 16417)))
-    (out (pair (array u8 8192) (pair u32 (array u32 16417))))
+    (out u32)
     (require (gt events index))
     (ensure true))
   (body
     (use hist_slot @392f24f0b97a6dcbb237315739eb55ee)
-    (use hist_recent @689590d2cc2cb586de1d25e370313ceb)
+    (use hist_bucket @13287ee5a8d589b60a768959beb28098)
+    (use hist_key_at @4a3ce3fbd43b0d5e7f6ea3bebaed344f)
     (use dep_members @0fd6440310749a5f0bf5732db363528b)
     (use ac_len @e70ce6b80ebeb7bf542834e26edf0732)
     (use hist_broken @4aba2c914841b3685077ad1a5faae7fb)
-    (let ok (pair event (pair (u32 0) memo))
-      (if (eq (at event (u32 486)) 1)
-        ok
-        (let key (call hist_slot event (u32 335))
-          (if (gt (call hist_recent memo events index key) (u32 0))
-            ok
-            (let verified (call dep_members dir key (call ac_len key))
-              (if (gt (second verified) (u32 33792))
-                (pair event (pair (call hist_broken 10) memo))
-                (let slot (at memo (u32 0))
-                (let row (add (u32 1) (mul slot (u32 1026)))
-                  (pair event
-                    (pair
-                      (u32 0)
-                      (put
-                        (put memo row (add index (u32 1)))
-                        (u32 0)
-                        (band (add slot (u32 1)) (u32 15)))))))))))))))
+    (let key (call hist_slot event (u32 335))
+    (let slot (add (u32 1) (call hist_bucket (sub (len memo) (u32 1)) key (u32 0) true))
+    (let prior (at memo slot)
+      (if
+        (and
+          (and (gt prior (u32 0)) (le prior index))
+          (call hist_key_at events (sub prior (u32 1)) (u32 335) key))
+        slot
+        (let verified (call dep_members dir key (call ac_len key))
+          (if (gt (second verified) (u32 33792)) (call hist_broken 10) slot))))))))
 
 (fn @6314d889435a7e4ec72ea87df62a08ec
   (label hist_tables)
