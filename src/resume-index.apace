@@ -73,6 +73,7 @@
     (ensure true))
   (body
     (use hist_id_mask @bf47f4718b8ff4dec70f96f6df203c7c)
+    (use inc_key_rows @d243c44440d0283ab063731e0b8feadd)
     (use ri_vector @9d520d3949f6472336e4de5779b9fe6d)
     (use ri_events @3b579c2b830bbe58beecf9ea05ba11e4)
     (if
@@ -83,6 +84,7 @@
       (let heads (add (shr events (u32 7)) (u32 1))
       (let capacity (add (call hist_id_mask ids) (u32 1))
       (let buckets (shr capacity (u32 7))
+      (let extra (call inc_key_rows loose)
       (let rows (div (add events (u32 41)) (u32 42))
         (and
           (call ri_vector fd (if writing (u32 1) (u32 13)) heads heads writing)
@@ -103,5 +105,5 @@
                 (i (range rows))
                 (if (call ri_events fd events (mul i (u32 42))) (next ok) (stop false))
                 (finish ok))
-              (call ri_vector fd (u32 12) loose loose true))
-            (call ri_vector fd (u32 15) (add rows loose) (add rows loose) false)))))))))))))
+              (call ri_vector fd (u32 12) extra extra true))
+            (call ri_vector fd (u32 15) (add rows extra) (add rows extra) false))))))))))))))

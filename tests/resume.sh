@@ -66,7 +66,27 @@ head=$("$ac" head "$db" "$project")
 record "$ac" checkpoint "$empty" "$head" "$("$ac" id)" > /dev/null
 events=4
 revisions=2
+# The same reader also works before the first compaction. Count actual
+# expansions and check that a missing historical object still blocks it.
+check 0 ....
+check 4 ''
+mv "$db/objects/$initial" "$tmp/removed"
+if "$probe" head "$db" "$project" > "$tmp/out" 2> "$tmp/error"; then exit 1; fi
+test ! -s "$tmp/out" && test -s "$tmp/error" || exit 1
+mv "$tmp/removed" "$db/objects/$initial"
+check 4 ''
 "$ac" compact "$db" "$tmp/packed"
+# Grow beyond the first refresh interval without changing the head. Once
+# the index catches up, no old receipt should need to be expanded again.
+while [ "$events" -lt 68 ]; do
+    events=$((events+1))
+    record "$ac" checkpoint "$empty" "$head" "$(printf '@%032d' "$events")" > /dev/null
+done
+check 4 "$(printf '%068d' 0 | tr 0 .)"
+check 68 ''
+events=4
+mv "$cache" "$tmp/loose-cache"
+mkdir "$cache"
 db=$tmp/packed
 catalog=$db/objects/.checkpoints-$project/catalog
 

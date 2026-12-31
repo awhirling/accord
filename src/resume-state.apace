@@ -3,19 +3,21 @@
   (export)
   (contract (in (pack (array u8 8192))) (out bool) (require true) (ensure true))
   (body
-    (use io_open @8f8cc1f0a53e920baad2d8ed8a5d9f34)
     (use px_get @cfb8dbbdcf9565c352423a2a1a152d01)
+    (use io_open @8f8cc1f0a53e920baad2d8ed8a5d9f34)
     (use io_names @e326b3efe3f19dd9af409e0009c29f10)
     (use inc_names @fe4918008c246b57c177622859bb7675)
     (use io_end @8573c47d0ccdcad9ef6314b820c4709e)
     (use io_close @83e2a299af2cb9c3ea00f0f1c56d6e02)
-    (let fd (call io_open (call px_get pack (u32 0)) (bytes 8192 ".") (u32 1))
-      (if (eq fd (u32 4294967295))
-        false
-      (if (call io_names fd)
-        (let ok (call inc_names (call px_get pack (u32 4)) (call px_get pack (u32 12)))
-          (and (call io_end) ok))
-        (let closed (call io_close fd) false))))))
+    (or
+      (eq (call px_get pack (u32 12)) (u32 0))
+      (let fd (call io_open (call px_get pack (u32 0)) (bytes 8192 ".") (u32 1))
+        (if (eq fd (u32 4294967295))
+          false
+        (if (call io_names fd)
+          (let ok (call inc_names (call px_get pack (u32 4)) (call px_get pack (u32 12)))
+            (and (call io_end) ok))
+          (let closed (call io_close fd) false)))))))
 
 (fn @1115fe511ddceb9262f8dfb11e3ad44d
   (label inc_valid)
@@ -48,34 +50,36 @@
     (require true)
     (ensure true))
   (body
-    (use inc_digest @97f347351d07ba57a400c2aea9c9f2df)
     (use px_get @cfb8dbbdcf9565c352423a2a1a152d01)
+    (use inc_digest @97f347351d07ba57a400c2aea9c9f2df)
     (use ac_eq @7f9b626c092baf6eb191e48bd42d95ba)
     (use ac_slice @a916201d98fd1fa1cd31c4e836642709)
     (use ct_copy @222fcf725fc3deddc6f2f8bd72bf41d4)
     (let empty (fill u8 8192 0)
-    (let idx (call inc_digest (call px_get pack (u32 4)))
-      (if
-        (or
-          (not (eq (at idx 32) 1))
-          (and
-            (not writing)
-            (not (call ac_eq idx (call ac_slice header (u32 160) (u32 32)) (u32 32)))))
-        empty
-        (let data (call inc_digest (call px_get pack (u32 8)))
+      (if (eq (call px_get pack (u32 12)) (u32 0))
+        (if (or writing (eq (at header (u32 224)) 1)) (put header (u32 224) 1) empty)
+        (let idx (call inc_digest (call px_get pack (u32 4)))
           (if
             (or
-              (not (eq (at data 32) 1))
+              (not (eq (at idx 32) 1))
               (and
                 (not writing)
-                (not (call ac_eq data (call ac_slice header (u32 192) (u32 32)) (u32 32)))))
+                (not (call ac_eq idx (call ac_slice header (u32 160) (u32 32)) (u32 32)))))
             empty
-            (call ct_copy
-              (call ct_copy header (u32 160) idx (u32 0) (u32 32))
-              (u32 192)
-              data
-              (u32 0)
-              (u32 32)))))))))
+            (let data (call inc_digest (call px_get pack (u32 8)))
+              (if
+                (or
+                  (not (eq (at data 32) 1))
+                  (and
+                    (not writing)
+                    (not (call ac_eq data (call ac_slice header (u32 192) (u32 32)) (u32 32)))))
+                empty
+                (call ct_copy
+                  (call ct_copy header (u32 160) idx (u32 0) (u32 32))
+                  (u32 192)
+                  data
+                  (u32 0)
+                  (u32 32))))))))))
 
 (fn @a82c87d9958d051cebb590bc3dfb880d
   (label inc_bytes)
@@ -83,6 +87,7 @@
   (contract (in (events u32) (ids u32) (loose u32)) (out u32) (require true) (ensure true))
   (body
     (use hist_id_mask @bf47f4718b8ff4dec70f96f6df203c7c)
+    (use inc_key_rows @d243c44440d0283ab063731e0b8feadd)
     (if
       (or
         (or (eq events (u32 0)) (gt loose (u32 32768)))
@@ -94,7 +99,9 @@
       (let refs (div (add events (u32 41)) (u32 42))
         (mul
           (u32 512)
-          (add (add (add (u32 1) loose) (mul (u32 2) heads)) (add (add bindings buckets) refs))))))))))
+          (add
+            (add (add (u32 1) (call inc_key_rows loose)) (mul (u32 2) heads))
+            (add (add bindings buckets) refs))))))))))
 
 (fn @abe2e1a63bd68be676b09c6371c23f14
   (label inc_probe)
@@ -410,9 +417,11 @@
     (use px_get @cfb8dbbdcf9565c352423a2a1a152d01)
     (and
       (call fs_version directory (call io_stat (call px_get pack (u32 0))))
-    (and
-      (call fs_version index (call io_stat (call px_get pack (u32 4))))
-      (call fs_version data (call io_stat (call px_get pack (u32 8))))))))
+      (or
+        (eq (call px_get pack (u32 12)) (u32 0))
+        (and
+          (call fs_version index (call io_stat (call px_get pack (u32 4))))
+          (call fs_version data (call io_stat (call px_get pack (u32 8)))))))))
 
 (fn @23780462c17f1bf2b636dffea6698d57
   (label inc_present)

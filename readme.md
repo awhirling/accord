@@ -6,9 +6,9 @@ Accord is a local version control system under development for [Apace](https://g
 
 ## Build
 
-All commands run in one Apace program. Use a trusted checkout of [Apace `70156dc`](https://github.com/awhirling/apace/tree/70156dca03d57fe6c9dee27a933b7dceda91cef1c34f723b68ac4e49a04ba0b4) or a compatible newer version and a native compiler B for [Apple silicon](https://github.com/awhirling/apace/blob/main/compiler/macos/readme.md#first-build-with-docker) or [Linux x86-64](https://github.com/awhirling/apace/blob/main/compiler/readme.md#rebuild-from-source). Apace's [process target](https://github.com/awhirling/apace/blob/main/compiler/process/readme.md) uses Apple's command line tools on macOS, or a native assembler and linker through `cc` with glibc on Linux.
+All commands run in one Apace program. Use a trusted checkout of [Apace `47a1705`](https://github.com/awhirling/apace/tree/47a1705ccebb1306aa34ec8f4eac1907b77c7233247e9822ea4035a9e985bf39) or a compatible newer version and a native compiler B for [Apple silicon](https://github.com/awhirling/apace/blob/main/compiler/macos/readme.md#first-build-with-docker) or [Linux x86-64](https://github.com/awhirling/apace/blob/main/compiler/readme.md#rebuild-from-source). Apace's [process target](https://github.com/awhirling/apace/blob/main/compiler/process/readme.md) uses Apple's command line tools on macOS, or a native assembler and linker through `cc` with glibc on Linux.
 
-If you have a [portable Apace installation](https://github.com/awhirling/apace/tree/70156dca03d57fe6c9dee27a933b7dceda91cef1c34f723b68ac4e49a04ba0b4#use-apace-in-another-project), pass the directory printed by `apps/build.sh`. You can then build and test Accord without an Apace checkout.
+If you have a [portable Apace installation](https://github.com/awhirling/apace/tree/47a1705ccebb1306aa34ec8f4eac1907b77c7233247e9822ea4035a9e985bf39#use-apace-in-another-project), pass the directory printed by `apps/build.sh`. You can then build and test Accord without an Apace checkout.
 
 ```sh
 ./build.sh --tools "$HOME/apace-tools"
@@ -90,7 +90,7 @@ Each save checks the revision you started from. If you lose the reply, use `./ac
 
 Use [`./accord projects STORE`](docs/checkpoints.md#find-a-project) to find a project by its ID or head. It verifies every published history and returns a list with event and revision counts.
 
-Commands for a single project automatically reuse verified events. After verifying a packed copy, Accord can check the pack in one pass and replay just the newer saves. Run `./accord verify-history "$store" "$project"` to see how many events were reused and replayed. Append `--full` to [check every transition again](docs/checkpoints.md#incremental-verification).
+Commands for a single project automatically reuse verified events. Accord checks the stored bytes and can replay just the newer saves. Compaction lets it check many objects in one pass. Run `./accord verify-history "$store" "$project"` to see how many events were reused and replayed. Append `--full` to [check every transition again](docs/checkpoints.md#incremental-verification).
 
 ## Store and recover a file
 
