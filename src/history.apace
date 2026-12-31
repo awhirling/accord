@@ -1314,6 +1314,7 @@
     (use px_get @cfb8dbbdcf9565c352423a2a1a152d01)
     (use io_stat @fdc0f635b7d28e170853aee9c9f48c63)
     (use inc_probe @abe2e1a63bd68be676b09c6371c23f14)
+    (use io_poke_with @e60f0102f953d3fb68e55c360c51bbc2)
     (use hist_events @432c94d18f86324dcef24ba2f86048d1)
     (use inc_count @5d8fd1038136b2180b923c6f1d3a361b)
     (use inc_fits @6f12560e95783e406f4f8015564537e1)
@@ -1340,15 +1341,16 @@
       (if (and eligible (not full))
         (call inc_probe pack dir project directory index_info data_info)
         (fill u8 8192 0))
+    (let recording (and eligible (call io_poke_with (u32 5) (u32 0) (u32 57) (u32 1) pack))
     (let all_events (call hist_events dir project image n full header)
     (let events (first (second all_events))
     (let reused (second (second all_events))
     (let base (call inc_count request)
     (let seed
-      (and eligible
+      (and recording
       (and
         (and (eq base (u32 0)) (call inc_fits events index_info data_info))
-        (call inc_unshadowed pack true)))
+        (call inc_unshadowed pack)))
     (let cached_read (and (not seed) (and (eq reused events) (le op 5)))
     (let need_index
       (or
@@ -1418,7 +1420,7 @@
                     (call inc_save pack dir project image n events revisions ids
                       head_pos directory index_info data_info))
                   (call hist_done dir project image n op events events head_event
-                    revisions reused ids request)))))))))))))))))))))))))))
+                    revisions reused ids request))))))))))))))))))))))))))))
 
 (fn @ee921a2d6c532f236e897d5934a3b335
   (label hist_binding_for)

@@ -691,13 +691,15 @@
     (use obj_prefix @6039bf571f058a3f23b01b488032fc89)
     (use io_lookup @7acc1da08a0e94b417cc75db90458c14)
     (use ad_load @04c410029f48ce8b040187cd35f88f5d)
+    (use inc_track @d1087a9fa149d29565ff9c3cf36e1c1e)
     (use io_errno @7a0a4d818283f54694ab29a233c6ae1e)
     (use pk_load @72fc1a214362966089c04d5a0296665b)
     (if (not (call obj_valid key n))
       (call pk_failed)
       (let name (call obj_prefix key n)
         (if (field (call io_lookup dir name) valid)
-          (call ad_load dir name n)
+          (let loaded (call ad_load dir name n)
+          (let marked (and (le (second loaded) (u32 1048576)) (call inc_track dir name)) loaded))
         (if (eq (call io_errno) (u32 2)) (call pk_load dir name n) (call pk_failed)))))))
 
 (fn @92660215cc67bcd611a61a3342fbcb0b
@@ -954,8 +956,11 @@
     (require (and (le (u32 67) n) (le n (u32 74))))
     (ensure true))
   (body
+    (use inc_track @d1087a9fa149d29565ff9c3cf36e1c1e)
+    (use obj_prefix @6039bf571f058a3f23b01b488032fc89)
     (use wd_check @efcd44fbd3314e567c38ae7192f93c68)
-    (call wd_check dir key n dest false (fill u8 16777292 0))))
+    (let marked (call inc_track dir (call obj_prefix key n))
+      (call wd_check dir key n dest false (fill u8 16777292 0)))))
 
 (fn @f4c6803b5f5e86c17905eb57a8648391
   (label obj_key)

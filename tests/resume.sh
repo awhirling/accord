@@ -150,11 +150,49 @@ test "$(cat "$tmp/count")" = .
 events=6
 check 6 ..
 check 0 ...... --full
-check 6 ..
+check 6 ''
 for command in receipts log; do
     "$ac" "$command" "$db" "$project" > "$tmp/expected"
     "$probe" "$command" "$db" "$project" > "$tmp/out" 2> "$tmp/count"
-    test "$(cat "$tmp/count")" = ..
+    test ! -s "$tmp/count"
     cmp "$tmp/expected" "$tmp/out"
 done
+
+# Rebuild after more loose data has arrived. Check old receipts and restore
+# targets on both sides of the boundary. Even a note or an asset outside the
+# pack must still be verified before resuming.
+dd if=/dev/zero of="$tree/asset" bs=65536 count=16 2>/dev/null
+printf x >> "$tree/asset"
+printf 'loose\000note' > "$tmp/note"
+large=$("$ac" snapshot "$db" "$tree" --file asset --source module)
+latest=$("$ac" id)
+"$ac" checkpoint "$db" "$project" "$large" --note "$tmp/note" --event "$latest" \
+    --parent "$head" --author "$author_id" > "$tmp/large"
+head=$("$ac" head "$db" "$project")
+events=7
+revisions=4
+check 6 .
+rm "$cache/p${project#@}"-*/*
+check 7 .......
+check 7 ''
+for id in "$first" "$restore" "$latest"; do
+    "$ac" receipt "$db" "$project" "$id" > "$tmp/expected"
+    "$probe" receipt "$db" "$project" "$id" > "$tmp/out" 2> "$tmp/count"
+    test ! -s "$tmp/count"
+    cmp "$tmp/expected" "$tmp/out"
+done
+for key in "$(sed -n '7p' "$catalog")" "$("$ac" key "$tree/asset")" "$("$ac" key "$tmp/note")" "$large"; do
+    mv "$db/objects/$key" "$tmp/absent"
+    if "$probe" verify-history "$db" "$project" > "$tmp/out" 2> "$tmp/error"; then exit 1; fi
+    test ! -s "$tmp/out" && test -s "$tmp/error" || exit 1
+    mv "$tmp/absent" "$db/objects/$key"
+    check 7 ''
+done
+record "$probe" restore "$(sed -n '7p' "$catalog")" "$head" "$("$ac" id)" > "$tmp/back" 2> "$tmp/count"
+test ! -s "$tmp/count"
+head=$("$ac" head "$db" "$project")
+events=8
+revisions=5
+check 8 .
+check 0 ........ --full
 echo 'Packed prefix, tail replay, private index recovery, identity and retry checks passed.'

@@ -20,7 +20,7 @@
         (let ordinal (call px_get event (u32 496))
           (if
             (or
-              (or (eq ordinal (u32 0)) (gt ordinal (u32 16777216)))
+              (or (eq ordinal (u32 0)) (gt ordinal (u32 16809984)))
             (or (gt (call px_get event (u32 488)) pos) (gt (call px_get event (u32 492)) pos)))
             (stop false)
             (let offset (mul i (u32 12))
@@ -67,7 +67,7 @@
   (label ri_tables)
   (export)
   (contract
-    (in (fd u32) (events u32) (ids u32) (writing bool))
+    (in (fd u32) (events u32) (ids u32) (loose u32) (writing bool))
     (out bool)
     (require true)
     (ensure true))
@@ -75,7 +75,10 @@
     (use hist_id_mask @bf47f4718b8ff4dec70f96f6df203c7c)
     (use ri_vector @9d520d3949f6472336e4de5779b9fe6d)
     (use ri_events @3b579c2b830bbe58beecf9ea05ba11e4)
-    (if (or (eq events (u32 0)) (or (gt events (u32 16777216)) (gt ids (u32 16777216))))
+    (if
+      (or
+        (or (eq events (u32 0)) (gt loose (u32 32768)))
+      (or (gt events (u32 16777216)) (gt ids (u32 16777216))))
       false
       (let heads (add (shr events (u32 7)) (u32 1))
       (let capacity (add (call hist_id_mask ids) (u32 1))
@@ -94,9 +97,11 @@
         (and
           (call ri_vector fd (u32 9) buckets buckets writing)
           (if writing
-            (loop
-              (ok true)
-              (i (range rows))
-              (if (call ri_events fd events (mul i (u32 42))) (next ok) (stop false))
-              (finish ok))
-            (call ri_vector fd (u32 15) rows rows false)))))))))))))
+            (and
+              (loop
+                (ok true)
+                (i (range rows))
+                (if (call ri_events fd events (mul i (u32 42))) (next ok) (stop false))
+                (finish ok))
+              (call ri_vector fd (u32 12) loose loose true))
+            (call ri_vector fd (u32 15) (add rows loose) (add rows loose) false)))))))))))))

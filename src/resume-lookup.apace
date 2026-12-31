@@ -5,26 +5,30 @@
   (body
     (use io_fetch @f707ce0f848a4dc1fd1fd0cc072a4aaa)
     (use px_get @cfb8dbbdcf9565c352423a2a1a152d01)
-    (use px_read @ef59f628aec6b3c11d913bfaefffc80f)
     (use inc_ref @2c7e42dc545269648512ee1fc7604d85)
+    (use inc_loose_event @de85c04ba01afb9ea6aa67cb48876f76)
+    (use px_read @ef59f628aec6b3c11d913bfaefffc80f)
     (use short_pk_chain @226e0a045ecc46fd93c9df058679599b)
     (use hr_decode @4ab4fef145797d38d0b348a67bf11921)
     (use ac_slice @a916201d98fd1fa1cd31c4e836642709)
     (let pack (first (call io_fetch (u32 5) (u32 0)))
     (let idx (call px_get pack (u32 4))
     (let count (call px_get pack (u32 12))
-    (let row (call px_read idx count (call inc_ref index (u32 0) pack))
-    (let invalid (put (fill u8 8192 0) (u32 301) 255)
-      (if (eq (at row 0) 0)
-        invalid
-        (let raw (call short_pk_chain idx (call px_get pack (u32 8)) count row)
-        (let event
-          (call hr_decode
-            (call ac_slice pack (u32 40) (u32 33))
-            (call ac_slice row (u32 0) (u32 75))
-            (first raw)
-            (second raw))
-          (if (eq (at event (u32 301)) 64) event invalid)))))))))))
+    (let ordinal (call inc_ref index (u32 0) pack)
+      (if (gt ordinal (u32 16777216))
+        (call inc_loose_event pack (sub ordinal (u32 16777217)))
+        (let row (call px_read idx count ordinal)
+        (let invalid (put (fill u8 8192 0) (u32 301) 255)
+          (if (eq (at row 0) 0)
+            invalid
+            (let raw (call short_pk_chain idx (call px_get pack (u32 8)) count row)
+            (let event
+              (call hr_decode
+                (call ac_slice pack (u32 40) (u32 33))
+                (call ac_slice row (u32 0) (u32 75))
+                (first raw)
+                (second raw))
+              (if (eq (at event (u32 301)) 64) event invalid)))))))))))))
 
 (fn @2c7e42dc545269648512ee1fc7604d85
   (label inc_ref)

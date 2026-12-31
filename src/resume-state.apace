@@ -1,7 +1,7 @@
 (fn @0b8baca4290e0c8f6cb667b069e9fdfa
   (label inc_unshadowed)
   (export)
-  (contract (in (pack (array u8 8192)) (writing bool)) (out bool) (require true) (ensure true))
+  (contract (in (pack (array u8 8192))) (out bool) (require true) (ensure true))
   (body
     (use io_open @8f8cc1f0a53e920baad2d8ed8a5d9f34)
     (use px_get @cfb8dbbdcf9565c352423a2a1a152d01)
@@ -13,7 +13,7 @@
       (if (eq fd (u32 4294967295))
         false
       (if (call io_names fd)
-        (let ok (call inc_names (call px_get pack (u32 4)) (call px_get pack (u32 12)) writing)
+        (let ok (call inc_names (call px_get pack (u32 4)) (call px_get pack (u32 12)))
           (and (call io_end) ok))
         (let closed (call io_close fd) false))))))
 
@@ -80,10 +80,13 @@
 (fn @a82c87d9958d051cebb590bc3dfb880d
   (label inc_bytes)
   (export)
-  (contract (in (events u32) (ids u32)) (out u32) (require true) (ensure true))
+  (contract (in (events u32) (ids u32) (loose u32)) (out u32) (require true) (ensure true))
   (body
     (use hist_id_mask @bf47f4718b8ff4dec70f96f6df203c7c)
-    (if (or (eq events (u32 0)) (or (gt events (u32 16777216)) (gt ids (u32 16777216))))
+    (if
+      (or
+        (or (eq events (u32 0)) (gt loose (u32 32768)))
+      (or (gt events (u32 16777216)) (gt ids (u32 16777216))))
       (u32 0)
       (let heads (add (shr events (u32 7)) (u32 1))
       (let buckets (shr (add (call hist_id_mask ids) (u32 1)) (u32 7))
@@ -91,7 +94,7 @@
       (let refs (div (add events (u32 41)) (u32 42))
         (mul
           (u32 512)
-          (add (add (u32 1) (mul (u32 2) heads)) (add (add bindings buckets) refs))))))))))
+          (add (add (add (u32 1) loose) (mul (u32 2) heads)) (add (add bindings buckets) refs))))))))))
 
 (fn @abe2e1a63bd68be676b09c6371c23f14
   (label inc_probe)
@@ -113,6 +116,7 @@
     (use inc_fits @6f12560e95783e406f4f8015564537e1)
     (use px_get @cfb8dbbdcf9565c352423a2a1a152d01)
     (use inc_unshadowed @0b8baca4290e0c8f6cb667b069e9fdfa)
+    (use inc_loose_ok @00bc7590ed9309a2765b40652170b2bb)
     (use inc_pack @1e1226a32ebf7fc5a9e173c8e8270457)
     (use inc_stable @ff488e8bfbb63407d1a52f64774dbac3)
     (use ct_copy @222fcf725fc3deddc6f2f8bd72bf41d4)
@@ -123,7 +127,7 @@
           (call inc_valid header project)
         (and
           (call inc_fits (call px_get header (u32 20)) index data)
-          (call inc_unshadowed pack false)))
+        (and (call inc_unshadowed pack) (call inc_loose_ok dir header))))
         (let checked (call inc_pack pack header false)
           (if (call inc_stable pack directory index data)
             (call ct_copy checked (u32 0) pack (u32 0) (u32 20))
@@ -173,6 +177,7 @@
     (require true)
     (ensure true))
   (body
+    (use io_peek @9ed62d0ca84338f693184f7616daa878)
     (use inc_bytes @a82c87d9958d051cebb590bc3dfb880d)
     (use io_file_fits @5a1a402e36de188d9d4fb267a8092ef0)
     (use cache_payload @79f719fbae6d19e21ccbd885c09f8abf)
@@ -184,14 +189,18 @@
     (use inc_stable @ff488e8bfbb63407d1a52f64774dbac3)
     (use inc_publish @e1d0beff4b816ea5c0fae08afd283060)
     (use io_close @83e2a299af2cb9c3ea00f0f1c56d6e02)
-    (let size (call inc_bytes events ids)
+    (let loose (call io_peek (u32 5) (u32 0) (u32 9))
+    (let size (call inc_bytes events ids loose)
       (if (or (eq size (u32 0)) (not (call io_file_fits size (u32 0))))
         false
         (let marker (call cache_payload image n)
         (let block
           (call px_put
             (call px_put
-              (call px_put (call px_put (fill u8 8192 0) (u32 20) events) (u32 24) revisions)
+              (call px_put
+                (call px_put (call px_put (fill u8 8192 0) (u32 36) loose) (u32 20) events)
+                (u32 24)
+                revisions)
               (u32 28)
               ids)
             (u32 32)
@@ -211,7 +220,7 @@
               (and
                 (and (le (second marker) (u32 74)) (call inc_valid checked project))
               (and (call inc_stable pack directory index data) (call inc_publish slot checked)))
-              (and (call io_close slot) ok))))))))))))
+              (and (call io_close slot) ok)))))))))))))
 
 (fn @dcd84cdaf97626bdee377155ff16b177
   (label inc_private)
@@ -260,6 +269,7 @@
                 (call ri_tables fd
                   (call px_get header (u32 20))
                   (call px_get header (u32 28))
+                  (call px_get header (u32 36))
                   true))
             (let stamp
               (if (and (call io_close fd) written)
@@ -342,11 +352,13 @@
                           (field info size_lo)
                           (call inc_bytes
                             (call px_get header (u32 20))
-                            (call px_get header (u32 28)))))
+                            (call px_get header (u32 28))
+                            (call px_get header (u32 36)))))
                     (and
                       (call ri_tables fd
                         (call px_get header (u32 20))
                         (call px_get header (u32 28))
+                        (call px_get header (u32 36))
                         false)
                       (eq (second (call io_read fd (u32 1))) (u32 0))))
                     header empty)))
@@ -357,7 +369,7 @@
 (fn @fe4918008c246b57c177622859bb7675
   (label inc_names)
   (export)
-  (contract (in (idx u32) (count u32) (writing bool)) (out bool) (require true) (ensure true))
+  (contract (in (idx u32) (count u32)) (out bool) (require true) (ensure true))
   (body
     (use io_next @e0584ffa803d5c7d53cfa508c58e43e3)
     (use obj_valid @0ac083edd5ad72c64a156d508b5ee744)
@@ -374,7 +386,7 @@
           (stop false)
         (if (eq (at name 0) 46)
           (next ok)
-        (if (or writing (not (call obj_valid name n)))
+        (if (not (call obj_valid name n))
           (stop false)
           (let row (call px_find idx count name)
             (if (and (eq (at row 0) 0) (eq (at row 75) 0)) (next ok) (stop false))))))))))
@@ -414,6 +426,7 @@
     (use cache_slot @cb6994416c13e13ef006cb325e1108ba)
     (use cache_find @60fec42cc0501550aa12f3d600013430)
     (use inc_bytes @a82c87d9958d051cebb590bc3dfb880d)
+    (use io_peek @9ed62d0ca84338f693184f7616daa878)
     (use io_lookup @7acc1da08a0e94b417cc75db90458c14)
     (use inc_private @dcd84cdaf97626bdee377155ff16b177)
     (use io_close @83e2a299af2cb9c3ea00f0f1c56d6e02)
@@ -421,7 +434,7 @@
       (if (eq slot (u32 4294967295))
         false
         (let name (call cache_find slot)
-        (let size (call inc_bytes events ids)
+        (let size (call inc_bytes events ids (call io_peek (u32 5) (u32 0) (u32 9)))
         (let present
           (and
             (and (eq (second name) (u32 67)) (gt size (u32 0)))
