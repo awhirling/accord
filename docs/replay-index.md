@@ -25,6 +25,8 @@ These versions describe ordinary changes on a trusted local filesystem. They can
 
 Each installation has its own cache directory. The index slot uses the project ID with a leading `p` in place of `@`, followed by the store device and inode. A writer creates `next`, closes it, computes its digest and publishes it under `0 h` followed by the hex digest. A missing or interrupted publication costs another replay. The digest detects damage. Cache permissions and the installation directory determine who can supply saved decisions.
 
+On a cache hit, [`inc_file`](../src/resume-state.apace) reads the header first and bounds the counts against the exact file size before allocating table space. [`ri_vector`](../src/resume-index.apace) updates the digest from the same 512-byte records it stages. Only a matching digest, an exact end of file and an unchanged descriptor allow the header to reach the catalog check. A mismatch in the last record discards the whole result. Publication still checks the completed file before renaming it.
+
 Records are 512 bytes. Integers are little-endian 32-bit words. The first record contains the following fields.
 
 | Byte offset | Contents |

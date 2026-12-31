@@ -283,11 +283,7 @@
                 (and
                   (gt (call px_get bound (u32 20)) (u32 0))
                   (call io_write fd bound (u32 512)))
-                (call ri_tables fd
-                  (call px_get header (u32 20))
-                  (call px_get header (u32 28))
-                  (call px_get header (u32 36))
-                  true))
+                (call ri_tables fd bound temp true))
             (let stamp
               (if (and (call io_close fd) written)
                 (call inc_file slot temp true)
@@ -332,55 +328,47 @@
     (use inc_private @dcd84cdaf97626bdee377155ff16b177)
     (use inc_digest @97f347351d07ba57a400c2aea9c9f2df)
     (use inc_stamp @e8faec8602ba492cd106201c3974753f)
-    (use ac_eq @7f9b626c092baf6eb191e48bd42d95ba)
-    (use io_seek @5cea9c20101be1192652866f4f7f75c8)
     (use px_exact @97ee0ecbf0f030e18fc8d951d989b2f8)
     (use inc_bytes @a82c87d9958d051cebb590bc3dfb880d)
     (use px_get @cfb8dbbdcf9565c352423a2a1a152d01)
     (use ri_tables @b305902a364712ca0140e2b5af09bcbc)
     (use io_read @d0ba587be94f1bb5f90afd343b944b87)
-    (use fs_version @101145c7466799debb666fbcd1e75ab5)
+    (use inc_same @4bab4de80baca1ec9e839274d9c3cd8d)
     (use io_close @83e2a299af2cb9c3ea00f0f1c56d6e02)
     (let empty (fill u8 8192 0)
     (let fd (call obj_regular slot name)
       (if (eq fd (u32 4294967295))
         empty
         (let info (call io_stat fd)
-        (let digest
-          (if
-            (and
-              (call inc_private info)
-            (and (eq (field info size_hi) (u32 0)) (le (field info size_lo) (u32 1073741824))))
-            (call inc_digest fd)
-            empty)
+        (let size (field info size_lo)
         (let outcome
-          (if (not (eq (at digest 32) 1))
+          (if
+            (not
+              (and
+                (call inc_private info)
+              (and
+                (eq (field info size_hi) (u32 0))
+              (and (le (u32 512) size) (le size (u32 1073741824))))))
             empty
-            (let stamp (call inc_stamp digest)
-              (if writing stamp
-              (if (and (call ac_eq name stamp (u32 68)) (call io_seek fd (u32 0) (u32 0)))
-                (let read (call px_exact fd (u32 512))
-                (let header (first read)
-                  (if
-                    (and
-                      (and
-                        (eq (second read) (u32 512))
-                        (eq
-                          (field info size_lo)
-                          (call inc_bytes
-                            (call px_get header (u32 20))
-                            (call px_get header (u32 28))
-                            (call px_get header (u32 36)))))
-                    (and
-                      (call ri_tables fd
+          (if writing
+            (let digest (call inc_digest fd)
+              (if (eq (at digest 32) 1) (call inc_stamp digest) empty))
+            (let read (call px_exact fd (u32 512))
+            (let header (first read)
+              (if
+                (and
+                  (and
+                    (eq (second read) (u32 512))
+                    (eq size
+                      (call inc_bytes
                         (call px_get header (u32 20))
                         (call px_get header (u32 28))
-                        (call px_get header (u32 36))
-                        false)
-                      (eq (second (call io_read fd (u32 1))) (u32 0))))
-                    header empty)))
-                empty))))
-        (let stable (call fs_version info (call io_stat fd))
+                        (call px_get header (u32 36)))))
+                (and
+                  (call ri_tables fd header name false)
+                  (eq (second (call io_read fd (u32 1))) (u32 0))))
+                header empty)))))
+        (let stable (call inc_same info (call io_stat fd))
           (if (and (call io_close fd) stable) outcome empty))))))))))
 
 (fn @fe4918008c246b57c177622859bb7675

@@ -117,6 +117,17 @@ check 0 .... --full
 check 4 ....
 cmp "$tmp/good" "$index"
 check 4 ''
+# A bad final row must invalidate all previously decoded tables. A bogus
+# count in the header must fail the size check before allocation.
+end=$(wc -c < "$index")
+printf '\377' | dd of="$index" bs=1 seek="$((end - 1))" conv=notrunc 2>/dev/null
+check 4 ....
+cmp "$tmp/good" "$index"
+check 4 ''
+printf '\377\377\377\377' | dd of="$index" bs=1 seek=28 conv=notrunc 2>/dev/null
+check 4 ....
+cmp "$tmp/good" "$index"
+check 4 ''
 : > "$index"
 check 4 ....
 check 4 ''

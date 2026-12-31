@@ -39,11 +39,11 @@ measure() {
     od -An -v -tu4 reads | awk '
         NF%2 {exit 1}
         {for(i=1;i<=NF;i+=2){
-            if(($i!=1 && $i!=2) || $(i+1)>8192) exit 1
+            if(($i<1 || $i>3) || $(i+1)>8192) exit 1
             bytes[$i]+=$(i+1)
         }}
-        END{print bytes[1]+0,bytes[2]+0}' > totals
-    read ix payload < totals
+        END{print bytes[1]+0,bytes[2]+0,bytes[3]+0}' > totals
+    read ix payload other < totals
     test "$ix" -ge 16
 }
 small() {
@@ -72,7 +72,14 @@ measure head db "$project"
 test "$payload" -ge 1048576
 measure head db "$project"
 small
-echo "Cached head read $ix index bytes and $payload data bytes."
+# The only other io_read calls in this fixture load the private index.
+# Verify the byte budget independently of the pack size and public counts.
+cache_size=$(wc -c < "$(find cache -type f -size +0c)")
+test "$other" -eq "$cache_size" || {
+    echo "Read $other other bytes. Expected $cache_size for the private index." >&2
+    exit 1
+}
+echo "Cached head read $ix pack index bytes, $payload payload bytes and $other private index bytes."
 "$ac" verify-history db "$project" --full > expected
 measure verify-history db "$project" --full
 test "$payload" -ge 1048576
@@ -122,4 +129,20 @@ measure head db "$project"
 test "$payload" -lt 2097152
 measure head db "$project"
 small
-echo 'Pack read budgets, full checks, file replacement and byte fallback passed.'
+
+# A new revision outside the pack needs the parent, but the historical
+# attachment and unrelated packed objects should still stay unread.
+printf 'new file\n' > tree/new
+fresh=$("$ac" snapshot db tree --file new)
+event=$("$ac" id)
+"$ac" checkpoint db "$project" "$fresh" --parent "$head" --author "$author_id" --event "$event" > saved
+"$ac" head db "$project" > expected
+measure head db "$project"
+test "$payload" -lt 8192
+"$ac" verify-history db "$project" > expected
+measure verify-history db "$project"
+test "$payload" -lt 8192
+"$ac" verify-history db "$project" --full > expected
+measure verify-history db "$project" --full
+test "$payload" -ge 1048576
+echo 'Pack read budgets, newer loose saves, full checks, file replacement and byte fallback passed.'

@@ -10,15 +10,14 @@
   (label inc_finish)
   (export)
   (contract
-    (in (digest (array u32 8)) (data (array u8 8192)) (low u32) (high u32))
+    (in (digest (array u32 8)) (data (array u8 8192)) (low u32) (high u32) (blocks u32))
     (out (array u8 8192))
-    (require true)
+    (require (le blocks (u32 127)))
     (ensure true))
   (body
     (use inc_blocks @f8b736b9479579e26e69ba3907e3a07c)
     (use ac_slice @a916201d98fd1fa1cd31c4e836642709)
     (use inc_byte @148bd12f94ec4f67a5c279e79c01c0a5)
-    (let blocks (shr (band low (u32 8191)) (u32 6))
     (let prefix_state (call inc_blocks digest data blocks)
     (let rest (band low (u32 63))
     (let tail (call ac_slice data (mul blocks (u32 64)) rest)
@@ -37,7 +36,7 @@
         (output (fill u8 8192 0))
         (j (range (u32 32)))
         (next (put output j (call inc_byte (at result_words (shr j (u32 2))) j)))
-        (finish (put output 32 1))))))))))))))
+        (finish (put output 32 1)))))))))))))
 
 (fn @97f347351d07ba57a400c2aea9c9f2df
   (label inc_digest)
@@ -75,7 +74,7 @@
                 (and
                   (eq (second end) (band low (u32 8191)))
                   (call fs_version info (call io_stat fd)))
-                (call inc_finish digest (first end) low high)
+                (call inc_finish digest (first end) low high (shr (second end) (u32 6)))
                 fail)))))))))))
 
 (fn @f8b736b9479579e26e69ba3907e3a07c

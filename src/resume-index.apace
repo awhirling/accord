@@ -37,8 +37,14 @@
   (label ri_vector)
   (export)
   (contract
-    (in (fd u32) (id u32) (rows u32) (capacity u32) (writing bool))
-    (out bool)
+    (in
+      (fd u32)
+      (id u32)
+      (rows u32)
+      (capacity u32)
+      (writing bool)
+      (state (pair bool (array u32 8))))
+    (out (pair bool (array u32 8)))
     (require (le rows capacity))
     (ensure true))
   (body
@@ -47,63 +53,87 @@
     (use px_exact @97ee0ecbf0f030e18fc8d951d989b2f8)
     (use io_write @d6e8d024efe18688765e0d8fb2bbbfc2)
     (use io_store @ec79091db87b52ea169b3533b0661ec8)
-    (and
-      (or writing (and (call io_resize id (u32 0)) (call io_resize id capacity)))
-      (loop
-        (ok true)
-        (i (range rows))
-        (let row (if writing (call io_fetch id i) (call px_exact fd (u32 512)))
-          (if
-            (and
-              (eq (second row) (u32 512))
-              (if writing
-                (call io_write fd (first row) (u32 512))
-                (call io_store id i (first row))))
-            (next ok)
-            (stop false)))
-        (finish ok)))))
+    (use inc_blocks @f8b736b9479579e26e69ba3907e3a07c)
+    (let failed (pair false (second state))
+      (if
+        (not
+          (and
+            (first state)
+            (or writing (and (call io_resize id (u32 0)) (call io_resize id capacity)))))
+        failed
+        (loop
+          (digest (second state))
+          (i (range rows))
+          (let row (if writing (call io_fetch id i) (call px_exact fd (u32 512)))
+            (if
+              (and
+                (eq (second row) (u32 512))
+                (if writing
+                  (call io_write fd (first row) (u32 512))
+                  (call io_store id i (first row))))
+              (next (if writing digest (call inc_blocks digest (first row) (u32 8))))
+              (stop failed)))
+          (finish (pair true digest)))))))
 
 (fn @b305902a364712ca0140e2b5af09bcbc
   (label ri_tables)
   (export)
   (contract
-    (in (fd u32) (events u32) (ids u32) (loose u32) (writing bool))
+    (in (fd u32) (header (array u8 8192)) (name (array u8 8192)) (writing bool))
     (out bool)
     (require true)
     (ensure true))
   (body
+    (use px_get @cfb8dbbdcf9565c352423a2a1a152d01)
+    (use inc_bytes @a82c87d9958d051cebb590bc3dfb880d)
     (use hist_id_mask @bf47f4718b8ff4dec70f96f6df203c7c)
     (use inc_key_rows @d243c44440d0283ab063731e0b8feadd)
+    (use initial @15397e761ec2c29ade0a95924a26d192)
+    (use inc_blocks @f8b736b9479579e26e69ba3907e3a07c)
     (use ri_vector @9d520d3949f6472336e4de5779b9fe6d)
     (use ri_events @3b579c2b830bbe58beecf9ea05ba11e4)
-    (if
-      (or
-        (or (eq events (u32 0)) (gt loose (u32 32768)))
-      (or (gt events (u32 16777216)) (gt ids (u32 16777216))))
-      false
-      (let heads (add (shr events (u32 7)) (u32 1))
-      (let capacity (add (call hist_id_mask ids) (u32 1))
-      (let buckets (shr capacity (u32 7))
-      (let extra (call inc_key_rows loose)
-      (let rows (div (add events (u32 41)) (u32 42))
-        (and
-          (call ri_vector fd (if writing (u32 1) (u32 13)) heads heads writing)
-        (and
-          (call ri_vector fd (if writing (u32 2) (u32 14)) heads heads writing)
-        (and
+    (use inc_finish @178352132789b2c68fe45cfc01ecfd3b)
+    (use ac_eq @7f9b626c092baf6eb191e48bd42d95ba)
+    (use inc_stamp @e8faec8602ba492cd106201c3974753f)
+    (let events (call px_get header (u32 20))
+    (let ids (call px_get header (u32 28))
+    (let loose (call px_get header (u32 36))
+    (let size (call inc_bytes events ids loose)
+      (if (eq size (u32 0))
+        false
+        (let heads (add (shr events (u32 7)) (u32 1))
+        (let capacity (add (call hist_id_mask ids) (u32 1))
+        (let buckets (shr capacity (u32 7))
+        (let extra (call inc_key_rows loose)
+        (let rows (div (add events (u32 41)) (u32 42))
+        (let start
+          (pair true
+            (if writing (call initial) (call inc_blocks (call initial) header (u32 8))))
+        (let by_event
+          (call ri_vector fd (if writing (u32 1) (u32 13)) heads heads writing start)
+        (let by_revision
+          (call ri_vector fd (if writing (u32 2) (u32 14)) heads heads writing by_event)
+        (let bindings
           (call ri_vector fd
             (u32 8)
             (shr (add ids (u32 15)) (u32 4))
             (shr capacity (u32 4))
-            writing)
-        (and
-          (call ri_vector fd (u32 9) buckets buckets writing)
+            writing by_revision)
+        (let by_id (call ri_vector fd (u32 9) buckets buckets writing bindings)
           (if writing
+            (and
+              (first by_id)
             (and
               (loop
                 (ok true)
                 (i (range rows))
                 (if (call ri_events fd events (mul i (u32 42))) (next ok) (stop false))
                 (finish ok))
-              (call ri_vector fd (u32 12) extra extra true))
-            (call ri_vector fd (u32 15) (add rows extra) (add rows extra) false))))))))))))))
+              (first (call ri_vector fd (u32 12) extra extra true by_id))))
+            (let complete
+              (call ri_vector fd (u32 15) (add rows extra) (add rows extra) false by_id)
+              (and
+                (first complete)
+                (let digest
+                  (call inc_finish (second complete) (fill u8 8192 0) size (u32 0) (u32 0))
+                  (call ac_eq name (call inc_stamp digest) (u32 68)))))))))))))))))))))))
