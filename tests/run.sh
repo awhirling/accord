@@ -171,12 +171,13 @@ tools/compile.sh "$tools" "$tmp/two"
         echo '(apace 0)'
         cat "$tools/lib/library.apace" src/pack-delta.apace
     } > "$tmp/codec.apace"
-    for probe in identities delta key-parts base-cache path-order; do
+    for probe in identities delta key-parts base-cache pack-index path-order; do
         program=$tmp/all.apace
         entry=hist_binding_slot
         if [ "$probe" = delta ]; then program=$tmp/codec.apace; entry=pd_encode; fi
         if [ "$probe" = key-parts ]; then entry=fs_key_length; fi
         if [ "$probe" = base-cache ]; then entry=mb_packed; fi
+        if [ "$probe" = pack-index ]; then entry=px_find; fi
         if [ "$probe" = path-order ]; then entry=fs_indexes; fi
         "$author" focus "$program" "$entry" > "$tmp/slot"
         {
@@ -185,7 +186,24 @@ tools/compile.sh "$tools" "$tmp/two"
             printf ')\n'
         } | "$author" change "$program" > "$tmp/$probe.apace"
         "$tools/apace-process" --canonical "$tmp/$probe.apace" "$tmp/$probe"
-        if [ "$probe" = path-order ]; then
+        if [ "$probe" = pack-index ]; then
+            # Synthetic search rows. The last two keys have the same first
+            # three bytes. Looking up the first key caches the middle row.
+            mkdir -p "$tmp/index/objects"
+            {
+                printf 'ACCORDIX\001\000\000\000\003\000\000\000'
+                printf '%056d' 0 | tr 0 '\000'
+                for c in a b; do
+                    printf '\377\377\377%s' "$c"
+                    printf '%052d' 0 | tr 0 '\000'
+                done
+            } > "$tmp/index/objects/.pack-index"
+            : > "$tmp/index/objects/.pack-data"
+            end=$(printf '%056d' 0)
+            "$tmp/$probe" "$tmp/index" "0 h00000000$end" "0 hffffff61$end" \
+                "0 hffffff62$end" "0 hffffff63$end"
+            echo 'Packed index prefix matches, misses and release passed.'
+        elif [ "$probe" = path-order ]; then
             # Check selection independently of directory lookups. A file and a
             # descendant cannot both exist on disk, even if ordering is broken.
             "$tmp/$probe" snapshot store root --file a00 --file a/b --file a. --file a-

@@ -110,6 +110,20 @@
     (let low (call px_put depth (u32 48) (call px_get row (u32 84)))
       (call px_put low (u32 52) (call px_get row (u32 88)))))))))))
 
+(fn @4203e2808fabd3b67709b58a94435c3f
+  (label px_descend)
+  (export)
+  (contract
+    (in (lo u32) (mid u32) (hi u32) (node u32) (higher bool))
+    (out (pair (pair u32 u32) u32))
+    (require true)
+    (ensure true))
+  (body
+    (let child (shl node (u32 1))
+      (if higher
+        (pair (pair (add mid (u32 1)) hi) (add child (u32 1)))
+        (pair (pair lo mid) child)))))
+
 (fn @4ff3e6cb6cef8383efb8991d2cc03c47
   (label px_write)
   (export)
@@ -160,6 +174,23 @@
         (u32 1))
       (u32 12)
       count)))
+
+(fn @8b208acb6f99d3ee697995abc87c360a
+  (label px_prefix)
+  (export)
+  (contract
+    (in (key (array u8 8192)) (scratch bool))
+    (out u32)
+    (require true)
+    (ensure (le result (u32 16777216))))
+  (body
+    (use fs_scratch @008a8ae2c05b4413fa49e5e00accaa57)
+    (loop
+      (prefix (u32 0))
+      (i (range (u32 3)))
+      (let c (if scratch (call fs_scratch key i) (at key i))
+        (next (bor (shl prefix (u32 8)) (convert u32 c))))
+      (finish (add prefix (u32 1))))))
 
 (fn @97ee0ecbf0f030e18fc8d951d989b2f8
   (label px_exact)
@@ -377,6 +408,9 @@
     (use ac_len @e70ce6b80ebeb7bf542834e26edf0732)
     (use ac_size @7427fb4637827b1d2f5e5a8a644ccfdf)
     (use px_digest @b79d088fbe54db09e693644409717913)
+    (use io_peek_with @3459cdd13283927124eea1ef51ed8293)
+    (use px_prefix @8b208acb6f99d3ee697995abc87c360a)
+    (use px_descend @4203e2808fabd3b67709b58a94435c3f)
     (use io_seek @5cea9c20101be1192652866f4f7f75c8)
     (use obj_receive @e7152bc1b98ebdd7d1af65cc17dc3e5f)
     (use px_read @ef59f628aec6b3c11d913bfaefffc80f)
@@ -384,43 +418,69 @@
     (use px_compare @9ea76920ca2b6cd33e5d434a203f3854)
     (use px_decode @2c11a0717fc2e35dfd27c53666032bb1)
     (use io_capture @0b1ae670a8998ae4361179f7fced2b0d)
+    (use io_poke_with @e60f0102f953d3fb68e55c360c51bbc2)
     (let empty (fill u8 8192 0)
     (let n (call ac_len key)
     (let size (call ac_size key n)
       (if (or (gt count (u32 16777216)) (gt size (u32 1048576)))
         empty
         (let digest (call px_digest key n)
+        (let enabled
+          (and
+            (eq (call io_peek_with (u32 5) (u32 0) (u32 1) key) fd)
+            (eq (call io_peek_with (u32 5) (u32 0) (u32 3) key) count))
+        (let wanted (call px_prefix digest false)
           (loop
-            (bounds (pair (u32 0) count))
+            (search (pair (pair (u32 0) count) (u32 1)))
             (i (range (u32 25)))
-            (let lo (first bounds)
-            (let hi (second bounds)
+            (let lo (first (first search))
+            (let hi (second (first search))
+            (let node (second search)
               (if (eq lo hi)
                 (stop empty)
                 (let mid (shr (add lo hi) (u32 1))
                 (let ordinal (add mid (u32 1))
-                (let pos (add (u32 16) (mul mid (u32 56)))
-                (let received
-                  (if (call io_seek fd pos (u32 0))
-                    (call obj_receive fd (u32 55) empty)
-                    (u32 0))
-                  (if (or (eq received (u32 0)) (gt received (u32 56)))
-                    (stop (put empty 75 255))
-                    (let full (eq received (u32 56))
-                    (let retry (if full empty (call px_read fd count ordinal))
-                    (let order
-                      (if full
-                        (call px_raw_compare digest size count ordinal)
-                      (if (eq (at retry 0) 0) 255 (call px_compare retry key)))
-                      (if (eq order 255)
+                (let active (and enabled (le node (u32 16383)))
+                (let page (add (u32 1) (shr node (u32 7)))
+                (let word (band node (u32 127))
+                (let prefix (if active (call io_peek_with (u32 5) page word key) (u32 0))
+                  (if
+                    (and
+                      (and (gt prefix (u32 0)) (le prefix (u32 16777216)))
+                      (not (eq wanted prefix)))
+                    (next (call px_descend lo mid hi node (gt wanted prefix)))
+                    (let pos (add (u32 16) (mul mid (u32 56)))
+                    (let received
+                      (if (call io_seek fd pos (u32 0))
+                        (call obj_receive fd (u32 55) empty)
+                        (u32 0))
+                      (if (or (eq received (u32 0)) (gt received (u32 56)))
                         (stop (put empty 75 255))
-                      (if (eq order 1)
-                        (stop
+                        (let full (eq received (u32 56))
+                        (let retry (if full empty (call px_read fd count ordinal))
+                        (let order
                           (if full
-                            (call px_decode (first (call io_capture (u32 56))) count ordinal)
-                            retry))
-                      (if (eq order 0) (next (pair ordinal hi)) (next (pair lo mid))))))))))))))))
-            (finish empty)))))))))
+                            (call px_raw_compare digest size count ordinal)
+                          (if (eq (at retry 0) 0) 255 (call px_compare retry key)))
+                          (if (eq order 255)
+                            (stop (put empty 75 255))
+                          (if (eq order 1)
+                            (stop
+                              (if full
+                                (call px_decode
+                                  (first (call io_capture (u32 56)))
+                                  count ordinal)
+                                retry))
+                            (let saved
+                              (and
+                                (and active full)
+                                (call io_poke_with
+                                  (u32 5)
+                                  page word
+                                  (call px_prefix digest true)
+                                  key))
+                              (next (call px_descend lo mid hi node (eq order 0)))))))))))))))))))))))
+            (finish empty)))))))))))
 
 (fn @ef59f628aec6b3c11d913bfaefffc80f
   (label px_read)

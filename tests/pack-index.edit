@@ -1,0 +1,22 @@
+(set ac_main
+  (body
+    (let dir (call obj_dir (first (call io_arg (u32 1))) false)
+    (let held (call pv_begin dir)
+    (let idx (first held)
+    (let n (call px_count idx)
+    (let a (first (call io_arg (u32 2)))
+    (let b (first (call io_arg (u32 3)))
+    (let c (first (call io_arg (u32 4)))
+    (let miss (first (call io_arg (u32 5)))
+    (let checked
+      (and (eq n (u32 3))
+      (and (call ac_eq (call px_find idx n a) a (u32 75))
+      (and (eq (call io_peek (u32 5) (u32 1) (u32 1)) (u32 16777216))
+      (and (call ac_eq (call px_find idx n b) b (u32 75))
+      (and (call ac_eq (call px_find idx n c) c (u32 75))
+      (and (eq (at (call px_find idx n miss) 0) 0)
+           (call ac_eq (call px_find idx n a) a (u32 75))))))))
+    (let released (call pv_end held)
+    (let cleared (eq (call io_peek (u32 5) (u32 1) (u32 1)) (u32 4294967295))
+      (pair (if (and checked (and released (and cleared (call io_close dir)))) 0 1)
+        (pair input (u32 0))))))))))))))))

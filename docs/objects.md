@@ -65,6 +65,8 @@ Accord includes every object, even without a published reference. Objects above 
 
 During a replay or audit, the [reader](../src/pack-view.apace) keeps one immutable index and data pair open for the active object directory. Each lookup checks the matching row and the decoded object. A [short-lived cache](../src/base-cache.apace) can reuse a base already verified through this open pack. Hits require the same data file descriptor, exact index ordinal and expected depth. Replacing a slot can only force another read. There are 256 slots for values up to 512 bytes and 16 for larger values up to 128 KiB. Larger bases are always read directly. The reader releases the cached bytes and closes both files at the end of the operation. Compaction closes the source pair before opening the new pair to check the copy.
 
+Repeated searches through the [pack index](../src/pack-index.apace) share up to 64 KiB of hints while the same file pair is open. For the first 14 levels of binary search the reader can remember three leading bytes from a checked row. Different prefixes choose a direction. Equal prefixes always require reading the row and comparing the full key. Closing the pack discards the hints.
+
 The private destination contains two immutable files under `objects`.
 
 * `.pack-data` concatenates payloads without padding.
