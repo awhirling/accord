@@ -6,9 +6,9 @@ Accord is a local version control system under development for [Apace](https://g
 
 ## Build
 
-All commands run in one Apace program. Use a trusted checkout of [Apace `99c0c51`](https://github.com/awhirling/apace/tree/99c0c51354789f14334dd1cb0e0a483e4294da4420a31fc4d8b750484980db2f) or a compatible newer version and a native compiler B for [Apple silicon](https://github.com/awhirling/apace/blob/main/compiler/macos/readme.md#first-build-with-docker) or [Linux x86-64](https://github.com/awhirling/apace/blob/main/compiler/readme.md#rebuild-from-source). Apace's [process target](https://github.com/awhirling/apace/blob/main/compiler/process/readme.md) uses Apple's command line tools on macOS, or a native assembler and linker through `cc` with glibc on Linux.
+All commands run in one Apace program. Use a trusted checkout of [Apace `90e2a26`](https://github.com/awhirling/apace/tree/90e2a26b063d12d77c3d566a582b8d694302c50664ba8184ba9b311435fd86d8) or a compatible newer version and a native compiler B for [Apple silicon](https://github.com/awhirling/apace/blob/main/compiler/macos/readme.md#first-build-with-docker) or [Linux x86-64](https://github.com/awhirling/apace/blob/main/compiler/readme.md#rebuild-from-source). Apace's [process target](https://github.com/awhirling/apace/blob/main/compiler/process/readme.md) uses Apple's command line tools on macOS, or a native assembler and linker through `cc` with glibc on Linux.
 
-If you have a [portable Apace installation](https://github.com/awhirling/apace/tree/99c0c51354789f14334dd1cb0e0a483e4294da4420a31fc4d8b750484980db2f#use-apace-in-another-project), pass the directory printed by `apps/build.sh`. You can then build and test Accord without an Apace checkout.
+If you have a [portable Apace installation](https://github.com/awhirling/apace/tree/90e2a26b063d12d77c3d566a582b8d694302c50664ba8184ba9b311435fd86d8#use-apace-in-another-project), pass the directory printed by `apps/build.sh`. You can then build and test Accord without an Apace checkout.
 
 ```sh
 ./build.sh --tools "$HOME/apace-tools"
@@ -140,6 +140,8 @@ After building, `./build.sh --readable` prints the complete program with quoted 
 tools=$(./tools/installed.sh)
 ./build.sh --readable | APACE_AUTHOR_BUILD="$tools/lib" "$tools/lib/apace-author" focus - ac_commit
 ```
+
+For a full compile check of the current sources, run `./tools/compile.sh "$(./tools/installed.sh)" NEW_DIRECTORY` with an unused output path. This checks the complete program against the process target and leaves the installed version untouched. The ordinary compiler used by `apace-author check` has a smaller storage limit.
 
 Run `./tests/interoperability.sh FIRST_ACCORD SECOND_ACCORD` to exercise two independent installations on the same local stores.
 
