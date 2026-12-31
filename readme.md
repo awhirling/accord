@@ -118,6 +118,7 @@ Accord automatically stores differences when a similar object is available and t
 ./accord usage "$store"
 ./accord compact "$store" ./packed-copy
 ./accord usage ./packed-copy
+./accord verify-store ./packed-copy
 ```
 
 `usage` reports object file sizes, including the pack index. Filesystem allocation, catalogs and private metadata are separate. `compact` builds and verifies a complete, independently writable copy at a new path outside the source. It keeps all revisions, unchanged receipts, standalone snapshots and independent objects. The original stays in place. This can help when many small objects each occupy an entire filesystem block. See [storage details](docs/objects.md#packed-copies) for limits and recovery, or [measure space and replay time](docs/measurements.md) on a disposable store.
@@ -127,7 +128,7 @@ Accord automatically stores differences when a similar object is available and t
 History grows in [pages of 2,048 events](docs/checkpoints.md#storage-and-recovery). Every save keeps its receipt, including saves that leave the head unchanged. Deleting a definition keeps its ID reserved. [Snapshot limits](docs/snapshots.md#implementation-limits) apply to each snapshot.
 
 1. Stop writers. Copy the **whole store** to a private local directory, preserving permissions and hidden directories under `objects`. Leave the installation's verification cache behind.
-2. On the copy, run [`./accord projects STORE`](docs/checkpoints.md#find-a-project). Compare the list with the project IDs and heads you recorded before the copy. For more than 1,024 projects, run `./accord verify-history STORE PROJECT --full` for each known ID. Check any separately saved snapshots with `./accord verify-snapshot STORE 'KEY'`.
+2. On the copy, run [`./accord verify-store STORE`](docs/objects.md#verify-a-store) to check every object and replay every project. Then run [`./accord projects STORE`](docs/checkpoints.md#find-a-project). Compare the list with the project IDs and heads you recorded before the copy. For more than 1,024 projects, run `./accord verify-history STORE PROJECT --full` for each known ID. Check any separately saved snapshots with `./accord verify-snapshot STORE 'KEY'`.
 3. Recover a known snapshot into a new directory and compare its bytes and executable modes with the original. If any check fails, preserve the original store and investigate using a separate copy. A rebuild never converts or truncates history.
 
 ## Development

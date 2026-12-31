@@ -149,6 +149,7 @@ sh tests/bytes.sh
 sh tests/history.sh
 sh tests/inventory.sh
 sh tests/storage.sh .build/accord
+sh tests/audit.sh .build/accord
 
 tools=$(tools/installed.sh)
 tools/compile.sh "$tools" --source > "$tmp/all.apace"

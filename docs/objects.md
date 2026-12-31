@@ -20,6 +20,7 @@ The [Apace CLI](../src/cli.apace) handles arguments and dispatches the object co
 | `put` | Capture and key the input, publish it and return the key. |
 | `get` | Validate the requested key and verify all the stored bytes before sending them to stdout. |
 | `verify` | Perform the same checks as `get` and return the key. |
+| `verify-store` | Verify all present objects, including objects outside project histories, and replay each project. |
 | `usage` | Report object counts and file lengths, including the data and index of a pack. |
 | `compact` | Build an independent copy and verify its objects and published histories before publication. |
 
@@ -61,7 +62,17 @@ Accord reads every resulting object, checks the index and data coverage, and run
 
 The inventory holds at most 16,777,216 objects and requires memory proportional to their count. Compaction also uses the project inventory limit of 1,024 projects. Keep enough free space for both copies. A damaged base can affect more than one object, so retain independent backups.
 
-`accord usage STORE` reads file sizes and index metadata. Its JSON counts loose and packed entries by encoding. `logical_bytes` sums original object lengths. `stored_bytes` sums `loose_bytes`, `pack_bytes` and `index_bytes`. It excludes hints, catalogs, staging files and filesystem allocation overhead. Verify payloads separately with `verify`, `verify-snapshot` or `verify-history --full`.
+`accord usage STORE` reads file sizes and index metadata. Its JSON counts loose and packed entries by encoding. `logical_bytes` sums original object lengths. `stored_bytes` sums `loose_bytes`, `pack_bytes` and `index_bytes`. It excludes hints, catalogs, staging files and filesystem allocation overhead. Use `verify-store` to check the contents.
+
+## Verify a store
+
+Run `accord verify-store STORE` on a live store or a backup. Success prints one JSON record such as `{"objects":125,"projects":2}`. An existing empty directory is an empty store. A missing directory or failed check exits unsuccessfully without a success record.
+
+The [audit](../src/audit.apace) captures the inventory and current project catalogs together under the publication lock. It releases the lock before reading immutable payloads and replaying histories. Writers can continue while the check runs. The result covers the captured inventory. Run the command again to include later publications. It leaves the store and the installation's verification cache unchanged.
+
+Accord checks the pack layout, verifies every captured object's length and key, and follows all references from published histories. This includes full replay even for projects verified earlier. Check a standalone snapshot's references with `accord verify-snapshot STORE 'KEY'`. A missing object or project with no surviving reference can only be detected by comparing with an independent inventory. Keep the expected project IDs, heads and any standalone keys with your backup records.
+
+The same object and project limits apply as for compaction. The audit keeps the inventory and active catalog pages in memory. It releases the object inventory before replay, then processes one history at a time. The [audit tests](../tests/audit.sh) cover damage to unreferenced objects, delta bases, packed entries and old revisions.
 
 ## Checks
 

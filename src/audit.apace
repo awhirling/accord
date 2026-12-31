@@ -1,0 +1,238 @@
+(fn @50974cc5cf9ce31f0f6b5b09723c918a
+  (label au_command)
+  (export)
+  (contract (in) (out bool) (require true) (ensure true))
+  (body
+    (use io_arg @f4959dbe862690799e492d24ddb84d77)
+    (use hist_absent @9ccad3455d309c45b7fd4260db4a55bc)
+    (use au_report @da1ee6abbe8ce2a675edaec9e4024caf)
+    (use obj_dir @25656f081addab67e8c823725993fb35)
+    (use au_collect @d2dc1f87b55c6b734c7c0b7d054f985e)
+    (use au_objects @c0646151d5afb5f69f28e1e6e0321558)
+    (use io_resize @f6900121f5f413f954c1c606a3b8f4d1)
+    (use au_replay @ab3c74c6f88ee9c49ef843dc46251feb)
+    (use io_close @83e2a299af2cb9c3ea00f0f1c56d6e02)
+    (let root (call io_arg (u32 2))
+      (and
+        (le (second root) (u32 4095))
+        (if (call hist_absent (first root))
+          (call au_report (u32 0) (u32 0))
+          (let dir (call obj_dir (first root) false)
+            (and
+              (not (eq dir (u32 4294967295)))
+              (let counts (call au_collect dir)
+              (let objects (first counts)
+              (let projects (second counts)
+              (let checked (and (le objects (u32 16777216)) (call au_objects dir objects))
+              (let replayed
+                (and
+                  (call io_resize (u32 10) (u32 0))
+                (and checked (call au_replay dir projects)))
+              (let released (call io_resize (u32 11) (u32 0))
+                (and
+                  (and (call io_close dir) released)
+                (and replayed (call au_report objects projects))))))))))))))))
+
+(fn @821a74bdefb0200a92d87b9e880ef1e9
+  (label au_rows)
+  (export)
+  (contract (in (n u32)) (out u32) (require (le n (u32 1048576))) (ensure true))
+  (body (div (add n (u32 511)) (u32 512))))
+
+(fn @ab3c74c6f88ee9c49ef843dc46251feb
+  (label au_replay)
+  (export)
+  (contract (in (dir u32) (count u32)) (out bool) (require true) (ensure true))
+  (body
+    (use io_fetch @f707ce0f848a4dc1fd1fd0cc072a4aaa)
+    (use px_get @cfb8dbbdcf9565c352423a2a1a152d01)
+    (use obj_prefix @6039bf571f058a3f23b01b488032fc89)
+    (use au_read @de80e1044f8585854018aaab5bb75d1d)
+    (use hist_replay @e9f43622a62e42e84c2c3e9847ef80a3)
+    (use au_rows @821a74bdefb0200a92d87b9e880ef1e9)
+    (use hist_error @bacf911022115296e85a4b6a3f72b99d)
+    (loop
+      (start (u32 0))
+      (i (range count))
+      (let header (call io_fetch (u32 11) start)
+      (let n (call px_get (first header) (u32 36))
+        (if (or (not (eq (second header) (u32 512))) (or (eq n (u32 0)) (gt n (u32 1048576))))
+          (stop false)
+          (let project (call obj_prefix (first header) (u32 33))
+          (let data (add start (u32 1))
+          (let page (call au_read data n)
+            (if
+              (and
+                (eq (second page) n)
+                (eq
+                  (first (call hist_replay dir project (first page) n 0 true (fill u8 8192 0)))
+                  0))
+              (next (add data (call au_rows n)))
+              (stop (call hist_error project)))))))))
+      (finish true))))
+
+(fn @c0646151d5afb5f69f28e1e6e0321558
+  (label au_objects)
+  (export)
+  (contract (in (dir u32) (count u32)) (out bool) (require true) (ensure true))
+  (body
+    (use io_fetch @f707ce0f848a4dc1fd1fd0cc072a4aaa)
+    (use obj_prefix @6039bf571f058a3f23b01b488032fc89)
+    (use ac_len @e70ce6b80ebeb7bf542834e26edf0732)
+    (use obj_copy_file @8a9d25e07da6a8d8ecd12224949ab55c)
+    (use rc_missing @e1d67f373d9d6b000b7a8b4281785abe)
+    (loop
+      (ok true)
+      (i (range count))
+      (let row (call io_fetch (u32 10) i)
+      (let key (call obj_prefix (first row) (u32 75))
+      (let n (call ac_len key)
+        (if (or (not (eq (second row) (u32 512))) (gt n (u32 74)))
+          (stop false)
+        (if (call obj_copy_file dir key n (u32 4294967295))
+          (next ok)
+          (let reported (call rc_missing key n) (next false)))))))
+      (finish ok))))
+
+(fn @d2dc1f87b55c6b734c7c0b7d054f985e
+  (label au_collect)
+  (export)
+  (contract (in (dir u32)) (out (pair u32 u32)) (require true) (ensure true))
+  (body
+    (use io_lock @8ff928813a189f8e285a1528c37fe063)
+    (use pr_list @7b7a9fcc19062d1c4177e55b15a403ed)
+    (use po_collect @4dda4cba9fe4199d877acb7ba4014313)
+    (use au_catalogs @e3296ff74f683f6ebdc4dc5725c303e9)
+    (let failed (pair (u32 4294967295) (u32 1025))
+      (if (not (call io_lock dir (u32 2)))
+        failed
+        (let projects (call pr_list dir)
+        (let count (second projects)
+        (let found
+          (if (gt count (u32 1024))
+            failed
+            (let objects (call po_collect dir)
+              (if
+                (and (le objects (u32 16777216)) (call au_catalogs dir (first projects) count))
+                (pair objects count)
+                failed)))
+          (if (call io_lock dir (u32 8)) found failed))))))))
+
+(fn @da1ee6abbe8ce2a675edaec9e4024caf
+  (label au_report)
+  (export)
+  (contract (in (objects u32) (projects u32)) (out bool) (require true) (ensure true))
+  (body
+    (use ev_decimal @405676a94971a09bf21207ec9f2fc61a)
+    (use ev_size @de17ba36df98c1645464718f70ee2421)
+    (use ev_emit @970154a42a4e290fe37763ef89dcd381)
+    (let line
+      (loop
+        (state (pair (fill u8 8192 0) (u32 0)))
+        (step (range 5))
+        (let part
+          (if (eq step 0)
+            (bytes 80 "{\"objects\":")
+          (if (eq step 1)
+            (call ev_decimal objects)
+          (if (eq step 2)
+            (bytes 80 ",\"projects\":")
+          (if (eq step 3) (call ev_decimal projects) (bytes 80 "}\n")))))
+        (let size (call ev_size part)
+          (next
+            (pair
+              (loop
+                (dst (first state))
+                (j (range size))
+                (next (put dst (add (second state) j) (at part j)))
+                (finish dst))
+              (add (second state) size)))))
+        (finish state))
+      (call ev_emit (first line) (second line)))))
+
+(fn @db0fc35b9e1fe9bb4667b3ffb1941154
+  (label au_save)
+  (export)
+  (contract
+    (in (start u32) (project (array u8 8192)) (image (array u8 1048576)) (n u32))
+    (out bool)
+    (require (le n (len image)))
+    (ensure true))
+  (body
+    (use io_store @ec79091db87b52ea169b3533b0661ec8)
+    (use px_put @9e0cef7b913c653d18f8ea5470ce7186)
+    (use au_rows @821a74bdefb0200a92d87b9e880ef1e9)
+    (use ac_big_slice @cc7d741841c348e52cc650a73d705cea)
+    (and
+      (call io_store (u32 11) start (call px_put project (u32 36) n))
+      (loop
+        (ok true)
+        (i (range (call au_rows n)))
+        (let data (call ac_big_slice image (mul i (u32 512)) (u32 512))
+          (if (call io_store (u32 11) (add start (add i (u32 1))) data) (next ok) (stop false)))
+        (finish ok)))))
+
+(fn @de80e1044f8585854018aaab5bb75d1d
+  (label au_read)
+  (export)
+  (contract
+    (in (start u32) (n u32))
+    (out (pair (array u8 1048576) u32))
+    (require (le n (u32 1048576)))
+    (ensure true))
+  (body
+    (use au_rows @821a74bdefb0200a92d87b9e880ef1e9)
+    (use io_fetch @f707ce0f848a4dc1fd1fd0cc072a4aaa)
+    (use ct_bad @1ab9dbdf9e4d8d7dc3f9b3cbc62ba1da)
+    (loop
+      (image (fill u8 1048576 0))
+      (i (range (call au_rows n)))
+      (let part (call io_fetch (u32 11) (add start i))
+        (if (not (eq (second part) (u32 512)))
+          (stop (call ct_bad))
+          (next
+            (loop
+              (data image)
+              (j (range (u32 512)))
+              (next (put data (add (mul i (u32 512)) j) (at (first part) j)))
+              (finish data)))))
+      (finish (pair image n)))))
+
+(fn @e3296ff74f683f6ebdc4dc5725c303e9
+  (label au_catalogs)
+  (export)
+  (contract
+    (in (dir u32) (ids (array u8 33792)) (count u32))
+    (out bool)
+    (require (le count (u32 1024)))
+    (ensure true))
+  (body
+    (use ct_locked @949d459a39c46ec2edef38a45f867d24)
+    (use hist_error @bacf911022115296e85a4b6a3f72b99d)
+    (use au_rows @821a74bdefb0200a92d87b9e880ef1e9)
+    (use io_resize @f6900121f5f413f954c1c606a3b8f4d1)
+    (use au_save @db0fc35b9e1fe9bb4667b3ffb1941154)
+    (loop
+      (state (pair (u32 0) (u32 0)))
+      (i (range count))
+      (let project
+        (loop
+          (id (fill u8 8192 0))
+          (j (range (u32 33)))
+          (next (put id j (at ids (add (mul i (u32 33)) j))))
+          (finish id))
+      (let page (call ct_locked dir project)
+      (let n (second page)
+        (if (or (eq n (u32 0)) (gt n (u32 1048576)))
+          (stop (call hist_error project))
+          (let start (first state)
+          (let capacity (second state)
+          (let end (add (add start (u32 1)) (call au_rows n))
+          (let space (if (gt end capacity) (add capacity end) capacity)
+            (if
+              (and
+                (or (eq space capacity) (call io_resize (u32 11) space))
+                (call au_save start project (first page) n))
+              (next (pair end space))
+              (stop (call hist_error project)))))))))))
+      (finish true))))
