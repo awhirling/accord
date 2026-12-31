@@ -127,8 +127,8 @@ Accord automatically stores differences when a similar object is available and t
 
 History grows in [pages of 2,048 events](docs/checkpoints.md#storage-and-recovery). Every save keeps its receipt, including saves that leave the head unchanged. Deleting a definition keeps its ID reserved. [Snapshot limits](docs/snapshots.md#implementation-limits) apply to each snapshot.
 
-1. Stop writers. Copy the **whole store** to a private local directory, preserving permissions and hidden directories under `objects`. Leave the installation's verification cache behind.
-2. On the copy, run [`./accord verify-store STORE`](docs/objects.md#verify-a-store) to check every object and replay every project. Then run [`./accord projects STORE`](docs/checkpoints.md#find-a-project). Compare the list with the project IDs and heads you recorded before the copy. For more than 1,024 projects, run `./accord verify-history STORE PROJECT --full` for each known ID. Check any separately saved snapshots with `./accord verify-snapshot STORE 'KEY'`.
+1. Stop writers. [Save a verified inventory](docs/objects.md#compare-a-backup-with-the-original) outside the store with `./accord verify-store STORE --manifest > inventory`. Copy the **whole store** to a private local directory, preserving permissions and hidden directories under `objects`. Leave the installation's verification cache behind.
+2. Run `./accord verify-store COPY --expect inventory` to check the copy against the original. Without a saved inventory, run `./accord verify-store COPY` and compare [`./accord projects COPY`](docs/checkpoints.md#find-a-project) with your expected projects and heads. For more than 1,024 projects, run `./accord verify-history COPY PROJECT --full` for each known ID. Check any separately saved snapshots with `./accord verify-snapshot COPY 'KEY'`.
 3. Recover a known snapshot into a new directory and compare its bytes and executable modes with the original. If any check fails, preserve the original store and investigate using a separate copy. A rebuild never converts or truncates history.
 
 ## Development

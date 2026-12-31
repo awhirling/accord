@@ -74,7 +74,23 @@ The [audit](../src/audit.apace) captures the inventory and current project catal
 
 Accord checks the pack layout, verifies every captured object's length and key, and follows all references from published histories. This includes full replay even for projects verified earlier. Check a standalone snapshot's references with `accord verify-snapshot STORE 'KEY'`. A missing object or project with no surviving reference can only be detected by comparing with an independent inventory. Keep the expected project IDs, heads and any standalone keys with your backup records.
 
-The same object and project limits apply as for compaction. The audit keeps the inventory and active catalog pages in memory. It releases the object inventory before replay, then processes one history at a time. The [audit tests](../tests/audit.sh) cover damage to unreferenced objects, delta bases, packed entries and old revisions.
+### Compare a backup with the original
+
+Stop writers for an exact comparison. Save the inventory outside both directories. Check that each command succeeds before using its output.
+
+```sh
+set -eu
+umask 077
+./accord verify-store "$store" --manifest > inventory
+./accord compact "$store" ./backup
+./accord verify-store ./backup --expect inventory
+```
+
+The [inventory](../src/manifest.apace) records logical contents, independent of encoding, file location, hints and cache state. Both options perform the full audit. `--manifest` prints the inventory instead of the count report. `--expect FILE` compares every byte against a regular file, including the final line and EOF, before printing counts. A missing project, extra object, changed catalog or incomplete file fails the comparison. Keep the inventory in a trusted location. It exposes project IDs and object keys and cannot establish authenticity by itself.
+
+The first line is `accord-inventory 1`. Next comes one object key per line in digest order, breaking ties by numeric length. Finally each project has a line containing its ID, a space and the checksum key from the first line of its active catalog, in project ID order. The last line is `end`. Each line ends with LF. Run `diff` on two successful inventories to see the exact changes.
+
+The same object and project limits apply as for compaction. The audit keeps the inventory and active catalog pages in memory. In the default mode it releases the object inventory before replay, then processes one history at a time. The comparison modes retain both lists until replay completes. The [audit tests](../tests/audit.sh) cover damage to unreferenced objects, delta bases, packed entries and old revisions.
 
 ## Checks
 

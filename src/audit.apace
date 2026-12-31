@@ -3,9 +3,11 @@
   (export)
   (contract (in) (out bool) (require true) (ensure true))
   (body
+    (use mf_mode @997b7f7761e84eb87051b1ecd766e767)
+    (use io_argc @81c81d065365ea955a4a48b2085ec960)
     (use io_arg @f4959dbe862690799e492d24ddb84d77)
     (use hist_absent @9ccad3455d309c45b7fd4260db4a55bc)
-    (use au_report @da1ee6abbe8ce2a675edaec9e4024caf)
+    (use mf_finish @9af7dd1745ac28aba4af2dde1dfaea6f)
     (use obj_dir @25656f081addab67e8c823725993fb35)
     (use au_collect @d2dc1f87b55c6b734c7c0b7d054f985e)
     (use pv_begin @e5d6018f34d0c8f1e9ba0d08939a9e06)
@@ -14,11 +16,12 @@
     (use au_replay @ab3c74c6f88ee9c49ef843dc46251feb)
     (use pv_end @ab00970fa25495fe7fdd0db03fd6d654)
     (use io_close @83e2a299af2cb9c3ea00f0f1c56d6e02)
+    (let kind (call mf_mode (call io_argc))
     (let root (call io_arg (u32 2))
       (and
         (le (second root) (u32 4095))
         (if (call hist_absent (first root))
-          (call au_report (u32 0) (u32 0))
+          (call mf_finish true kind (u32 0) (u32 0))
           (let dir (call obj_dir (first root) false)
             (and
               (not (eq dir (u32 4294967295)))
@@ -29,13 +32,12 @@
               (let checked (and (le objects (u32 16777216)) (call au_objects dir objects))
               (let replayed
                 (and
-                  (call io_resize (u32 10) (u32 0))
+                  (or (not (eq kind 0)) (call io_resize (u32 10) (u32 0)))
                 (and checked (call au_replay dir projects)))
               (let ended (call pv_end handle)
-              (let released (call io_resize (u32 11) (u32 0))
-                (and
-                  (and (call io_close dir) (and ended released))
-                (and replayed (call au_report objects projects))))))))))))))))))
+                (call mf_finish
+                  (and (call io_close dir) (and ended replayed))
+                  kind objects projects))))))))))))))))
 
 (fn @821a74bdefb0200a92d87b9e880ef1e9
   (label au_rows)

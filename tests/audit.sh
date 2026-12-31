@@ -28,6 +28,16 @@ reject
 reject absent
 reject db extra
 accept db 0 0
+# Empty stores also have an unambiguous complete inventory.
+"$ac" verify-store db --manifest > empty.list
+printf 'accord-inventory 1\nend\n' | cmp - empty.list
+"$ac" verify-store db --expect empty.list | cmp - expected
+reject db --manifest extra
+reject db --expect
+reject db --expect missing
+reject db --expect db
+ln -s empty.list symbolic
+reject db --expect symbolic
 test ! -e db/objects
 mkdir db/objects
 printf interrupted > db/objects/.stage-unused
@@ -94,11 +104,45 @@ test "$(wc -c < "$catalog")" -gt 512
 count=$(find db/objects -type f -name '[0-9]*' | wc -l)
 find db -type f -exec cksum {} + | sort > before
 accept db "$count" 2
+# Assemble the inventory independently from loose filenames and catalogs.
+{
+    printf 'accord-inventory 1\n'
+    (cd db/objects && printf '%s\n' [0-9]* | sort -k2,2 -k1,1n)
+    for d in db/objects/.checkpoints-@*; do
+        printf '%s ' "${d##*.checkpoints-}"
+        head -n 1 "$d/catalog"
+    done
+    printf 'end\n'
+} > known
+"$ac" verify-store db --manifest > observed
+cmp known observed
+"$ac" verify-store db --expect known | cmp - expected
+sed '$d' known > short
+reject db --expect short
+{ cat known; printf '\0'; } > extra
+reject db --expect extra
+reject db --expect empty.list
+
+# An object or project can vanish without leaving a dangling reference.
+# A self-contained store still verifies, but no longer matches the backup.
+mv "db/objects/$orphan" saved
+accept db "$((count-1))" 2
+substitute=$(printf other | "$ac" put db)
+accept db "$count" 2
+reject db --expect known
+rm "db/objects/$substitute"
+mv saved "db/objects/$orphan"
+mv "db/objects/.checkpoints-$other" saved-project
+accept db "$count" 1
+reject db --expect known
+mv saved-project "db/objects/.checkpoints-$other"
 find db -type f -exec cksum {} + | sort > after
 cmp before after
 
 # Missing historical data must fail even with a warm project cache.
 mv "db/objects/$old" saved
+reject db --manifest
+reject db --expect known
 reject db
 grep -Fq "$old" err
 grep -Fq "$project" err
@@ -120,10 +164,16 @@ accept db "$count" 2
 p='packed copy'
 "$ac" usage "$p" | grep -Eq '"packed_deltas":[1-9]'
 accept "$p" "$count" 2
+"$ac" verify-store "$p" --expect known | cmp - expected
+"$ac" verify-store "$p" --manifest | cmp - known
 "$ac" verify-history "$p" "$project" > report
 grep -Fq '"reused":0,"replayed":8' report
 printf extra | "$ac" put "$p" > added
 accept "$p" "$((count+1))" 2
+reject "$p" --expect known
+"$ac" verify-store "$p" --manifest > mixed
+"$ac" compact "$p" combined
+"$ac" verify-store combined --expect mixed | cmp - expected
 # A loose file cannot shadow an entry in the pack.
 cp "db/objects/$orphan" "$p/objects/$orphan"
 reject "$p"

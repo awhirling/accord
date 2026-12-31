@@ -1,0 +1,198 @@
+(fn @183921fa71cd36cb2cfee4590d9db3c4
+  (label mf_match)
+  (export)
+  (contract
+    (in (objects u32) (projects u32))
+    (out bool)
+    (require (le projects (u32 1024)))
+    (ensure true))
+  (body
+    (use io_arg @f4959dbe862690799e492d24ddb84d77)
+    (use obj_regular @1293cfafeb771657b6e0b0b57938c934)
+    (use io_cwd @85788beb5c5886e4e8c148c22133308d)
+    (use mf_stream @598582c8540881a03398f7ecf2bd64c6)
+    (use io_read @d0ba587be94f1bb5f90afd343b944b87)
+    (use io_close @83e2a299af2cb9c3ea00f0f1c56d6e02)
+    (let file (call io_arg (u32 4))
+    (let fd
+      (if (and (gt (second file) (u32 0)) (le (second file) (u32 4095)))
+        (call obj_regular (call io_cwd) (first file))
+        (u32 4294967295))
+      (if (eq fd (u32 4294967295))
+        false
+        (let good
+          (and
+            (call mf_stream fd objects projects)
+            (eq (second (call io_read fd (u32 1))) (u32 0)))
+          (and (call io_close fd) good)))))))
+
+(fn @598582c8540881a03398f7ecf2bd64c6
+  (label mf_stream)
+  (export)
+  (contract
+    (in (fd u32) (objects u32) (projects u32))
+    (out bool)
+    (require (le projects (u32 1024)))
+    (ensure true))
+  (body
+    (use mf_line @c24e73a17e41a019fd08226981be4560)
+    (use mf_objects @fad8f7bc0fa7f00dfeae47ba91359fd8)
+    (use mf_projects @95ef958b06fe9111fe506546a7709d74)
+    (and
+      (call mf_line fd
+        (bytes 8192 "accord-inventory 1\n")
+        (u32 19))
+    (and
+      (call mf_objects fd objects)
+    (and
+      (call mf_projects fd projects)
+      (call mf_line fd (bytes 8192 "end\n") (u32 4)))))))
+
+(fn @95ef958b06fe9111fe506546a7709d74
+  (label mf_projects)
+  (export)
+  (contract (in (fd u32) (count u32)) (out bool) (require (le count (u32 1024))) (ensure true))
+  (body
+    (use io_fetch @f707ce0f848a4dc1fd1fd0cc072a4aaa)
+    (use px_get @cfb8dbbdcf9565c352423a2a1a152d01)
+    (use ac_key @77ee7ccec5815f8484c115b0350816ef)
+    (use mf_line @c24e73a17e41a019fd08226981be4560)
+    (use au_rows @821a74bdefb0200a92d87b9e880ef1e9)
+    (loop
+      (start (u32 0))
+      (i (range count))
+      (let header (call io_fetch (u32 11) start)
+      (let n (call px_get (first header) (u32 36))
+      (let block (add start (u32 1))
+      (let catalog (call io_fetch (u32 11) block)
+      (let image (first catalog)
+      (let k (call ac_key image (u32 0) (u32 75))
+        (if
+          (or
+            (not (and (eq (second header) (u32 512)) (eq (second catalog) (u32 512))))
+          (or (gt n (u32 1048576)) (or (gt k (u32 74)) (not (eq (at image k) 10)))))
+          (stop false)
+          (let line
+            (loop
+              (out_line (put (first header) 33 32))
+              (j (range (add k (u32 1))))
+              (next (put out_line (add (u32 34) j) (at image j)))
+              (finish out_line))
+            (if (call mf_line fd line (add k (u32 35)))
+              (next (add block (call au_rows n)))
+              (stop false))))))))))
+      (finish true))))
+
+(fn @997b7f7761e84eb87051b1ecd766e767
+  (label mf_mode)
+  (export)
+  (contract (in (argc u32)) (out u8) (require true) (ensure true))
+  (body
+    (use io_arg @f4959dbe862690799e492d24ddb84d77)
+    (use ac_matches @077ce591a3e161aa2a6b4d9f0048fb31)
+    (if (eq argc (u32 3))
+      0
+    (if (and (le (u32 4) argc) (le argc (u32 5)))
+      (let flag (call io_arg (u32 3))
+        (if (eq argc (u32 4))
+          (if
+            (call ac_matches
+              (first flag)
+              (second flag)
+              (bytes 8192 "--manifest"))
+            1 255)
+        (if
+          (call ac_matches
+            (first flag)
+            (second flag)
+            (bytes 8192 "--expect"))
+          2 255)))
+      255))))
+
+(fn @9af7dd1745ac28aba4af2dde1dfaea6f
+  (label mf_finish)
+  (export)
+  (contract
+    (in (ok bool) (kind u8) (objects u32) (projects u32))
+    (out bool)
+    (require true)
+    (ensure true))
+  (body
+    (use mf_stream @598582c8540881a03398f7ecf2bd64c6)
+    (use mf_match @183921fa71cd36cb2cfee4590d9db3c4)
+    (use ac_error @4f118c3d2097e2cd9cfbba7da46be7f9)
+    (use io_resize @f6900121f5f413f954c1c606a3b8f4d1)
+    (use au_report @da1ee6abbe8ce2a675edaec9e4024caf)
+    (let complete
+      (and ok
+      (and
+        (le projects (u32 1024))
+        (if (eq kind 0)
+          true
+        (if (eq kind 1)
+          (call mf_stream (u32 4294967295) objects projects)
+        (if (call mf_match objects projects)
+          true
+          (let warning
+            (call ac_error
+              (bytes 8192 "Cannot read the inventory or the store does not match it.\n"))
+            false))))))
+    (let free_rows (call io_resize (u32 10) (u32 0))
+    (let free_images (call io_resize (u32 11) (u32 0))
+      (and
+        (and free_rows free_images)
+      (and complete (or (eq kind 1) (call au_report objects projects)))))))))
+
+(fn @c24e73a17e41a019fd08226981be4560
+  (label mf_line)
+  (export)
+  (contract
+    (in (fd u32) (data (array u8 8192)) (n u32))
+    (out bool)
+    (require (le n (len data)))
+    (ensure true))
+  (body
+    (use ev_emit @970154a42a4e290fe37763ef89dcd381)
+    (use px_exact @97ee0ecbf0f030e18fc8d951d989b2f8)
+    (use ac_eq @7f9b626c092baf6eb191e48bd42d95ba)
+    (if (eq fd (u32 4294967295))
+      (call ev_emit data n)
+      (let found (call px_exact fd n)
+        (and (eq (second found) n) (call ac_eq data (first found) n))))))
+
+(fn @fad8f7bc0fa7f00dfeae47ba91359fd8
+  (label mf_objects)
+  (export)
+  (contract (in (fd u32) (count u32)) (out bool) (require true) (ensure true))
+  (body
+    (use cp_limit @5b13d80721facce5e136ca32e0eebc50)
+    (use io_fetch @f707ce0f848a4dc1fd1fd0cc072a4aaa)
+    (use px_less @6ea9bf73b2f2e86aa78988aea8bfa47f)
+    (use ac_len @e70ce6b80ebeb7bf542834e26edf0732)
+    (use mf_line @c24e73a17e41a019fd08226981be4560)
+    (let boundary (call cp_limit count)
+      (and
+        (le boundary count)
+        (loop
+          (pos (pair (u32 0) boundary))
+          (i (range count))
+          (let low (first pos)
+          (let high (second pos)
+          (let short
+            (if (gt boundary low) (call io_fetch (u32 10) low) (pair (fill u8 8192 0) (u32 0)))
+          (let large
+            (if (gt count high) (call io_fetch (u32 10) high) (pair (fill u8 8192 0) (u32 0)))
+          (let from_low
+            (and
+              (gt boundary low)
+              (or (eq high count) (call px_less (first short) (first large))))
+          (let row (if from_low short large)
+          (let data (first row)
+          (let n (call ac_len data)
+            (if
+              (and
+                (eq (second row) (u32 512))
+              (and (le n (u32 74)) (call mf_line fd (put data n 10) (add n (u32 1)))))
+              (next (if from_low (pair (add low (u32 1)) high) (pair low (add high (u32 1)))))
+              (stop false))))))))))
+          (finish true))))))

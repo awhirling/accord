@@ -126,11 +126,12 @@
   (contract (in (op (array u8 8192)) (n u32) (argc u32)) (out u8) (require true) (ensure true))
   (body
     (use ac_matches @077ce591a3e161aa2a6b4d9f0048fb31)
+    (use mf_mode @997b7f7761e84eb87051b1ecd766e767)
     (if
       (and
-        (eq argc (u32 3))
         (call ac_matches op n
-          (bytes 8192 "verify-store")))
+          (bytes 8192 "verify-store"))
+        (le (call mf_mode argc) 2))
       10
     (if
       (and
