@@ -19,6 +19,10 @@ if [ ! -f "$tools/lib/expand.apace" ]; then
     echo 'Build Accord with Apace process tools that support quoted byte arrays.' >&2
     exit 2
 fi
+if ! grep -Fq '(label io_peek_with)' "$tools/lib/library.apace"; then
+    echo 'Rebuild the Apace process tools to support growable history tables.' >&2
+    exit 2
+fi
 "$author" canon "$tools/lib/expand.apace" > "$work/expand"
 for name in store graph compare history; do
     "$author" canon "$root/$name.apace" > "$work/$name"

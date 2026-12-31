@@ -108,7 +108,7 @@
   (contract
     (in (project (array u8 8192)) (head (array u8 8192)) (count u32) (revisions u32))
     (out (array u8 8192))
-    (require (and (le count (u32 2048)) (le revisions count)))
+    (require (le revisions count))
     (ensure true))
   (body
     (use ev_slot @a2a83442659d881c1049029b4b775d00)

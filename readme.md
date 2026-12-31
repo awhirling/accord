@@ -6,9 +6,9 @@ Accord is a local version control system under development for [Apace](https://g
 
 ## Build
 
-All commands run in one Apace program. Use a trusted checkout of [Apace `385fab5`](https://github.com/awhirling/apace/tree/385fab5fb9fdfb43290d415e01da5df04576245a03aef5082d4ea8e5aeb7c276) or a compatible newer version and a native compiler B for [Apple silicon](https://github.com/awhirling/apace/blob/main/compiler/macos/readme.md#first-build-with-docker) or [Linux x86-64](https://github.com/awhirling/apace/blob/main/compiler/readme.md#rebuild-from-source). Apace's [process target](https://github.com/awhirling/apace/blob/main/compiler/process/readme.md) uses Apple's command line tools on macOS, or a native assembler and linker through `cc` with glibc on Linux.
+All commands run in one Apace program. Use a trusted checkout of [Apace `1e7bfdb`](https://github.com/awhirling/apace/tree/1e7bfdb794b31e3d8daaaf6fe1dd2a1656034cd5b9f0f85fb0801a798f9cb157) or a compatible newer version and a native compiler B for [Apple silicon](https://github.com/awhirling/apace/blob/main/compiler/macos/readme.md#first-build-with-docker) or [Linux x86-64](https://github.com/awhirling/apace/blob/main/compiler/readme.md#rebuild-from-source). Apace's [process target](https://github.com/awhirling/apace/blob/main/compiler/process/readme.md) uses Apple's command line tools on macOS, or a native assembler and linker through `cc` with glibc on Linux.
 
-If you have a [portable Apace installation](https://github.com/awhirling/apace/tree/3769af53e54d668e5cb46eeb4476d27ef4cceb2a6cb288944ce262822efbe833#use-apace-in-another-project), pass the directory printed by `apps/build.sh`. You can then build and test Accord without an Apace checkout.
+If you have a [portable Apace installation](https://github.com/awhirling/apace/tree/1e7bfdb794b31e3d8daaaf6fe1dd2a1656034cd5b9f0f85fb0801a798f9cb157#use-apace-in-another-project), pass the directory printed by `apps/build.sh`. You can then build and test Accord without an Apace checkout.
 
 ```sh
 ./build.sh --tools "$HOME/apace-tools"
@@ -110,13 +110,13 @@ Keep the full key, including the space. Quote it as one argument. Save recovered
 
 Use a regular file, or omit `FILE` or pass `-` to read standard input. The limit is **16 MiB per object**. Choose an existing local directory for `STORE`. The first write creates its private `objects` directory. A failed lookup or verification exits unsuccessfully and returns no object bytes.
 
-## Using an existing store
+## Backups and recovery
 
-The version 0 object and checkpoint formats are unchanged. Older builds cannot verify a managed file that uses [quoted byte arrays](docs/snapshots.md#selecting-files). Use expanded source if an older installation needs to read new snapshots. The Apace build has [snapshot limits](docs/snapshots.md#implementation-limits) and accepts at most [2,048 events per project](docs/checkpoints.md#storage-and-recovery), including unchanged receipts. A store from an earlier build can exceed these limits.
+History grows in [pages of 2,048 events](docs/checkpoints.md#storage-and-recovery). Every save keeps its receipt, including saves that leave the head unchanged. Deleting a definition keeps its ID reserved. [Snapshot limits](docs/snapshots.md#implementation-limits) apply to each snapshot.
 
-1. Stop writers. Keep your previous installation and an independent backup. Copy the **whole store** to a private local directory, preserving permissions and hidden directories under `objects`. Leave the installation's verification cache behind.
+1. Stop writers. Copy the **whole store** to a private local directory, preserving permissions and hidden directories under `objects`. Leave the installation's verification cache behind.
 2. On the copy, run [`./accord projects STORE`](docs/checkpoints.md#find-a-project). Compare the list with the project IDs and heads you recorded before the copy. For more than 1,024 projects, run `./accord verify-history STORE PROJECT --full` for each known ID. Check any separately saved snapshots with `./accord verify-snapshot STORE 'KEY'`.
-3. Recover a known snapshot into a new directory and compare its bytes and executable modes with the original. If any check fails, preserve the original store and continue using the previous build while you investigate. A rebuild never converts or truncates history.
+3. Recover a known snapshot into a new directory and compare its bytes and executable modes with the original. If any check fails, preserve the original store and investigate using a separate copy. A rebuild never converts or truncates history.
 
 ## Development
 
@@ -127,12 +127,6 @@ After building, `./build.sh --readable` prints the complete program with quoted 
 ```sh
 tools=$(./tools/installed.sh)
 ./build.sh --readable | APACE_AUTHOR_BUILD="$tools/lib" "$tools/lib/apace-author" focus - ac_commit
-```
-
-To check an upgrade with two existing builds, run [the compatibility tests](tests/compatibility.sh) with the paths to the older and newer commands. They create private stores and test reads, writes and retries in both directions.
-
-```sh
-./tests/compatibility.sh /path/to/previous/accord .build/accord
 ```
 
 The standard suite [compares the length calculation](tests/key-parts.edit) with repeated division for every allowed file size. With `apace-author` on your path, you can also check its contract and the two hexadecimal conversions directly.

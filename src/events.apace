@@ -4,7 +4,7 @@
   (contract
     (in (step u8) (head (array u8 8192)) (count u32) (revisions u32) (reused u32))
     (out (array u8 80))
-    (require (and (le count (u32 2048)) (and (le revisions count) (le reused count))))
+    (require (and (le revisions count) (le reused count)))
     (ensure true))
   (body
     (use ev_parent @90b31803c505fcea58954c4b51f50f51)
@@ -58,13 +58,10 @@
 (fn @1ea0a8259044356b4f714eb76bb07b02
   (label ev_log)
   (export)
-  (contract
-    (in (events (array u8 1048576)) (count u32))
-    (out bool)
-    (require (le count (u32 2048)))
-    (ensure true))
+  (contract (in (events u32) (count u32)) (out bool) (require (le count events)) (ensure true))
   (body
     (use ev_emit @970154a42a4e290fe37763ef89dcd381)
+    (use hist_event @66d654c8cf6bd51983169402815a0891)
     (use ev_format @e16ed462e35b13e4851310629db3762d)
     (and
       (call ev_emit (bytes 8192 "[") (u32 1))
@@ -72,22 +69,16 @@
       (loop
         (comma false)
         (i (range count))
-        (let pos (mul (sub (sub count i) (u32 1)) (u32 512))
-          (if (eq (at events (add pos (u32 486))) 1)
+        (let event (call hist_event events (sub count (add i (u32 1))))
+          (if (eq (at event (u32 486)) 1)
             (next comma)
-            (let event
-              (loop
-                (dst (fill u8 8192 0))
-                (j (range (u32 487)))
-                (next (put dst j (at events (add pos j))))
-                (finish dst))
             (let line (call ev_format 2 event event (u32 0) (u32 0) (u32 0))
               (if
                 (and
                   (or (not comma) (call ev_emit (bytes 8192 ",\n") (u32 2)))
                   (call ev_emit (first line) (second line)))
                 (next true)
-                (stop false))))))
+                (stop false)))))
         (finish true))
       (call ev_emit (bytes 8192 "]\n") (u32 2))))))
 
@@ -182,25 +173,25 @@
 (fn @405676a94971a09bf21207ec9f2fc61a
   (label ev_decimal)
   (export)
-  (contract
-    (in (number u32))
-    (out (array u8 80))
-    (require (le number (u32 2048)))
-    (ensure true))
+  (contract (in (number u32)) (out (array u8 80)) (require true) (ensure true))
   (body
-    (let ones (add 48 (convert u8 (rem number (u32 10))))
-    (let tens (add 48 (convert u8 (rem (div number (u32 10)) (u32 10))))
-    (let hundreds (add 48 (convert u8 (rem (div number (u32 100)) (u32 10))))
-    (let buf (fill u8 80 0)
-      (if (gt number (u32 999))
-        (put
-          (put
-            (put (put buf 0 (add 48 (convert u8 (div number (u32 1000))))) 1 hundreds)
-            2 tens)
-          3 ones)
-      (if (gt number (u32 99))
-        (put (put (put buf 0 hundreds) 1 tens) 2 ones)
-      (if (gt number (u32 9)) (put (put buf 0 tens) 1 ones) (put buf 0 ones))))))))))
+    (let width
+      (loop
+        (x number)
+        (i (range (u32 10)))
+        (if (le x (u32 9)) (stop (add i (u32 1))) (next (div x (u32 10))))
+        (finish (u32 10)))
+      (loop
+        (s (pair (fill u8 80 0) number))
+        (i (range width))
+        (next
+          (pair
+            (put
+              (first s)
+              (sub width (add i (u32 1)))
+              (add 48 (convert u8 (rem (second s) (u32 10)))))
+            (div (second s) (u32 10))))
+        (finish (first s))))))
 
 (fn @46def735b37145de79ebc33aef8edad0
   (label ev_receipt)
@@ -438,7 +429,7 @@
   (contract
     (in
       (op u8)
-      (events (array u8 1048576))
+      (events u32)
       (count u32)
       (head (array u8 8192))
       (revisions u32)
@@ -455,7 +446,7 @@
     (use ev_emit @970154a42a4e290fe37763ef89dcd381)
     (use ev_format @e16ed462e35b13e4851310629db3762d)
     (and
-      (and (le count (u32 2048)) (and (le revisions count) (le reused count)))
+      (and (le count events) (and (le revisions count) (le reused count)))
       (if (eq op 2)
         (call ev_log events count)
       (if (or (eq op 1) (eq op 3))
@@ -496,7 +487,7 @@
       (revisions u32)
       (reused u32))
     (out (pair (array u8 8192) u32))
-    (require (and (le count (u32 2048)) (and (le revisions count) (le reused count))))
+    (require (and (le revisions count) (le reused count)))
     (ensure (le (second result) (u32 1360))))
   (body
     (use ev_record @8e7626c6f0df1eb0d6529ec2f6e2f8e7)

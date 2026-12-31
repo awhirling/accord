@@ -1,0 +1,138 @@
+(fn @0e80061f525707c7896c59c7398d179e
+  (label hist_page)
+  (export)
+  (contract
+    (in
+      (dir u32)
+      (project (array u8 8192))
+      (image (array u8 1048576))
+      (n u32)
+      (start u32)
+      (total u32)
+      (rows u32))
+    (out u8)
+    (require (and (le n (len image)) (le rows total)))
+    (ensure true))
+  (body
+    (use ct_line_end @5f89f91f78773a8f7a8711d4881992c4)
+    (use ac_big_slice @cc7d741841c348e52cc650a73d705cea)
+    (use hist_read_event @9e25568229dc36adde06b16bef13b537)
+    (use io_store @ec79091db87b52ea169b3533b0661ec8)
+    (loop
+      (pos start)
+      (i (range rows))
+      (let end (call ct_line_end image pos n)
+        (if (gt end n)
+          (stop 1)
+          (let size (sub (sub end pos) (u32 1))
+          (let key (call ac_big_slice image pos size)
+          (let event (call hist_read_event dir project key size total i)
+            (if (eq (at event (u32 301)) 0)
+              (stop 3)
+            (if (call io_store (u32 0) (sub total (add i (u32 1))) event) (next end) (stop 1))))))))
+      (finish (if (eq pos n) 0 1)))))
+
+(fn @13287ee5a8d589b60a768959beb28098
+  (label hist_bucket)
+  (export)
+  (contract
+    (in (events u32) (value (array u8 8192)) (offset u32) (revision bool))
+    (out u32)
+    (require (and (gt events (u32 0)) (le offset (u32 410))))
+    (ensure true))
+  (body
+    (let hash
+      (loop
+        (h (u32 0))
+        (i (range (if revision (u32 75) (u32 33))))
+        (let x (bxor h (convert u32 (at value (add offset i))))
+          (next (bxor (bxor (shl x (u32 7)) (shr x (u32 25))) (shr x (u32 3)))))
+        (finish h))
+      (rem hash events))))
+
+(fn @1de55c427edc234707e9a38e89a38fce
+  (label hist_reserve)
+  (export)
+  (contract (in (page u32) (count u32)) (out bool) (require true) (ensure true))
+  (body
+    (use io_resize @f6900121f5f413f954c1c606a3b8f4d1)
+    (if (eq page (u32 0))
+      (call io_resize (u32 0) count)
+      (or
+        (not (eq (band page (sub page (u32 1))) (u32 0)))
+        (call io_resize
+          (u32 0)
+          (if (gt page (u32 1048575)) (u32 4294967294) (mul page (u32 4096))))))))
+
+(fn @3851d7a0d8fa5764a77bb2f267b14552
+  (label hist_index)
+  (export)
+  (contract
+    (in (events u32) (index u32) (event (array u8 8192)) (revision bool))
+    (out bool)
+    (require (gt events index))
+    (ensure true))
+  (body
+    (use hist_bucket @13287ee5a8d589b60a768959beb28098)
+    (use io_peek_with @3459cdd13283927124eea1ef51ed8293)
+    (use io_poke_with @e60f0102f953d3fb68e55c360c51bbc2)
+    (let bucket (call hist_bucket events event (if revision (u32 410) (u32 301)) revision)
+    (let table (if revision (u32 2) (u32 1))
+    (let page (div bucket (u32 128))
+    (let word (rem bucket (u32 128))
+    (let old (call io_peek_with table page word event)
+    (let entry (add index (u32 1))
+      (and
+        (le old index)
+      (and
+        (call io_poke_with
+          (u32 0)
+          (sub events entry)
+          (if revision (u32 123) (u32 122))
+          old event)
+        (call io_poke_with table page word entry event)))))))))))
+
+(fn @463969e924fba8468c5aa75361ec01ae
+  (label hist_cached)
+  (export)
+  (contract
+    (in (dir u32) (events u32) (index u32) (event (array u8 8192)) (memo (array u32 16417)))
+    (out (pair (array u8 8192) (pair u32 (array u32 16417))))
+    (require (gt events index))
+    (ensure true))
+  (body
+    (use hist_slot @392f24f0b97a6dcbb237315739eb55ee)
+    (use hist_recent @689590d2cc2cb586de1d25e370313ceb)
+    (use sn_read @896bded8139bba86a175bb90a24401ea)
+    (use ac_len @e70ce6b80ebeb7bf542834e26edf0732)
+    (use ac_get @9cc677aa87ad5f5942c1a437bdd55c00)
+    (use hist_broken @4aba2c914841b3685077ad1a5faae7fb)
+    (let ok (pair event (pair (u32 0) memo))
+      (if (eq (at event (u32 486)) 1)
+        ok
+        (let key (call hist_slot event (u32 335))
+          (if (gt (call hist_recent memo events index key) (u32 0))
+            ok
+            (let verified (call sn_read dir key (call ac_len key))
+              (if (gt (call ac_get verified (u32 0)) (u32 1024))
+                (pair event (pair (call hist_broken 10) memo))
+                (let slot (at memo (u32 0))
+                (let row (add (u32 1) (mul slot (u32 1026)))
+                  (pair event
+                    (pair
+                      (u32 0)
+                      (put
+                        (put memo row (add index (u32 1)))
+                        (u32 0)
+                        (band (add slot (u32 1)) (u32 15)))))))))))))))
+
+(fn @6314d889435a7e4ec72ea87df62a08ec
+  (label hist_tables)
+  (export)
+  (contract (in (events u32)) (out bool) (require true) (ensure true))
+  (body
+    (use io_resize @f6900121f5f413f954c1c606a3b8f4d1)
+    (let pages (add (div events (u32 128)) (u32 1))
+      (and
+        (and (call io_resize (u32 1) (u32 0)) (call io_resize (u32 2) (u32 0)))
+      (and (call io_resize (u32 1) pages) (call io_resize (u32 2) pages))))))

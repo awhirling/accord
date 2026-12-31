@@ -35,7 +35,7 @@ cat >> "$tmp/change" <<'APACE'
              (eq (convert u8 (u32 256)) 0))
         true))))))
 APACE
-# Change only these four function bodies. An absent or ambiguous site is
+# Change only these five function bodies. An absent or ambiguous site is
 # an error. The two rename branches publish a directory and a file respectively.
 awk '
 function replace(old, new,   i, rest) {
@@ -47,14 +47,15 @@ function replace(old, new,   i, rest) {
 function before(expr, n) {
     replace(expr, "(let probe (call recovery_stop " n ") " expr ")")
 }
-$4 ~ /^(hist_commit|ct_stage|ct_publish|ct_replace)\)$/ {
+$4 ~ /^(ac_commit|hist_commit|ct_stage|ct_publish|ct_replace)\)$/ {
     fn = substr($4, 1, length($4)-1)
     if (++seen[fn] != 1 || !index($0, "(body ")) exit 1
     body = substr($0, index($0, "(body "))
     if (fn == "hist_commit") {
         before("(call hr_encode project event)", 1)
         before("(call ac_commit dir project image n key (second saved))", 2)
-        before("(call ac_remember dir project image n key)", 6)
+    } else if (fn == "ac_commit") {
+        before("(call ac_remember dir project (first image) (second image))", 6)
     } else if (fn == "ct_stage") {
         before("(call io_sync dir)", 3)
     } else if (fn == "ct_publish") {
@@ -67,7 +68,7 @@ $4 ~ /^(hist_commit|ct_stage|ct_publish|ct_replace)\)$/ {
     print "(set " fn " " body
     count++
 }
-END { if (count != 4) exit 1; print ")" }
+END { if (count != 5) exit 1; print ")" }
 ' < "$source" >> "$tmp/change" || { echo 'Review the checkpoint interruption sites.' >&2; exit 1; }
 "$author" change "$source" < "$tmp/change" > "$tmp/interrupted.apace"
 "$tools/apace-process" --canonical "$tmp/interrupted.apace" "$tmp/interrupt"

@@ -156,6 +156,21 @@ cmp "$tmp/all.apace" "$tmp/round"
 sh tests/recovery.sh "$tools" "$tmp/all.apace" .build/accord
 tools/compile.sh "$tools" "$tmp/one"
 tools/compile.sh "$tools" "$tmp/two"
+# Grow and rehash the actual definition table, then reuse its storage
+# for a fresh project. The first 257 IDs collide deliberately.
+(
+    export APACE_AUTHOR_BUILD="$tools/lib"
+    author=$tools/lib/apace-author
+    "$author" focus "$tmp/all.apace" hist_binding_slot > "$tmp/slot"
+    {
+        printf '(change %s\n' "$(awk 'NR == 1 {print $2}' "$tmp/slot")"
+        cat tests/identities.edit
+        printf ')\n'
+    } | "$author" change "$tmp/all.apace" > "$tmp/identities.apace"
+    "$tools/apace-process" --canonical "$tmp/identities.apace" "$tmp/identities"
+    "$tmp/identities"
+    echo '1,048,577 lifetime IDs, collisions, retirement and project reset passed.'
+)
 sh tests/incremental.sh "$tmp/one" "$tmp/two" tests/flip.apace
 sh tests/projects.sh .build/accord "$tmp/all.apace" "$tools"
 

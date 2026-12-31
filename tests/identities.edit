@@ -1,0 +1,34 @@
+(add (fn id_test
+  (export)
+  (contract (in (i u32)) (out $hist_binding) (require true) (ensure true))
+  (body
+    (let same_hash (le i (u32 256))
+      (make $hist_binding
+        (word_a (if same_hash (u32 0) (u32 4294967295)))
+        (word_b (if same_hash (u32 0) (bnot i)))
+        (word_c i)
+        (word_d (if same_hash (call hist_id_mix i) (u32 4294967295)))
+        (kind (if (eq (band i (u32 1)) (u32 0)) 1 2))
+        (last (u32 1)))))))
+(add (fn stress
+  (export)
+  (contract (in (count u32)) (out u8) (require true) (ensure true))
+  (body
+    (let scratch (fill u8 8192 0) (if (not (call hist_reset_ids)) 1
+    (if (not (loop (ok true) (i (range count))
+            (if (eq (call hist_binding_slot scratch i (call id_test i)) i)
+              (next ok) (stop false)) (finish ok))) 2
+    (if (not (loop (ok true) (i (range count))
+            (let k (sub (sub count i) (u32 1))
+            (let item (call id_test k)
+              (if (and (eq (call hist_binding_slot scratch count item) k)
+                    (and (eq (call hist_id_visit scratch k (u32 1)) (field item kind))
+                    (and (eq (call hist_id_visit scratch k (u32 1)) 255)
+                    (and (eq (call hist_id_visit scratch k (u32 4294967292)) (add (field item kind) 2))
+                         (eq (call hist_id_visit scratch k (u32 4294967293)) (field item kind))))))
+                (next ok) (stop false)))) (finish ok))) 3
+      0)))))))
+(set ac_main
+  (body
+    (let status (call stress (u32 1048577))
+      (pair (if (eq status 0) (call stress (u32 4097)) status) (pair input (u32 0))))))

@@ -2,33 +2,20 @@
   (label cache_content_start)
   (export)
   (contract
-    (in (project (array u8 8192)) (image (array u8 1048576)) (n u32))
+    (in (image (array u8 1048576)) (n u32))
     (out u32)
-    (require true)
+    (require (le n (len image)))
     (ensure true))
   (body
     (use ac_big_key @4d6570345fb11531215898318252311e)
-    (use ac_big_text @f36ab4ce7b0f0a963bf7c8e7026ed1a4)
-    (use ac_eq @7f9b626c092baf6eb191e48bd42d95ba)
-    (use ac_big_slice @cc7d741841c348e52cc650a73d705cea)
-    (let m (call ac_big_key image (u32 0) n)
-      (if (gt m (u32 74))
+    (use ct_line_end @5f89f91f78773a8f7a8711d4881992c4)
+    (let h (call ac_big_key image (u32 0) n)
+      (if (gt h (u32 74))
         (u32 4294967295)
-        (let start (add m (u32 51))
-          (if
-            (and
-              (le start n)
-            (and
-              (eq (at image m) 10)
-            (and
-              (call ac_big_text image
-                (add m (u32 1))
-                (bytes 8192 "(checkpoints 0 "))
-            (and
-              (call ac_eq project (call ac_big_slice image (add m (u32 16)) (u32 33)) (u32 33))
-            (and (eq (at image (sub start (u32 2))) 41) (eq (at image (sub start (u32 1))) 10))))))
-            start
-            (u32 4294967295)))))))
+        (let base (add h (u32 51))
+          (if (or (gt base n) (eq (at image (add h (u32 14))) 48))
+            base
+            (call ct_line_end image base n)))))))
 
 (fn @44547bf13a8757c55121eae80e4a7699
   (label cache_visit)
@@ -75,14 +62,14 @@
     (require (and (le m (u32 74)) (le n (len payload))))
     (ensure true))
   (body
-    (use obj_key_large @1ad139868d0e1a38b29ad2f693f613db)
+    (use cache_payload @79f719fbae6d19e21ccbd885c09f8abf)
     (use cache_create @ead0e7ac8b4f8d984f371ea36fb5de80)
     (use io_lookup @7acc1da08a0e94b417cc75db90458c14)
     (use cache_private @44e557e802e9c34036f6f0fb118964c0)
     (use ac_eq @7f9b626c092baf6eb191e48bd42d95ba)
     (use io_move @b36c58e9ee313ecafe07c0304edbf784)
     (use io_unlink @820f1c2b15c67c341ae28f61cc44ed4b)
-    (let key (call obj_key_large payload n)
+    (let key (call cache_payload payload n)
       (if (gt (second key) (u32 74))
         false
       (if (eq m (u32 0))
@@ -146,47 +133,17 @@
   (label cache_payload)
   (export)
   (contract
-    (in (project (array u8 8192)) (image (array u8 1048576)) (n u32) (appended (array u8 8192)))
-    (out (pair (array u8 1048576) u32))
-    (require true)
+    (in (image (array u8 1048576)) (n u32))
+    (out (pair (array u8 8192) u32))
+    (require (le n (len image)))
     (ensure true))
   (body
-    (use ac_id @376357840eff6c0a89e9eb8ea6cb5e49)
-    (use cache_content_start @32b087d57050ebb6e97508e12e5f5932)
-    (use ac_len @e70ce6b80ebeb7bf542834e26edf0732)
-    (use ac_key @77ee7ccec5815f8484c115b0350816ef)
-    (let fail (pair (fill u8 1048576 0) (u32 0))
-      (if
-        (or
-          (gt n (len image))
-          (not (and (eq (at project 33) 0) (call ac_id project (u32 0) (u32 33)))))
-        fail
-        (let start (if (eq n (u32 0)) (u32 0) (call cache_content_start project image n))
-        (let size (call ac_len appended)
-          (if
-            (or
-              (gt start n)
-              (and (gt size (u32 0)) (not (eq (call ac_key appended (u32 0) size) size))))
-            fail
-            (let base (add (u32 34) (sub n start))
-            (let total (if (eq size (u32 0)) base (add base (add size (u32 1))))
-              (if (or (le total (u32 34)) (gt total (len image)))
-                fail
-                (pair
-                  (loop
-                    (bytes (fill u8 1048576 0))
-                    (pos (range total))
-                    (next
-                      (put bytes pos
-                        (if (gt (u32 33) pos)
-                          (at project pos)
-                        (if (eq pos (u32 33))
-                          10
-                        (if (gt base pos)
-                          (at image (add start (sub pos (u32 34))))
-                        (if (eq pos (sub total (u32 1))) 10 (at appended (sub pos base))))))))
-                    (finish bytes))
-                  total)))))))))))
+    (use ac_big_key @4d6570345fb11531215898318252311e)
+    (use ac_big_slice @cc7d741841c348e52cc650a73d705cea)
+    (let width (call ac_big_key image (u32 0) n)
+      (if (gt width (u32 74))
+        (pair (fill u8 8192 0) (u32 4294967295))
+        (pair (call ac_big_slice image (u32 0) width) width)))))
 
 (fn @83e3668ca2cab444894430e8c4bffae0
   (label cache_use)
@@ -203,12 +160,11 @@
     (require (le n (len payload)))
     (ensure true))
   (body
-    (use cache_count @e1e3f302630478de88f21fb124f63919)
     (use cache_publish @4b74a3bb43f89f0a60bb6e15afd04992)
     (use io_lookup @7acc1da08a0e94b417cc75db90458c14)
     (use cache_private @44e557e802e9c34036f6f0fb118964c0)
     (use cache_match @b1fe90be3de56a35c4bb0ea63e21d110)
-    (if (or (gt m (u32 74)) (eq (call cache_count payload n) (u32 0)))
+    (if (gt m (u32 74))
       (u32 0)
     (if writing
       (if (call cache_publish slot marker m payload n) (u32 1) (u32 0))
@@ -228,20 +184,13 @@
   (label ac_remember)
   (export)
   (contract
-    (in
-      (dir u32)
-      (project (array u8 8192))
-      (image (array u8 1048576))
-      (n u32)
-      (appended (array u8 8192)))
+    (in (dir u32) (project (array u8 8192)) (image (array u8 1048576)) (n u32))
     (out bool)
     (require true)
     (ensure true))
   (body
-    (use cache_payload @79f719fbae6d19e21ccbd885c09f8abf)
     (use cache_visit @44547bf13a8757c55121eae80e4a7699)
-    (let payload (call cache_payload project image n appended)
-      (gt (call cache_visit dir project (first payload) (second payload) true) (u32 0)))))
+    (gt (call cache_visit dir project image n true) (u32 0))))
 
 (fn @9a46bef2e19fe8bdf2862dc1d159d8e1
   (label cache_name)
@@ -283,16 +232,28 @@
     (ensure true))
   (body
     (use ac_size @7427fb4637827b1d2f5e5a8a644ccfdf)
-    (use obj_key_large @1ad139868d0e1a38b29ad2f693f613db)
+    (use cache_payload @79f719fbae6d19e21ccbd885c09f8abf)
+    (use store_large_key_for @a95cb8718890930252ccf1886a847893)
+    (use obj_widen @a9304ae97291531c25d07d0a7f56b2ff)
     (use ac_eq @7f9b626c092baf6eb191e48bd42d95ba)
     (use cache_count @e1e3f302630478de88f21fb124f63919)
     (let prefix (call ac_size marker m)
-      (if (or (le prefix (u32 34)) (gt prefix n))
+    (let key (call cache_payload payload n)
+    (let h (second key)
+      (if (or (gt h (u32 74)) (le n h))
         (u32 0)
-        (let actual (call obj_key_large payload prefix)
-          (if (and (eq m (second actual)) (call ac_eq marker (first actual) m))
-            (call cache_count payload prefix)
-            (u32 0)))))))
+        (let p (add h (u32 1))
+        (let size (sub n p)
+          (if (or (le prefix (u32 50)) (gt prefix size))
+            (u32 0)
+            (let actual
+              (if (eq size prefix)
+                key
+                (let digest (call store_large_key_for payload p prefix)
+                  (pair (call obj_widen (first digest) (second digest)) (second digest))))
+              (if (and (eq m (second actual)) (call ac_eq marker (first actual) m))
+                (call cache_count payload (add p prefix))
+                (u32 0))))))))))))
 
 (fn @cb6994416c13e13ef006cb325e1108ba
   (label cache_slot)
@@ -353,18 +314,10 @@
     (require (le n (len payload)))
     (ensure true))
   (body
-    (use ac_big_key @4d6570345fb11531215898318252311e)
-    (loop
-      (pos (u32 34))
-      (i (range (u32 2048)))
-      (if (eq pos n)
-        (stop i)
-        (let m (call ac_big_key payload pos n)
-          (if
-            (or (gt m (u32 74)) (or (le n (add pos m)) (not (eq (at payload (add pos m)) 10))))
-            (stop (u32 0))
-            (next (add (add pos m) (u32 1))))))
-      (finish (if (eq pos n) (u32 2048) (u32 0))))))
+    (use cache_content_start @32b087d57050ebb6e97508e12e5f5932)
+    (use ct_entries @3369001abc3d63fc363b6872fd5722cb)
+    (let start (call cache_content_start payload n)
+      (if (gt start n) (u32 0) (call ct_entries payload n start)))))
 
 (fn @ead0e7ac8b4f8d984f371ea36fb5de80
   (label cache_create)
@@ -385,9 +338,5 @@
     (require true)
     (ensure true))
   (body
-    (use cache_payload @79f719fbae6d19e21ccbd885c09f8abf)
     (use cache_visit @44547bf13a8757c55121eae80e4a7699)
-    (if (eq n (u32 0))
-      (u32 0)
-      (let payload (call cache_payload project image n (fill u8 8192 0))
-        (call cache_visit dir project (first payload) (second payload) false)))))
+    (call cache_visit dir project image n false)))

@@ -1,0 +1,429 @@
+(fn @15cb334b79c68dbdf0d51edca3da1b2e
+  (label hist_id_mix)
+  (export)
+  (contract (in (word u32)) (out u32) (require true) (ensure true))
+  (body
+    (let low (mul (band word (u32 65535)) (u32 40503))
+    (let high (mul (shr word (u32 16)) (u32 53053))
+    (let mixed (bxor low high) (bxor mixed (shr mixed (u32 16))))))))
+
+(fn @337c690cf3eaf95a71f06a8aeba2ce89
+  (label hist_id_matches)
+  (export)
+  (contract
+    (in
+      (scratch (array u8 8192))
+      (slot u32)
+      (hash u32)
+      (item @4500acfe21f25682ba8c86ff5371dad3))
+    (out bool)
+    (require true)
+    (ensure true))
+  (body
+    (use hist_id_word @f2bad2e55fd478f0da523a187ed3079a)
+    (and
+      (eq (call hist_id_word scratch slot (u32 6)) hash)
+    (and
+      (eq (call hist_id_word scratch slot (u32 0)) (field item word_a))
+    (and
+      (eq (call hist_id_word scratch slot (u32 1)) (field item word_b))
+    (and
+      (eq (call hist_id_word scratch slot (u32 2)) (field item word_c))
+      (eq (call hist_id_word scratch slot (u32 3)) (field item word_d))))))))
+
+(fn @365ba2ac9dc155578ceff7664014851d
+  (label hist_reset_ids)
+  (export)
+  (contract (in) (out bool) (require true) (ensure true))
+  (body
+    (use io_resize @f6900121f5f413f954c1c606a3b8f4d1)
+    (and
+      (call io_resize (u32 9) (u32 0))
+    (and (call io_resize (u32 9) (u32 1)) (call io_resize (u32 8) (u32 8))))))
+
+(fn @4aba2c914841b3685077ad1a5faae7fb
+  (label hist_broken)
+  (export)
+  (contract (in (code u8)) (out u32) (require true) (ensure (eq result (u32 4294967295))))
+  (body
+    (use hist_error @bacf911022115296e85a4b6a3f72b99d)
+    (use hist_reason @bc6b40729cd66f2565f4807e999564ca)
+    (let reported
+      (call hist_error
+        (if (eq code 12)
+          (bytes 8192 "could not extend the definition history")
+          (call hist_reason code)))
+      (u32 4294967295))))
+
+(fn @6d1837f119452498afdb264160a55855
+  (label hist_revisit)
+  (export)
+  (contract
+    (in
+      (ids u32)
+      (packet (array u8 2875))
+      (revisions u32)
+      (code u8)
+      (cached bool)
+      (memo (array u32 16417))
+      (row u32))
+    (out u32)
+    (require (le row (u32 15391)))
+    (ensure true))
+  (body
+    (use hist_broken @4aba2c914841b3685077ad1a5faae7fb)
+    (use hist_id_visit @b198a3587a6c39d6fc63b847c3fe8ace)
+    (use decide @3ba784b9558a5009ec77a60534773e8b)
+    (let scratch (fill u8 8192 0)
+    (let count (at memo (add row (u32 1)))
+      (if (or (gt count (u32 1024)) (eq revisions (u32 4294967295)))
+        (call hist_broken 10)
+        (loop
+          (bytes_in packet)
+          (i (range count))
+          (let ordinal (at memo (add (add row (u32 2)) i))
+            (if (or (eq ordinal (u32 0)) (gt ordinal ids))
+              (stop (call hist_broken 10))
+              (let prior (call hist_id_visit scratch (sub ordinal (u32 1)) revisions)
+              (let kind (if (gt prior 2) (sub prior 2) prior)
+              (let byte (add (u32 827) (mul i (u32 2)))
+                (if (gt prior 4)
+                  (stop (call hist_broken 10))
+                  (next (put (put bytes_in byte prior) (add byte (u32 1)) kind))))))))
+          (finish
+            (let verdict
+              (if (or cached (eq count (u32 0)))
+                code
+                (call decide bytes_in (add (u32 827) (mul count (u32 2)))))
+              (if (eq verdict code) ids (call hist_broken verdict))))))))))
+
+(fn @6e6ec683f8d07d9e26d9e9157a6f25cd
+  (label hist_id_add)
+  (export)
+  (contract
+    (in
+      (scratch (array u8 8192))
+      (ids u32)
+      (mask u32)
+      (hash u32)
+      (item @4500acfe21f25682ba8c86ff5371dad3))
+    (out bool)
+    (require (le ids (u32 4294967293)))
+    (ensure true))
+  (body
+    (use hist_id_grow @dc4c5a6ecff1d9eb135976bc07061374)
+    (use hist_id_put @9af1ff4d9f216c02c02ba579a6e90a75)
+    (use hist_id_link @785dc18d5e1fce692f6208a0394ada43)
+    (let grow (gt ids mask)
+    (let next_mask (bor ids mask)
+      (and
+        (or (not grow) (call hist_id_grow scratch ids next_mask))
+      (and
+        (call hist_id_put scratch ids (u32 0) (field item word_a))
+      (and
+        (call hist_id_put scratch ids (u32 1) (field item word_b))
+      (and
+        (call hist_id_put scratch ids (u32 2) (field item word_c))
+      (and
+        (call hist_id_put scratch ids (u32 3) (field item word_d))
+      (and
+        (call hist_id_put scratch ids (u32 4) (convert u32 (field item kind)))
+      (and
+        (call hist_id_put scratch ids (u32 5) (field item last))
+      (and
+        (call hist_id_put scratch ids (u32 6) hash)
+        (call hist_id_link scratch ids (band hash next_mask))))))))))))))
+
+(fn @7785c63bbf4afbe77245838e9f491e90
+  (label hist_id_hash)
+  (export)
+  (contract
+    (in (item @4500acfe21f25682ba8c86ff5371dad3))
+    (out u32)
+    (require true)
+    (ensure true))
+  (body
+    (use hist_id_mix @15cb334b79c68dbdf0d51edca3da1b2e)
+    (let a (call hist_id_mix (field item word_a))
+    (let b (call hist_id_mix (bxor a (field item word_b)))
+    (let c (call hist_id_mix (bxor b (field item word_c)))
+      (call hist_id_mix (bxor c (field item word_d))))))))
+
+(fn @785dc18d5e1fce692f6208a0394ada43
+  (label hist_id_link)
+  (export)
+  (contract
+    (in (scratch (array u8 8192)) (slot u32) (bucket u32))
+    (out bool)
+    (require (le slot (u32 4294967293)))
+    (ensure true))
+  (body
+    (use io_peek_with @3459cdd13283927124eea1ef51ed8293)
+    (use hist_id_put @9af1ff4d9f216c02c02ba579a6e90a75)
+    (use io_poke_with @e60f0102f953d3fb68e55c360c51bbc2)
+    (let page (shr bucket (u32 7))
+    (let word (band bucket (u32 127))
+    (let head (call io_peek_with (u32 9) page word scratch)
+      (and
+        (le head slot)
+      (and
+        (call hist_id_put scratch slot (u32 7) head)
+        (call io_poke_with (u32 9) page word (add slot (u32 1)) scratch))))))))
+
+(fn @9af1ff4d9f216c02c02ba579a6e90a75
+  (label hist_id_put)
+  (export)
+  (contract
+    (in (scratch (array u8 8192)) (slot u32) (offset u32) (value u32))
+    (out bool)
+    (require (le offset (u32 7)))
+    (ensure true))
+  (body
+    (use io_poke_with @e60f0102f953d3fb68e55c360c51bbc2)
+    (call io_poke_with
+      (u32 8)
+      (shr slot (u32 4))
+      (add (mul (band slot (u32 15)) (u32 8)) offset)
+      value scratch)))
+
+(fn @b198a3587a6c39d6fc63b847c3fe8ace
+  (label hist_id_visit)
+  (export)
+  (contract
+    (in (scratch (array u8 8192)) (slot u32) (revisions u32))
+    (out u8)
+    (require (le revisions (u32 4294967294)))
+    (ensure true))
+  (body
+    (use hist_id_word @f2bad2e55fd478f0da523a187ed3079a)
+    (use hist_id_put @9af1ff4d9f216c02c02ba579a6e90a75)
+    (use hist_prior_kind @cef4e113a17076825f09ffbbfe0ad697)
+    (let kind (call hist_id_word scratch slot (u32 4))
+    (let last (call hist_id_word scratch slot (u32 5))
+      (if (or (eq kind (u32 0)) (or (gt kind (u32 2)) (gt last revisions)))
+        255
+      (if (call hist_id_put scratch slot (u32 5) (add revisions (u32 1)))
+        (call hist_prior_kind (convert u8 kind) last revisions)
+        255))))))
+
+(fn @b33cc360e8e1e900b9e1390754de1cd8
+  (label hist_snapshot)
+  (export)
+  (contract
+    (in
+      (dir u32)
+      (key (array u8 8192))
+      (ids u32)
+      (packet (array u8 2875))
+      (revisions u32)
+      (code u8)
+      (cached bool)
+      (memo (array u32 16417))
+      (count u32))
+    (out (pair u32 (array u32 16417)))
+    (require true)
+    (ensure true))
+  (body
+    (use ac_len @e70ce6b80ebeb7bf542834e26edf0732)
+    (use sn_program @131afc7ba995a0d4d403f16859e8d0ec)
+    (use sn_read_known @80efb78c64853435b1121de3dc412157)
+    (use ac_get @9cc677aa87ad5f5942c1a437bdd55c00)
+    (use hist_broken @4aba2c914841b3685077ad1a5faae7fb)
+    (use hist_identities @cf108bbbcac7f13aecb5f252588d5589)
+    (let kn (call ac_len key)
+    (let program (call sn_program dir key kn)
+    (let verified (call sn_read_known dir key kn (first program) (second program))
+      (if (gt (call ac_get verified (u32 0)) (u32 1024))
+        (pair (call hist_broken 10) memo)
+        (call hist_identities ids
+          (first program)
+          (second program)
+          packet revisions code cached memo count)))))))
+
+(fn @bf47f4718b8ff4dec70f96f6df203c7c
+  (label hist_id_mask)
+  (export)
+  (contract (in (ids u32)) (out u32) (require true) (ensure true))
+  (body
+    (if (le ids (u32 128))
+      (u32 127)
+      (let a (sub ids (u32 1))
+      (let b (bor a (shr a (u32 1)))
+      (let c (bor b (shr b (u32 2)))
+      (let d (bor c (shr c (u32 4))) (let e (bor d (shr d (u32 8))) (bor e (shr e (u32 16)))))))))))
+
+(fn @cef4e113a17076825f09ffbbfe0ad697
+  (label hist_prior_kind)
+  (export)
+  (contract
+    (in (kind u8) (last u32) (revisions u32))
+    (out u8)
+    (require (le kind 2))
+    (ensure (le result 4)))
+  (body (if (or (eq kind 0) (eq last revisions)) kind (add kind 2))))
+
+(fn @cf108bbbcac7f13aecb5f252588d5589
+  (label hist_identities)
+  (export)
+  (contract
+    (in
+      (ids u32)
+      (program (array u8 1048576))
+      (n u32)
+      (packet (array u8 2875))
+      (revisions u32)
+      (code u8)
+      (cached bool)
+      (memo (array u32 16417))
+      (count u32))
+    (out (pair u32 (array u32 16417)))
+    (require true)
+    (ensure true))
+  (body
+    (use hist_broken @4aba2c914841b3685077ad1a5faae7fb)
+    (use decide @3ba784b9558a5009ec77a60534773e8b)
+    (use hist_line @0713f34079df6e50ac5456538f4aaea4)
+    (use hist_binding_for @ee921a2d6c532f236e897d5934a3b335)
+    (use hist_binding_slot @d5a032abc34cef8feeacf22102e471de)
+    (use hist_id_visit @b198a3587a6c39d6fc63b847c3fe8ace)
+    (let scratch (fill u8 8192 0)
+      (if
+        (or
+          (gt n (len program))
+        (or
+          (gt (u32 10) n)
+        (or
+          (eq revisions (u32 4294967295))
+        (or (eq count (u32 4294967295)) (eq ids (u32 4294967295))))))
+        (pair (call hist_broken 10) memo)
+        (let row (add (u32 1) (mul (band (at memo (u32 0)) (u32 15)) (u32 1026)))
+          (loop
+            (s (pair ids (pair packet (pair (u32 10) memo))))
+            (i (range (u32 1025)))
+            (let pos (first (second (second s)))
+            (let byte (add (u32 827) (mul i (u32 2)))
+              (if (eq pos n)
+                (let verdict
+                  (if (or cached (eq i (u32 0))) code (call decide (first (second s)) byte))
+                  (if (eq verdict code)
+                    (stop
+                      (pair
+                        (first s)
+                        (put
+                          (put
+                            (put (second (second (second s))) row (add count (u32 1)))
+                            (add row (u32 1))
+                            i)
+                          (u32 0)
+                          (band (add (at memo (u32 0)) (u32 1)) (u32 15)))))
+                    (stop (pair (call hist_broken verdict) memo))))
+              (if (or (eq i (u32 1024)) (gt (add pos (u32 2)) n))
+                (stop (pair (call hist_broken 10) memo))
+                (let kind (if (eq (at program (add pos (u32 1))) 102) 1 2)
+                (let start (add pos (if (eq kind 1) (u32 5) (u32 7)))
+                  (if (gt (add start (u32 32)) n)
+                    (stop (pair (call hist_broken 10) memo))
+                    (let end (call hist_line program (add start (u32 32)) n)
+                      (if (gt end n)
+                        (stop (pair (call hist_broken 10) memo))
+                        (let item
+                          (call hist_binding_for program start kind (add revisions (u32 1)))
+                        (let slot (call hist_binding_slot scratch (first s) item)
+                          (if (eq slot (u32 4294967295))
+                            (stop (pair (call hist_broken 12) memo))
+                            (let ordinal (add slot (u32 1))
+                            (let fresh (eq slot (first s))
+                            (let prior (if fresh 0 (call hist_id_visit scratch slot revisions))
+                              (if (gt prior 4)
+                                (stop (pair (call hist_broken 10) memo))
+                                (next
+                                  (pair
+                                    (if fresh ordinal (first s))
+                                    (pair
+                                      (put
+                                        (put (first (second s)) byte prior)
+                                        (add byte (u32 1))
+                                        kind)
+                                      (pair end
+                                        (put
+                                          (second (second (second s)))
+                                          (add (add row (u32 2)) i)
+                                          ordinal)))))))))))))))))))))
+            (finish (pair (call hist_broken 10) memo))))))))
+
+(fn @d5a032abc34cef8feeacf22102e471de
+  (label hist_binding_slot)
+  (export)
+  (contract
+    (in (scratch (array u8 8192)) (ids u32) (item @4500acfe21f25682ba8c86ff5371dad3))
+    (out u32)
+    (require (le ids (u32 4294967294)))
+    (ensure true))
+  (body
+    (use hist_id_hash @7785c63bbf4afbe77245838e9f491e90)
+    (use hist_id_mask @bf47f4718b8ff4dec70f96f6df203c7c)
+    (use io_peek_with @3459cdd13283927124eea1ef51ed8293)
+    (use hist_id_add @6e6ec683f8d07d9e26d9e9157a6f25cd)
+    (use hist_id_matches @337c690cf3eaf95a71f06a8aeba2ce89)
+    (use hist_id_word @f2bad2e55fd478f0da523a187ed3079a)
+    (let hash (call hist_id_hash item)
+    (let mask (call hist_id_mask ids)
+    (let bucket (band hash mask)
+    (let first_link
+      (call io_peek_with (u32 9) (shr bucket (u32 7)) (band bucket (u32 127)) scratch)
+    (let fail (u32 4294967295)
+      (loop
+        (link first_link)
+        (i (range (add ids (u32 1))))
+        (if (eq link (u32 0))
+          (stop
+            (if (and (gt (u32 4294967294) ids) (call hist_id_add scratch ids mask hash item))
+              ids fail))
+        (if (gt link ids)
+          (stop fail)
+          (let slot (sub link (u32 1))
+            (if (call hist_id_matches scratch slot hash item)
+              (stop slot)
+              (next (call hist_id_word scratch slot (u32 7)))))))
+        (finish fail)))))))))
+
+(fn @dc4c5a6ecff1d9eb135976bc07061374
+  (label hist_id_grow)
+  (export)
+  (contract
+    (in (scratch (array u8 8192)) (ids u32) (mask u32))
+    (out bool)
+    (require (and (le (u32 128) ids) (le ids (u32 2147483648))))
+    (ensure true))
+  (body
+    (use io_resize @f6900121f5f413f954c1c606a3b8f4d1)
+    (use hist_id_word @f2bad2e55fd478f0da523a187ed3079a)
+    (use hist_id_link @785dc18d5e1fce692f6208a0394ada43)
+    (and
+      (call io_resize (u32 8) (shr ids (u32 3)))
+    (and
+      (call io_resize (u32 9) (u32 0))
+    (and
+      (call io_resize (u32 9) (shr ids (u32 6)))
+      (loop
+        (ok true)
+        (slot (range ids))
+        (let hash (call hist_id_word scratch slot (u32 6))
+          (if (call hist_id_link scratch slot (band hash mask)) (next ok) (stop false)))
+        (finish ok)))))))
+
+(fn @f2bad2e55fd478f0da523a187ed3079a
+  (label hist_id_word)
+  (export)
+  (contract
+    (in (scratch (array u8 8192)) (slot u32) (offset u32))
+    (out u32)
+    (require (le offset (u32 7)))
+    (ensure true))
+  (body
+    (use io_peek_with @3459cdd13283927124eea1ef51ed8293)
+    (call io_peek_with
+      (u32 8)
+      (shr slot (u32 4))
+      (add (mul (band slot (u32 15)) (u32 8)) offset)
+      scratch)))
