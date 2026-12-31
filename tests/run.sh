@@ -161,14 +161,17 @@ tools/compile.sh "$tools" "$tmp/two"
 (
     export APACE_AUTHOR_BUILD="$tools/lib"
     author=$tools/lib/apace-author
-    "$author" focus "$tmp/all.apace" hist_binding_slot > "$tmp/slot"
-    {
-        printf '(change %s\n' "$(awk 'NR == 1 {print $2}' "$tmp/slot")"
-        cat tests/identities.edit
-        printf ')\n'
-    } | "$author" change "$tmp/all.apace" > "$tmp/identities.apace"
-    "$tools/apace-process" --canonical "$tmp/identities.apace" "$tmp/identities"
-    "$tmp/identities"
+    for probe in identities delta; do
+        "$author" focus "$tmp/all.apace" ac_main > "$tmp/slot"
+        {
+            printf '(change %s\n' "$(awk 'NR == 1 {print $2}' "$tmp/slot")"
+            cat "tests/$probe.edit"
+            printf ')\n'
+        } | "$author" change "$tmp/all.apace" > "$tmp/$probe.apace"
+        "$tools/apace-process" --canonical "$tmp/$probe.apace" "$tmp/$probe"
+        "$tmp/$probe"
+    done
+    echo 'Bounded copy and insert deltas and malformed stream checks passed.'
     echo '1,048,577 lifetime IDs, collisions, retirement and project reset passed.'
 )
 sh tests/incremental.sh "$tmp/one" "$tmp/two" tests/flip.apace

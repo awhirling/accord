@@ -1,0 +1,90 @@
+(add (fn delta_round_trip (export)
+  (contract
+    (in (base (array u8 1048576)) (bn u32) (target (array u8 1048576)) (n u32) (limit u32))
+    (out bool) (require true) (ensure true))
+  (body
+    (let packed (call pd_encode base bn target n)
+    (let dn (second packed)
+      (if (eq limit (u32 0))
+        (eq dn (u32 4294967295))
+        (and (le dn limit)
+          (let plain (call pd_decode base bn (first packed) dn n)
+            (and (eq (second plain) n)
+              (loop (ok true) (i (range (len target)))
+                (if (and (or (gt dn i) (eq (at (first packed) i) 0))
+                         (eq (at (first plain) i) (if (gt n i) (at target i) 0)))
+                  (next ok) (stop false))
+                (finish ok)))))))))))
+
+(add (fn delta_reject (export)
+  (contract
+    (in (delta (array u8 1048576)) (dn u32) (n u32))
+    (out bool) (require true) (ensure true))
+  (body
+    (let plain (call pd_decode (fill u8 1048576 255) (u32 512) delta dn n)
+      (and (eq (second plain) (u32 4294967295)) (eq (at (first plain) 0) 0))))))
+
+(add (fn delta_vectors (export)
+  (contract (in) (out u8) (require true) (ensure true))
+  (body
+    (let copy (bytes 1048576 "\x80\x00\x01\x00\x00\x01\x00")
+    (let base (put (fill u8 1048576 0) (u32 511) 255)
+    (let full (call pd_decode base (u32 512) copy (u32 7) (u32 256))
+    (let insert (bytes 1048576 "\xa0\x00\x00\x00\x00\x80\x00\x00\xff")
+    (let literal (call pd_decode base (u32 512) insert (u32 136) (u32 160))
+      (if (not (and (eq (second full) (u32 256)) (eq (at (first full) 255) 255))) 1
+      (if (not (and (eq (second literal) (u32 160)) (eq (at (first literal) 32) 255))) 2
+      (if (not (loop (ok true) (i (range (u32 7)))
+                 (if (call delta_reject copy i (u32 256)) (next ok) (stop false))
+                 (finish ok))) 3
+      (if (not (call delta_reject copy (u32 8) (u32 256))) 4
+      (if (not (call delta_reject copy (u32 7) (u32 255))) 5
+      (if (not (call delta_reject copy (u32 7) (u32 257))) 6
+      (if (not (call delta_reject (put copy 4 1) (u32 7) (u32 256))) 7
+      (if (not (call delta_reject (put copy 3 255) (u32 7) (u32 256))) 8
+      (if (not (call delta_reject (put copy 2 0) (u32 7) (u32 256))) 9
+      (if (not (call delta_reject (bytes 1048576 "\x80\x7f") (u32 7) (u32 127))) 10
+      (if (not (call delta_reject insert (u32 135) (u32 160))) 11
+      (if (not (call delta_reject insert (u32 4294967295) (u32 160))) 12
+      (if (not (call delta_reject copy (u32 7) (u32 4294967295))) 13
+      (if (not (call delta_reject (bytes 1048576 "\x93") (u32 4) (u32 19))) 14
+      (if (not (eq (second (call pd_decode base (u32 4294967295) copy (u32 7) (u32 256)))
+                   (u32 4294967295))) 15
+        0)))))))))))))))))))))))
+
+(set ac_main
+  (body
+    (let base
+      (loop (s (pair (fill u8 1048576 0) (u32 12345))) (i (range (u32 1048576)))
+        (let a (bxor (second s) (shl (second s) (u32 13)))
+        (let b (bxor a (shr a (u32 17)))
+        (let c (bxor b (shl b (u32 5)))
+          (next (pair (put (first s) i (convert u8 (band c (u32 255)))) c)))))
+        (finish (first s)))
+    (let swapped
+      (loop (data (fill u8 1048576 0)) (i (range (len base)))
+        (next (put data i (at base (bxor i (u32 524288)))))
+        (finish data))
+    (let moved
+      (loop (data (fill u8 1048576 0)) (i (range (u32 4096)))
+        (next
+          (put data i
+            (if (le i (u32 4)) 255
+            (if (le i (u32 2052)) (at base (sub i (u32 5)))
+            (if (le i (u32 2098)) 0
+            (if (eq i (u32 4095)) (bnot (at base i)) (at base i)))))))
+        (finish data))
+    (let changed (put base (u32 524288) (bnot (at base (u32 524288))))
+    (let status
+      (if (not (call delta_round_trip base (u32 0) base (u32 0) (u32 0))) 21
+      (if (not (call delta_round_trip base (u32 19) base (u32 19) (u32 0))) 22
+      (if (not (call delta_round_trip base (u32 20) base (u32 20) (u32 4))) 23
+      (if (not (call delta_round_trip base (u32 127) base (u32 127) (u32 4))) 24
+      (if (not (call delta_round_trip base (u32 128) base (u32 128) (u32 7))) 25
+      (if (not (call delta_round_trip base (u32 4096) moved (u32 4096) (u32 128))) 26
+      (if (not (call delta_round_trip base (len base) changed (len base) (u32 16))) 27
+      (if (not (call delta_round_trip base (len base) (fill u8 1048576 1) (u32 8192) (u32 0))) 28
+      (if (not (call delta_round_trip base (u32 4294967295) base (len base) (u32 0))) 29
+      (if (not (call delta_round_trip base (len base) swapped (len base) (u32 512))) 30
+        (call delta_vectors)))))))))))
+      (pair status (pair input (u32 0))))))))))

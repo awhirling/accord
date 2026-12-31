@@ -1,0 +1,272 @@
+(fn @3f86e2b498c2404c989e11899d829225
+  (label pd_find)
+  (export)
+  (contract
+    (in
+      (base (array u8 1048576))
+      (bn u32)
+      (target (array u8 1048576))
+      (n u32)
+      (table (array u32 32768))
+      (prefix u32)
+      (suffix u32)
+      (p u32))
+    (out (pair u32 u32))
+    (require (and (le bn (len base)) (le n (len target))))
+    (ensure true))
+  (body
+    (use pd_same @85c03203d9050ad90f3bd0e437331c01)
+    (use pd_bucket @be342e515574e1043beaab9044d2015b)
+    (let miss (pair (u32 0) (u32 0))
+    (let end (sub n suffix)
+      (if (and (eq p (u32 0)) (gt prefix (u32 4)))
+        (pair (u32 0) prefix)
+      (if (and (eq p end) (gt suffix (u32 4)))
+        (pair (sub bn suffix) suffix)
+      (if (gt (add p (u32 8)) end)
+        miss
+        (let aligned (call pd_same base bn p target end p)
+          (if (le (u32 8) aligned)
+            (pair p aligned)
+            (let entry (at table (call pd_bucket target p))
+              (if (eq entry (u32 0))
+                miss
+                (let offset (sub entry (u32 1))
+                (let size (call pd_same base bn offset target end p)
+                  (if (le (u32 8) size) (pair offset size) miss))))))))))))))
+
+(fn @85c03203d9050ad90f3bd0e437331c01
+  (label pd_same)
+  (export)
+  (contract
+    (in
+      (base (array u8 1048576))
+      (bn u32)
+      (offset u32)
+      (target (array u8 1048576))
+      (n u32)
+      (p u32))
+    (out u32)
+    (require (and (le bn (len base)) (le n (len target))))
+    (ensure true))
+  (body
+    (if (or (le bn offset) (le n p))
+      (u32 0)
+      (let left (sub bn offset)
+      (let right (sub n p)
+        (loop
+          (matched (u32 0))
+          (i (range (if (le left right) left right)))
+          (if (eq (at base (add offset i)) (at target (add p i)))
+            (next (add i (u32 1)))
+            (stop i))
+          (finish matched)))))))
+
+(fn @b87a4d533fc095bc535684b6109aaa87
+  (label pd_read24)
+  (export)
+  (contract
+    (in (data (array u8 1048576)) (p u32))
+    (out u32)
+    (require (le p (u32 1048573)))
+    (ensure true))
+  (body
+    (bor
+      (convert u32 (at data p))
+      (bor
+        (shl (convert u32 (at data (add p (u32 1)))) (u32 8))
+        (shl (convert u32 (at data (add p (u32 2)))) (u32 16))))))
+
+(fn @be342e515574e1043beaab9044d2015b
+  (label pd_bucket)
+  (export)
+  (contract
+    (in (data (array u8 1048576)) (p u32))
+    (out u32)
+    (require (le p (u32 1048568)))
+    (ensure (le result (u32 32767))))
+  (body
+    (use pd_read24 @b87a4d533fc095bc535684b6109aaa87)
+    (let a (mul (call pd_read24 data p) (u32 251))
+    (let b (mul (call pd_read24 data (add p (u32 5))) (u32 239))
+    (let h (bxor a b) (band (bxor h (shr h (u32 15))) (u32 32767)))))))
+
+(fn @d922869faff393377ff040b839dbab8f
+  (label pd_encode)
+  (export)
+  (contract
+    (in (base (array u8 1048576)) (bn u32) (target (array u8 1048576)) (n u32))
+    (out (pair (array u8 1048576) u32))
+    (require true)
+    (ensure
+      (or
+        (eq (second result) (u32 4294967295))
+        (and (le (second result) (u32 1048576)) (le (add (second result) (u32 16)) n)))))
+  (body
+    (use pd_same @85c03203d9050ad90f3bd0e437331c01)
+    (use pd_bucket @be342e515574e1043beaab9044d2015b)
+    (use pd_find @3f86e2b498c2404c989e11899d829225)
+    (let bad (u32 4294967295)
+      (if (or (gt bn (len base)) (or (gt n (len target)) (or (gt (u32 20) n) (gt (u32 5) bn))))
+        (pair (fill u8 1048576 0) bad)
+        (let limit (sub n (u32 16))
+        (let prefix (call pd_same base bn (u32 0) target n (u32 0))
+        (let common (if (le bn n) bn n)
+        (let suffix
+          (loop
+            (matched (u32 0))
+            (i (range (sub common prefix)))
+            (let seen (add i (u32 1))
+              (if (eq (at base (sub bn seen)) (at target (sub n seen))) (next seen) (stop i)))
+            (finish matched))
+        (let stride (add (u32 4) (div bn (u32 32768)))
+        (let blocks
+          (if (or (gt (u32 8) bn) (gt (add (add prefix suffix) (u32 8)) n))
+            (u32 0)
+            (add (u32 1) (div (sub bn (u32 8)) stride)))
+        (let table
+          (loop
+            (slots (fill u32 32768 (u32 0)))
+            (i (range blocks))
+            (let pos (mul i stride)
+              (next (put slots (call pd_bucket base pos) (add pos (u32 1)))))
+            (finish slots))
+          (loop
+            (s (pair (fill u8 1048576 0) (pair (u32 0) (pair (u32 0) (u32 0)))))
+            (i (range n))
+            (let p (first (second s))
+            (let d (first (second (second s)))
+            (let run (second (second (second s)))
+              (if (eq p n)
+                (stop (pair (first s) d))
+                (let found (call pd_find base bn target n table prefix suffix p)
+                (let offset (first found)
+                (let size (second found)
+                  (if (eq size (u32 0))
+                    (let fresh (or (eq run (u32 0)) (eq run (u32 127)))
+                    (let pos (if fresh (add d (u32 1)) d)
+                    (let count (if fresh (u32 1) (add run (u32 1)))
+                      (if (le limit pos)
+                        (stop (pair (fill u8 1048576 0) bad))
+                        (next
+                          (pair
+                            (put
+                              (put (first s) (sub pos count) (convert u8 count))
+                              pos
+                              (at target p))
+                            (pair (add p (u32 1)) (pair (add pos (u32 1)) count))))))))
+                    (let short (le size (u32 127))
+                    (let end (add d (if short (u32 4) (u32 7)))
+                      (if (gt end limit)
+                        (stop (pair (fill u8 1048576 0) bad))
+                        (let a (convert u8 (band offset (u32 255)))
+                        (let b (convert u8 (band (shr offset (u32 8)) (u32 255)))
+                        (let c (convert u8 (shr offset (u32 16)))
+                          (if short
+                            (next
+                              (pair
+                                (put
+                                  (put
+                                    (put
+                                      (put (first s) d (bor 128 (convert u8 size)))
+                                      (add d (u32 1))
+                                      a)
+                                    (add d (u32 2))
+                                    b)
+                                  (add d (u32 3))
+                                  c)
+                                (pair (add p size) (pair end (u32 0)))))
+                            (next
+                              (pair
+                                (put
+                                  (put
+                                    (put
+                                      (put
+                                        (put
+                                          (put
+                                            (put (first s) d 128)
+                                            (add d (u32 1))
+                                            (convert u8 (band size (u32 255))))
+                                          (add d (u32 2))
+                                          (convert u8 (band (shr size (u32 8)) (u32 255))))
+                                        (add d (u32 3))
+                                        (convert u8 (shr size (u32 16))))
+                                      (add d (u32 4))
+                                      a)
+                                    (add d (u32 5))
+                                    b)
+                                  (add d (u32 6))
+                                  c)
+                                (pair (add p size) (pair end (u32 0))))))))))))))))))))
+            (finish (pair (first s) (first (second (second s)))))))))))))))))
+
+(fn @e19f066b67d9a4a6bc57c093378d6c1f
+  (label pd_instruction)
+  (export)
+  (contract
+    (in (bn u32) (delta (array u8 1048576)) (dn u32) (pos u32))
+    (out (pair u32 (pair u32 u32)))
+    (require (and (le bn (u32 1048576)) (le dn (len delta))))
+    (ensure true))
+  (body
+    (use pd_read24 @b87a4d533fc095bc535684b6109aaa87)
+    (let bad (pair dn (pair (u32 0) (u32 0)))
+      (if (le dn pos)
+        bad
+        (let opcode (at delta pos)
+        (let size (convert u32 (band opcode 127))
+        (let start (add pos (u32 1))
+        (let long (eq size (u32 0))
+        (let p (if long (add start (u32 3)) start)
+          (if (gt p dn)
+            bad
+            (let n (if long (call pd_read24 delta start) size)
+              (if (and long (le n (u32 127)))
+                bad
+              (if (le opcode 127)
+                (if (gt n (sub dn p)) bad (pair (add p n) (pair n (add (len delta) p))))
+              (if (gt (u32 3) (sub dn p))
+                bad
+                (let offset (call pd_read24 delta p)
+                  (if (gt (add offset n) bn) bad (pair (add p (u32 3)) (pair n offset))))))))))))))))))
+
+(fn @e589a6f5bfdb2633c8377b321e106bef
+  (label pd_decode)
+  (export)
+  (contract
+    (in (base (array u8 1048576)) (bn u32) (delta (array u8 1048576)) (dn u32) (n u32))
+    (out (pair (array u8 1048576) u32))
+    (require true)
+    (ensure
+      (or
+        (eq (second result) (u32 4294967295))
+        (and (le (second result) (u32 1048576)) (eq (second result) n)))))
+  (body
+    (use pd_instruction @e19f066b67d9a4a6bc57c093378d6c1f)
+    (let bad (u32 4294967295)
+      (if
+        (or
+          (gt bn (len base))
+        (or (gt n (len base)) (or (gt dn (len delta)) (gt (add dn (u32 16)) n))))
+        (pair (fill u8 1048576 0) bad)
+        (loop
+          (s (pair (fill u8 1048576 0) (pair (u32 0) (pair (u32 0) (u32 0)))))
+          (i (range n))
+          (let cursor (second s)
+          (let op
+            (if (eq (first (second cursor)) (u32 0))
+              (call pd_instruction bn delta dn (first cursor))
+              cursor)
+          (let left (first (second op))
+          (let p (second (second op))
+            (if (eq left (u32 0))
+              (stop (pair (fill u8 1048576 0) bad))
+              (let byte (if (le (len base) p) (at delta (sub p (len base))) (at base p))
+                (next
+                  (pair
+                    (put (first s) i byte)
+                    (pair (first op) (pair (sub left (u32 1)) (add p (u32 1))))))))))))
+          (finish
+            (if (and (eq (first (second s)) dn) (eq (first (second (second s))) (u32 0)))
+              (pair (first s) n)
+              (pair (fill u8 1048576 0) bad))))))))
