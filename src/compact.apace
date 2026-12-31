@@ -255,6 +255,9 @@
   (contract (in (mode u8)) (out bool) (require true) (ensure true))
   (body
     (use io_arg @f4959dbe862690799e492d24ddb84d77)
+    (use hist_absent @9ccad3455d309c45b7fd4260db4a55bc)
+    (use us_output @c557fa6a22ff89efebadf28fdc833e6b)
+    (use us_empty @6d360f9b7d30b5c8bfc05e797dfce774)
     (use obj_dir @25656f081addab67e8c823725993fb35)
     (use ac_usage @195a4f4fb4442b6da2b47a25fbeb0b2f)
     (use cp_destination @eb33d2a5ddb6a368a892adb16af3f9ea)
@@ -262,15 +265,17 @@
     (let root (call io_arg (u32 2))
       (and
         (le (second root) (u32 4095))
-        (let dir (call obj_dir (first root) false)
-          (and
-            (not (eq dir (u32 4294967295)))
-            (let ok
-              (if (eq mode 8)
-                (call ac_usage dir)
-                (let dest (call io_arg (u32 3))
-                  (and (le (second dest) (u32 4095)) (call cp_destination dir (first dest)))))
-              (and (call io_close dir) ok))))))))
+        (if (and (eq mode 8) (call hist_absent (first root)))
+          (call us_output (call us_empty (u32 0)) (call us_empty (u32 0)) (u32 0))
+          (let dir (call obj_dir (first root) false)
+            (and
+              (not (eq dir (u32 4294967295)))
+              (let ok
+                (if (eq mode 8)
+                  (call ac_usage dir)
+                  (let dest (call io_arg (u32 3))
+                    (and (le (second dest) (u32 4095)) (call cp_destination dir (first dest)))))
+                (and (call io_close dir) ok)))))))))
 
 (fn @c09910490fcc045dae910fb4815b38f2
   (label cp_seal)

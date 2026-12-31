@@ -1,3 +1,32 @@
+(fn @112438300273f63783cb51b1d0f2b56d
+  (label px_raw_compare)
+  (export)
+  (contract
+    (in (digest (array u8 8192)) (size u32) (count u32) (ordinal u32))
+    (out u8)
+    (require true)
+    (ensure (or (le result 2) (eq result 255))))
+  (body
+    (use px_scratch_word @391ddb39f617563b77febb11ca1bd835)
+    (use px_valid @9bee733d2a7dff43874c6c9d7dba3528)
+    (use fs_scratch @008a8ae2c05b4413fa49e5e00accaa57)
+    (let actual (call px_scratch_word digest (u32 32))
+      (if
+        (call px_valid actual
+          (call px_scratch_word digest (u32 36))
+          (call px_scratch_word digest (u32 40))
+          (call px_scratch_word digest (u32 44))
+          (call px_scratch_word digest (u32 48))
+          (call px_scratch_word digest (u32 52))
+          count ordinal)
+        (loop
+          (equal 1)
+          (i (range (u32 32)))
+          (let a (call fs_scratch digest i)
+          (let b (at digest i) (if (eq a b) (next equal) (stop (if (gt a b) 2 0)))))
+          (finish (if (eq actual size) equal (if (gt actual size) 2 0))))
+        255))))
+
 (fn @2c11a0717fc2e35dfd27c53666032bb1
   (label px_decode)
   (export)
@@ -49,6 +78,18 @@
         (let with_high (call px_put with_low (u32 88) high)
           (call px_put with_high (u32 92) ordinal))))))))))))))))))))
 
+(fn @391ddb39f617563b77febb11ca1bd835
+  (label px_scratch_word)
+  (export)
+  (contract
+    (in (data (array u8 8192)) (pos u32))
+    (out u32)
+    (require (le pos (u32 52)))
+    (ensure true))
+  (body
+    (use system @00000000000000000000000000000001)
+    (call system (u32 2) pos (u32 0) (u32 0) (u32 0) data)))
+
 (fn @3d33927d7cda635c62ecc99511b38c0c
   (label px_encode)
   (export)
@@ -58,25 +99,16 @@
     (require (and (le (u32 67) n) (le n (u32 74))))
     (ensure true))
   (body
-    (use ac_hex @5fd6c8efe6c0985c0bf3a4edf718958c)
+    (use px_digest @b79d088fbe54db09e693644409717913)
     (use px_put @9e0cef7b913c653d18f8ea5470ce7186)
     (use px_get @cfb8dbbdcf9565c352423a2a1a152d01)
-    (let start (sub n (u32 64))
-    (let digest
-      (loop
-        (data (fill u8 8192 0))
-        (i (range (u32 32)))
-        (let pos (add start (mul i (u32 2)))
-        (let hi (call ac_hex (at row pos))
-        (let lo (call ac_hex (at row (add pos (u32 1))))
-          (next (put data i (bor (shl hi 4) lo))))))
-        (finish data))
+    (let digest (call px_digest row n)
     (let sized (call px_put digest (u32 32) size)
     (let stored (call px_put sized (u32 36) (call px_get row (u32 76)))
     (let based (call px_put stored (u32 40) (call px_get row (u32 80)))
     (let depth (call px_put based (u32 44) (convert u32 (at row (u32 75))))
     (let low (call px_put depth (u32 48) (call px_get row (u32 84)))
-      (call px_put low (u32 52) (call px_get row (u32 88))))))))))))
+      (call px_put low (u32 52) (call px_get row (u32 88)))))))))))
 
 (fn @4ff3e6cb6cef8383efb8991d2cc03c47
   (label px_write)
@@ -255,6 +287,26 @@
               (let y (at b j) (if (eq x y) (next equal_digits) (stop (if (gt x y) 2 0)))))
               (finish equal_digits))))))))))))
 
+(fn @b79d088fbe54db09e693644409717913
+  (label px_digest)
+  (export)
+  (contract
+    (in (row (array u8 8192)) (n u32))
+    (out (array u8 8192))
+    (require (and (le (u32 67) n) (le n (u32 74))))
+    (ensure true))
+  (body
+    (use ac_hex @5fd6c8efe6c0985c0bf3a4edf718958c)
+    (let start (sub n (u32 64))
+      (loop
+        (data (fill u8 8192 0))
+        (i (range (u32 32)))
+        (let pos (add start (mul i (u32 2)))
+        (let hi (call ac_hex (at row pos))
+        (let lo (call ac_hex (at row (add pos (u32 1))))
+          (next (put data i (bor (shl hi 4) lo))))))
+        (finish data)))))
+
 (fn @c76196ada7e503a949bbf2536cdf10fb
   (label px_count)
   (export)
@@ -322,30 +374,53 @@
     (require true)
     (ensure true))
   (body
-    (use ac_size @7427fb4637827b1d2f5e5a8a644ccfdf)
     (use ac_len @e70ce6b80ebeb7bf542834e26edf0732)
+    (use ac_size @7427fb4637827b1d2f5e5a8a644ccfdf)
+    (use px_digest @b79d088fbe54db09e693644409717913)
+    (use io_seek @5cea9c20101be1192652866f4f7f75c8)
+    (use obj_receive @e7152bc1b98ebdd7d1af65cc17dc3e5f)
     (use px_read @ef59f628aec6b3c11d913bfaefffc80f)
+    (use px_raw_compare @112438300273f63783cb51b1d0f2b56d)
     (use px_compare @9ea76920ca2b6cd33e5d434a203f3854)
+    (use px_decode @2c11a0717fc2e35dfd27c53666032bb1)
+    (use io_capture @0b1ae670a8998ae4361179f7fced2b0d)
     (let empty (fill u8 8192 0)
-      (if (or (gt count (u32 16777216)) (gt (call ac_size key (call ac_len key)) (u32 1048576)))
+    (let n (call ac_len key)
+    (let size (call ac_size key n)
+      (if (or (gt count (u32 16777216)) (gt size (u32 1048576)))
         empty
-        (loop
-          (bounds (pair (u32 0) count))
-          (i (range (u32 25)))
-          (let lo (first bounds)
-          (let hi (second bounds)
-            (if (eq lo hi)
-              (stop empty)
-              (let mid (shr (add lo hi) (u32 1))
-              (let ordinal (add mid (u32 1))
-              (let row (call px_read fd count ordinal)
-                (if (eq (at row 0) 0)
-                  (stop empty)
-                  (let order (call px_compare row key)
-                    (if (eq order 1)
-                      (stop row)
-                    (if (eq order 0) (next (pair ordinal hi)) (next (pair lo mid))))))))))))
-          (finish empty))))))
+        (let digest (call px_digest key n)
+          (loop
+            (bounds (pair (u32 0) count))
+            (i (range (u32 25)))
+            (let lo (first bounds)
+            (let hi (second bounds)
+              (if (eq lo hi)
+                (stop empty)
+                (let mid (shr (add lo hi) (u32 1))
+                (let ordinal (add mid (u32 1))
+                (let pos (add (u32 16) (mul mid (u32 56)))
+                (let received
+                  (if (call io_seek fd pos (u32 0))
+                    (call obj_receive fd (u32 55) empty)
+                    (u32 0))
+                  (if (or (eq received (u32 0)) (gt received (u32 56)))
+                    (stop (put empty 75 255))
+                    (let full (eq received (u32 56))
+                    (let retry (if full empty (call px_read fd count ordinal))
+                    (let order
+                      (if full
+                        (call px_raw_compare digest size count ordinal)
+                      (if (eq (at retry 0) 0) 255 (call px_compare retry key)))
+                      (if (eq order 255)
+                        (stop (put empty 75 255))
+                      (if (eq order 1)
+                        (stop
+                          (if full
+                            (call px_decode (first (call io_capture (u32 56))) count ordinal)
+                            retry))
+                      (if (eq order 0) (next (pair ordinal hi)) (next (pair lo mid))))))))))))))))
+            (finish empty)))))))))
 
 (fn @ef59f628aec6b3c11d913bfaefffc80f
   (label px_read)

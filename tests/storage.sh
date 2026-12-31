@@ -21,6 +21,10 @@ get() {
     cmp result "$3"
     test "$("$ac" verify "$1" "$2")" = "$2" || exit 1
 }
+"$ac" usage db > unused
+grep -Fq '"objects":0,' unused
+test ! -e db/objects
+reject usage no-such-store
 # Start without store metadata. A whole binary can start with the magic bytes.
 mkdir db/objects
 { printf ACCORDD1; dd if=/dev/zero bs=8192 count=2 2>/dev/null; } > a
@@ -50,6 +54,17 @@ printf x >> "db/objects/$kb"
 reject get db "$kb"
 mv -f frame "db/objects/$kb"
 get db "$kb" b
+# A malformed index entry must not be mistaken for an absent key on a retry.
+mkdir singleton
+"$ac" put singleton a > single
+"$ac" compact singleton one
+idx=one/objects/.pack-index
+chmod 600 "$idx"
+printf '\003' | dd of="$idx" bs=1 seek=60 conv=notrunc 2>/dev/null
+reject get one "$ka"
+reject put one a
+reject compact one unsafe
+test ! -e "one/objects/$ka"
 # Include a standalone snapshot, an empty object and a file above the pack limit.
 cp a tree/blob
 chmod 700 tree/blob
@@ -120,6 +135,7 @@ for name in .pack-index .pack-data; do
     ln -s "$work/intact" "$file"
     reject get "$p" "$kb"
     reject usage "$p"
+    reject put "$p" a
     rm "$file"
     head -c 8 intact > "$file"
     reject get "$p" "$kb"

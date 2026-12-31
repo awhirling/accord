@@ -429,19 +429,37 @@
   (export)
   (contract (in (dir u32) (key (array u8 8192))) (out u8) (require true) (ensure true))
   (body
-    (use obj_regular @1293cfafeb771657b6e0b0b57938c934)
+    (use io_lookup @7acc1da08a0e94b417cc75db90458c14)
     (use io_errno @7a0a4d818283f54694ab29a233c6ae1e)
+    (use obj_regular @1293cfafeb771657b6e0b0b57938c934)
     (use px_count @c76196ada7e503a949bbf2536cdf10fb)
     (use px_find @ec5d28a92dd147fe1d1f9ba1fff09c34)
     (use io_close @83e2a299af2cb9c3ea00f0f1c56d6e02)
-    (let fd
-      (call obj_regular dir
-        (bytes 8192 ".pack-index"))
-      (if (eq fd (u32 4294967295))
-        (if (eq (call io_errno) (u32 2)) 0 2)
-        (let count (call px_count fd)
-        (let row (call px_find fd count key)
-          (if (and (call io_close fd) (le count (u32 16777216))) (if (eq (at row 0) 0) 0 1) 2)))))))
+    (let index_name
+      (bytes 8192 ".pack-index")
+    (let data_name
+      (bytes 8192 ".pack-data")
+      (if (not (field (call io_lookup dir index_name) valid))
+        (if
+          (and
+            (eq (call io_errno) (u32 2))
+          (and (not (field (call io_lookup dir data_name) valid)) (eq (call io_errno) (u32 2))))
+          0 2)
+        (let payload (call io_lookup dir data_name)
+          (if
+            (not
+              (and
+                (field payload valid)
+                (eq (band (field payload mode) (u32 61440)) (u32 32768))))
+            2
+            (let fd (call obj_regular dir index_name)
+              (if (eq fd (u32 4294967295))
+                2
+                (let count (call px_count fd)
+                (let row (call px_find fd count key)
+                  (if (and (call io_close fd) (le count (u32 16777216)))
+                    (if (eq (at row 75) 255) 2 (if (eq (at row 0) 0) 0 1))
+                    2))))))))))))
 
 (fn @6a77cf888001fe54eb466156172efc07
   (label obj_capture)

@@ -168,10 +168,11 @@ tools/compile.sh "$tools" "$tmp/two"
         echo '(apace 0)'
         cat "$tools/lib/library.apace" src/pack-delta.apace
     } > "$tmp/codec.apace"
-    for probe in identities delta; do
+    for probe in identities delta key-parts; do
         program=$tmp/all.apace
         entry=hist_binding_slot
         if [ "$probe" = delta ]; then program=$tmp/codec.apace; entry=pd_encode; fi
+        if [ "$probe" = key-parts ]; then entry=fs_key_length; fi
         "$author" focus "$program" "$entry" > "$tmp/slot"
         {
             printf '(change %s\n' "$(awk 'NR == 1 {print $2}' "$tmp/slot")"
@@ -181,6 +182,7 @@ tools/compile.sh "$tools" "$tmp/two"
         "$tools/apace-process" --canonical "$tmp/$probe.apace" "$tmp/$probe"
         "$tmp/$probe"
     done
+    echo 'All 16,777,217 file sizes and 256 character encodings passed.'
     echo 'Bounded copy and insert deltas and malformed stream checks passed.'
     echo '1,048,577 lifetime IDs, collisions, retirement and project reset passed.'
 )
@@ -196,19 +198,6 @@ cp "$tools/b" "$tmp/stream/compiler"
     export APACE_AUTHOR_BUILD="$tmp/stream"
     author=$tools/lib/apace-author
     "$author" build store.apace "$tmp/stream/store"
-    # Replace the CLI entry in a private draft. Compare the actual helper
-    # with repeated division, including zero and the largest allowed file.
-    "$author" focus "$tmp/all.apace" fs_key_length > "$tmp/focus"
-    base=$(awk 'NR == 1 {print $2}' "$tmp/focus")
-    {
-        printf '(change %s\n' "$base"
-        cat tests/key-parts.edit
-        printf ')\n'
-    } > "$tmp/proposal"
-    "$author" change "$tmp/all.apace" < "$tmp/proposal" > "$tmp/keys.apace"
-    "$author" build "$tmp/keys.apace" "$tmp/stream/keys"
-    "$tmp/stream/keys" < /dev/null
-    echo 'All 16,777,217 file sizes and 256 character encodings passed.'
 )
 # Exercise the Apace batch reader directly at its row limit.
 empty_key=$(./accord key </dev/null)
