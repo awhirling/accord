@@ -169,12 +169,13 @@ tools/compile.sh "$tools" "$tmp/two"
         echo '(apace 0)'
         cat "$tools/lib/library.apace" src/pack-delta.apace
     } > "$tmp/codec.apace"
-    for probe in identities delta key-parts base-cache; do
+    for probe in identities delta key-parts base-cache path-order; do
         program=$tmp/all.apace
         entry=hist_binding_slot
         if [ "$probe" = delta ]; then program=$tmp/codec.apace; entry=pd_encode; fi
         if [ "$probe" = key-parts ]; then entry=fs_key_length; fi
         if [ "$probe" = base-cache ]; then entry=mb_packed; fi
+        if [ "$probe" = path-order ]; then entry=fs_indexes; fi
         "$author" focus "$program" "$entry" > "$tmp/slot"
         {
             printf '(change %s\n' "$(awk 'NR == 1 {print $2}' "$tmp/slot")"
@@ -182,7 +183,22 @@ tools/compile.sh "$tools" "$tmp/two"
             printf ')\n'
         } | "$author" change "$program" > "$tmp/$probe.apace"
         "$tools/apace-process" --canonical "$tmp/$probe.apace" "$tmp/$probe"
-        "$tmp/$probe"
+        if [ "$probe" = path-order ]; then
+            # Check selection independently of directory lookups. A file and a
+            # descendant cannot both exist on disk, even if ordering is broken.
+            "$tmp/$probe" snapshot store root --file a00 --file a/b --file a. --file a-
+            for conflict in a a/b; do
+                rc=0
+                "$tmp/$probe" snapshot store root --file a --file a- --file a. --file "$conflict" || rc=$?
+                test "$rc" = 1
+            done
+            # Split only the generated option/name pairs.
+            set -- $(awk 'BEGIN { for (i = 1023; i >= 0; --i) printf "--file sub/name%04d ", i }')
+            "$tmp/$probe" snapshot store root "$@"
+            echo '1,024 reversed paths, duplicate names and separated descendants passed.'
+        else
+            "$tmp/$probe"
+        fi
     done
     echo 'All 16,777,217 file sizes and 256 character encodings passed.'
     echo 'Base cache boundaries, collisions and descriptor isolation passed.'

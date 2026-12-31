@@ -68,3 +68,7 @@ Over five trials, the median time to store the edited 16 MiB file rose from 782 
 Full replay of those 66 Apace revisions took a median of 8.74 seconds before staging short entries and 3.18 seconds after. The packed copy took 9.68 and 4.10 seconds respectively. These were five interleaved runs of `verify-history --full` on Apple silicon with the same compiler and store. Each replay returned the same counts and head. Cached verification already skips reconstruction of previously verified maps.
 
 The [reader](../src/recover.apace) copies an ordinary file’s key straight from the map. When the decoded path and key fit in 170 bytes, it can update the 2 MiB project buffer in place. A batch holds 192 writes, including two count bytes and a 20-byte table row. Unused writes set the third count byte to zero, as the file count cannot exceed 1,024. Longer entries and managed sources use the general insertion routine. The [snapshot tests](../tests/snapshots.sh) cross both the batch boundary and the first carry in the file count.
+
+### Selecting many paths
+
+A snapshot of 1,024 five-byte files with a common 53-byte filename prefix took 2.13 seconds before changing path selection and 1.58 seconds after. With a common 185-byte prefix, the times were 3.42 and 1.87 seconds. These are medians of six alternating warm runs per version on Apple silicon. Short names saw little change. The [path selector](../src/paths.apace) searches sorted names and checks directory entries from both ends. It still checks the full spelling, file identity and metadata of every selected path.

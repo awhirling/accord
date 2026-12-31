@@ -1,0 +1,19 @@
+(set ac_main
+  (body
+    (let count (div (sub (call io_argc) (u32 4)) (u32 2))
+    (let names (call fs_select count)
+    (let indices (call fs_indexes names count)
+    (let path (call io_arg (u32 5))
+    (let exact
+      (and (call fs_matches (first path) (second path))
+        (loop (ok true) (i (range (second path)))
+          (if (call fs_matches (put (first path) i 0) (second path)) (stop false) (next ok))
+          (finish ok)))
+    (let status
+      (if (not (and exact (eq (call ac_get names (u32 0)) count))) 2
+      (if (eq (at indices 0) (u32 4294967295)) 1
+        (loop (ok 0) (i (range count))
+          (if (eq (at indices i) (sub count (add i (u32 1))))
+            (next ok) (stop 3))
+          (finish ok))))
+      (pair status (pair input (u32 0)))))))))))

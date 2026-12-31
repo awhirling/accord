@@ -72,7 +72,7 @@ All limits apply together. A project of small files with long names can fill its
 
 ## Implementation
 
-- [Path handling](../src/paths.apace) captures the selected files and stages checkouts. [graph.apace](../graph.apace) reads the managed sources together and checks headers, definitions, binding targets and call aliases across the full set.
+- [Path handling](../src/paths.apace) captures the selected files and stages checkouts. It inserts path indexes in byte order using binary search, then searches for each name followed by a slash. A file and a descendant can be separated by other names in that order, as in `a`, `a-`, `a/b`. [graph.apace](../graph.apace) reads the managed sources together and checks headers, definitions, binding targets and call aliases across the full set.
 - [Construction](../src/construct.apace) turns graph parts and file entries into records. [Recovery](../src/recover.apace) follows their keys, reassembles the program and checks the recovered project.
 - [Comparison](../src/diff.apace) prepares verified indexes, [compare.apace](../compare.apace) merges them and [reporting](../src/diff-report.apace) emits text or JSON.
 

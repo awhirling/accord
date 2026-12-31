@@ -50,10 +50,10 @@
   (label fs_order)
   (export)
   (contract
-    (in (pack (array u8 2097152)) (i u32) (j u32))
+    (in (pack (array u8 2097152)) (i u32) (j u32) (find_child bool))
     (out u32)
-    (require true)
-    (ensure true))
+    (require (and (le i (u32 1023)) (le j (u32 1023))))
+    (ensure (le result (u32 2))))
   (body
     (use ac_field @df321006f73e69e380b6568af2514dbc)
     (let a (call ac_field pack i (u32 0))
@@ -72,7 +72,8 @@
             (u32 0)
           (if (gt an bn)
             (if (eq (at pack (add a bn)) 47) (u32 0) (u32 2))
-          (if (eq (at pack (add b an)) 47) (u32 0) (u32 1)))))))))))))
+            (let c (at pack (add b an))
+              (if (eq c 47) (u32 0) (if (and find_child (gt 47 c)) (u32 2) (u32 1)))))))))))))))
 
 (fn @0ed10e6e3a47617bf72692ed96aca681
   (label fs_indexes)
@@ -80,18 +81,31 @@
   (contract
     (in (pack (array u8 2097152)) (count u32))
     (out (array u32 1024))
-    (require true)
+    (require (le count (u32 1024)))
     (ensure true))
   (body
     (use fs_rank @e6fa18113ebad2d3d38120dd14b7c1a4)
-    (loop
-      (indices (fill u32 1024 (u32 0)))
-      (i (range count))
-      (let rank (call fs_rank pack i count)
-        (if (eq rank (u32 4294967295))
-          (stop (fill u32 1024 (u32 4294967295)))
-          (next (put indices rank i))))
-      (finish indices))))
+    (let invalid (fill u32 1024 (u32 4294967295))
+      (loop
+        (indices (fill u32 1024 (u32 0)))
+        (i (range count))
+        (let rank (call fs_rank pack indices i (u32 0) i false)
+          (if (eq rank (u32 4294967295))
+            (stop invalid)
+            (let inserted
+              (loop
+                (buf indices)
+                (k (range (sub i rank)))
+                (let j (sub i k) (next (put buf j (at indices (sub j (u32 1))))))
+                (finish (put buf rank i)))
+              (next inserted))))
+        (finish
+          (loop
+            (ok true)
+            (j (range count))
+            (let place (call fs_rank pack indices (at indices j) (add j (u32 1)) count true)
+              (if (eq place (u32 4294967295)) (stop invalid) (next ok)))
+            (finish indices)))))))
 
 (fn @101145c7466799debb666fbcd1e75ab5
   (label fs_version)
@@ -321,8 +335,14 @@
     (use fs_scratch @008a8ae2c05b4413fa49e5e00accaa57)
     (loop
       (matched true)
-      (i (range n))
-      (if (eq (call fs_scratch part i) (at part i)) (next matched) (stop false))
+      (i (range (div (add n (u32 1)) (u32 2))))
+      (let j (sub n (add i (u32 1)))
+        (if
+          (and
+            (eq (call fs_scratch part i) (at part i))
+            (eq (call fs_scratch part j) (at part j)))
+          (next matched)
+          (stop false)))
       (finish true))))
 
 (fn @43517692f77d61adc32a02ae80a5cfb3
@@ -1208,22 +1228,31 @@
   (label fs_rank)
   (export)
   (contract
-    (in (pack (array u8 2097152)) (i u32) (count u32))
+    (in
+      (pack (array u8 2097152))
+      (indices (array u32 1024))
+      (i u32)
+      (start u32)
+      (end u32)
+      (find_child bool))
     (out u32)
-    (require true)
-    (ensure true))
+    (require (and (le i (u32 1023)) (and (le start end) (le end (u32 1024)))))
+    (ensure (or (eq result (u32 4294967295)) (and (le start result) (le result end)))))
   (body
     (use fs_order @0b97adb48bee4b0dda86bc3d5789593f)
     (loop
-      (rank (u32 0))
-      (j (range count))
-      (if (eq i j)
-        (next rank)
-        (let order_code (call fs_order pack i j)
-          (if (eq order_code (u32 0))
-            (stop (u32 4294967295))
-            (next (if (eq order_code (u32 2)) (add rank (u32 1)) rank)))))
-      (finish rank))))
+      (bounds (pair start end))
+      (step (range (u32 11)))
+      (let lo (first bounds)
+      (let hi (second bounds)
+        (if (eq lo hi)
+          (stop lo)
+          (let mid (shr (add lo hi) (u32 1))
+          (let order_code (call fs_order pack i (at indices mid) find_child)
+            (if (eq order_code (u32 0))
+              (stop (u32 4294967295))
+              (next (if (eq order_code (u32 1)) (pair lo mid) (pair (add mid (u32 1)) hi)))))))))
+      (finish (first bounds)))))
 
 (fn @f201e0e261dba46f86a9e4955478912a
   (label fs_outside)
