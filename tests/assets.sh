@@ -43,6 +43,13 @@ for name in a b c d; do cmp "$tree/$name" "$work/recovered/$name"; done
 test -x "$work/recovered/d"
 test ! -x "$work/recovered/a"
 
+# The replacement counts toward the whole project, including repeated keys.
+short=$("$ac" replace "$db" "$key" a "$tree/e")
+test "$key" = "$("$ac" replace "$db" "$short" a "$tree/a")"
+printf 'short' > "$tree/f"
+almost=$("$ac" snapshot "$db" "$tree" --file a --file b --file c --file e --file f)
+reject replace "$db" "$almost" f "$tree/d"
+
 # A well-formed map can exceed the budget even if all its keys are valid.
 extra=$(printf x | "$ac" put "$db")
 too_many=$(put "(files 0 $rows (file p65 plain $extra))")
@@ -50,6 +57,7 @@ invalid=$(put "(snapshot 0 (graph $graph) (files $too_many))")
 reject checkout "$db" "$invalid" "$work/partial"
 test ! -e "$work/partial"
 printf x >> "$tree/b"
+reject replace "$db" "$key" a "$tree/b"
 reject snapshot "$db" "$tree" --file b
 mv "$db/objects/$file" "$work/detached"
 reject program "$db" "$key"

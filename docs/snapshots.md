@@ -30,6 +30,21 @@ The reader checks record forms and ordering, follows each part reference and pla
 
 A checkout never runs the recovered files, selects a history head or grants an approval. Treat a lost reply as uncertain and inspect the destination before retrying.
 
+## Replace one file
+
+Use `replace` to prepare a candidate from an existing snapshot. It prints the new snapshot key and leaves the working tree and project history alone. For example, to change a guide in the snapshot from the [getting started example](../readme.md#save-and-recover-a-project), run the following.
+
+```sh
+./accord read "$store" "$snapshot" readme.md > "$store/draft"
+printf '\nNew section\n' >> "$store/draft"
+candidate=$(./accord replace "$store" "$snapshot" readme.md "$store/draft")
+./accord diff "$store" "$snapshot" "$candidate"
+```
+
+The path must match an existing file exactly. Supply a regular file, omit the last argument or use `-` to read standard input. Accord keeps the path, role and executable mode from the snapshot. The replacement file's name and permissions have no effect. Identical bytes give the original snapshot key.
+
+Accord checks the original snapshot before reading the replacement. It checks the project limits and parses all managed sources together. An edit that breaks a binding cannot produce a snapshot. Compile and verify the candidate separately before [saving a checkpoint](checkpoints.md).
+
 ## Comparison
 
 `./accord diff STORE 'BEFORE' 'AFTER'` verifies the complete snapshots before printing anything. It works offline with only the object store and the two keys. Identical keys still require a valid snapshot. A successful comparison exits with status zero, including when it finds changes. An invalid input fails with a diagnostic and no report.

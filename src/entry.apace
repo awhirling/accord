@@ -1,3 +1,116 @@
+(fn @1d886ecbc05aff9c1c0c5d1acc034da7
+  (label sn_replace)
+  (export)
+  (contract
+    (in
+      (dir u32)
+      (pack (array u8 2097152))
+      (count u32)
+      (index u32)
+      (source bool)
+      (data (array u8 16777292))
+      (size u32))
+    (out bool)
+    (require
+      (and
+        (and (gt count index) (le count (u32 1024)))
+        (le size (if source (u32 1048576) (u32 16777216)))))
+    (ensure true))
+  (body
+    (use obj_compute @d2274e2ad3086c18a124e9f3ff6da0c6)
+    (use sn_splice @2cfacb051f11333cdb1ec0f4716e89aa)
+    (use ac_get @9cc677aa87ad5f5942c1a437bdd55c00)
+    (use sb_inputs @3d657b7e42570632014cd6436a428aee)
+    (use ac_error @4f118c3d2097e2cd9cfbba7da46be7f9)
+    (use obj_publish @7d289ebb86e4509a78126832de058fe7)
+    (use sn_build @432fe52245e52d46cdb70398b66e1f33)
+    (use ac_show_key @eaf5b149302f1c7b3ddeb37ec6d92491)
+    (let key (if source (pair (fill u8 8192 0) size) (call obj_compute data size))
+    (let changed (call sn_splice pack count index source data (first key) (second key))
+      (if (not (and (eq (call ac_get changed (u32 0)) count) (call sb_inputs changed count)))
+        (call ac_error
+          (bytes 8192 "The replacement does not fit in this snapshot.\n"))
+        (and
+          (or source (call obj_publish dir (first key) data size))
+          (let made (call sn_build dir changed true)
+            (if (gt (second made) (u32 74))
+              (call ac_error
+                (bytes 8192 "Could not build a snapshot with the replacement.\n"))
+              (call ac_show_key (first made) (second made))))))))))
+
+(fn @1f5e83767851190ce1b58c746df245b4
+  (label sn_reindex)
+  (export)
+  (contract
+    (in (pack (array u8 2097152)) (count u32) (index u32) (old u32) (n u32))
+    (out (array u8 2097152))
+    (require (and (gt count index) (le count (u32 1024))))
+    (ensure true))
+  (body
+    (use ac_field @df321006f73e69e380b6568af2514dbc)
+    (use rc_table @92f10904098a4017e68f56527564b536)
+    (loop
+      (table pack)
+      (i (range (sub count index)))
+      (let file (add index i)
+      (let previous (call ac_field pack file (u32 0))
+      (let first_row (eq i (u32 0))
+      (let pos (if first_row previous (add (sub previous old) n))
+      (let pn (call ac_field pack file (u32 1))
+      (let size (if first_row n (call ac_field pack file (u32 3)))
+      (let row (call rc_table pos pn size (call ac_field pack file (u32 4)))
+      (let start (add (u32 4) (mul file (u32 20)))
+        (next
+          (loop
+            (buf table)
+            (j (range (u32 20)))
+            (next (put buf (add start j) (at row j)))
+            (finish buf)))))))))))
+      (finish table))))
+
+(fn @2cfacb051f11333cdb1ec0f4716e89aa
+  (label sn_splice)
+  (export)
+  (contract
+    (in
+      (pack (array u8 2097152))
+      (count u32)
+      (index u32)
+      (source bool)
+      (data (array u8 16777292))
+      (key (array u8 8192))
+      (n u32))
+    (out (array u8 2097152))
+    (require
+      (and
+        (and (gt count index) (le count (u32 1024)))
+        (le n (if source (u32 1048576) (u32 74)))))
+    (ensure true))
+  (body
+    (use ac_field @df321006f73e69e380b6568af2514dbc)
+    (use rc_reject @a70e55b99b7548106f0529156dbd24ec)
+    (use sn_reindex @1f5e83767851190ce1b58c746df245b4)
+    (let last (sub count (u32 1))
+    (let end (add (call ac_field pack last (u32 2)) (call ac_field pack last (u32 3)))
+    (let start (call ac_field pack index (u32 2))
+    (let old (call ac_field pack index (u32 3))
+      (if (or (gt end (len pack)) (or (gt start end) (gt old (sub end start))))
+        (call rc_reject)
+        (let shorter (sub end old)
+          (if (gt n (sub (len pack) shorter))
+            (call rc_reject)
+            (let tail (sub shorter start)
+              (loop
+                (buf (call sn_reindex pack count index old n))
+                (i (range (add n (if (eq old n) (u32 0) tail))))
+                (next
+                  (put buf
+                    (add start i)
+                    (if (gt n i)
+                      (if source (at data i) (at key i))
+                      (at pack (add (add start old) (sub i n))))))
+                (finish buf))))))))))))
+
 (fn @8ae36743eb63f8ccbeefbe43bf73e858
   (label sn_index)
   (export)
@@ -55,7 +168,7 @@
   (label sn_entry)
   (export)
   (contract
-    (in (dir u32) (pack (array u8 2097152)) (path (array u8 8192)) (n u32))
+    (in (dir u32) (pack (array u8 2097152)) (path (array u8 8192)) (n u32) (replace bool))
     (out bool)
     (require true)
     (ensure true))
@@ -63,15 +176,58 @@
     (use sn_index @8ae36743eb63f8ccbeefbe43bf73e858)
     (use ac_get @9cc677aa87ad5f5942c1a437bdd55c00)
     (use ac_error @4f118c3d2097e2cd9cfbba7da46be7f9)
+    (use sn_input @d736a49307cddaf3181ccbedefe59853)
     (use fs_emit_file @ac51096480a69a0d351589b51a152a9a)
     (use ac_field @df321006f73e69e380b6568af2514dbc)
     (let index (call sn_index pack path n)
       (if (le (call ac_get pack (u32 0)) index)
         (call ac_error
           (bytes 8192 "No such file in the snapshot.\n"))
+      (if replace
+        (call sn_input dir pack (call ac_get pack (u32 0)) index)
         (call fs_emit_file
           (u32 1)
           dir pack
           (call ac_field pack index (u32 2))
           (call ac_field pack index (u32 3))
-          (call ac_field pack index (u32 4)))))))
+          (call ac_field pack index (u32 4))))))))
+
+(fn @d736a49307cddaf3181ccbedefe59853
+  (label sn_input)
+  (export)
+  (contract
+    (in (dir u32) (pack (array u8 2097152)) (count u32) (index u32))
+    (out bool)
+    (require (and (gt count index) (le count (u32 1024))))
+    (ensure true))
+  (body
+    (use io_argc @81c81d065365ea955a4a48b2085ec960)
+    (use io_arg @f4959dbe862690799e492d24ddb84d77)
+    (use ac_matches @077ce591a3e161aa2a6b4d9f0048fb31)
+    (use ac_field @df321006f73e69e380b6568af2514dbc)
+    (use obj_regular @1293cfafeb771657b6e0b0b57938c934)
+    (use io_cwd @85788beb5c5886e4e8c148c22133308d)
+    (use ac_error @4f118c3d2097e2cd9cfbba7da46be7f9)
+    (use wd_input @d815a5ca583680257bd7232a2d908e3b)
+    (use sn_replace @1d886ecbc05aff9c1c0c5d1acc034da7)
+    (let name
+      (if (eq (call io_argc) (u32 6))
+        (call io_arg (u32 5))
+        (pair (bytes 8192 "-") (u32 1)))
+    (let standard (call ac_matches (first name) (second name) (bytes 8192 "-"))
+    (let source (eq (call ac_field pack index (u32 4)) (u32 3))
+    (let limit (if source (u32 1048576) (u32 16777216))
+    (let fd
+      (if standard
+        (u32 0)
+      (if (gt (second name) (u32 8191))
+        (u32 4294967295)
+        (call obj_regular (call io_cwd) (first name))))
+      (if (eq fd (u32 4294967295))
+        (call ac_error
+          (bytes 8192 "Could not open the replacement file.\n"))
+        (let raw (call wd_input fd (not standard) limit)
+          (if (gt (second raw) limit)
+            (call ac_error
+              (bytes 8192 "Could not read the replacement within the file size limit.\n"))
+            (call sn_replace dir pack count index source (first raw) (second raw))))))))))))

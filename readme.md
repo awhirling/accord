@@ -6,9 +6,9 @@ Accord is a local version control system under development for [Apace](https://g
 
 ## Build
 
-All commands run in one Apace program. Use a trusted checkout of [Apace `90e2a26`](https://github.com/awhirling/apace/tree/90e2a26b063d12d77c3d566a582b8d694302c50664ba8184ba9b311435fd86d8) or a compatible newer version and a native compiler B for [Apple silicon](https://github.com/awhirling/apace/blob/main/compiler/macos/readme.md#first-build-with-docker) or [Linux x86-64](https://github.com/awhirling/apace/blob/main/compiler/readme.md#rebuild-from-source). Apace's [process target](https://github.com/awhirling/apace/blob/main/compiler/process/readme.md) uses Apple's command line tools on macOS, or a native assembler and linker through `cc` with glibc on Linux.
+All commands run in one Apace program. Use a trusted checkout of [Apace `70156dc`](https://github.com/awhirling/apace/tree/70156dca03d57fe6c9dee27a933b7dceda91cef1c34f723b68ac4e49a04ba0b4) or a compatible newer version and a native compiler B for [Apple silicon](https://github.com/awhirling/apace/blob/main/compiler/macos/readme.md#first-build-with-docker) or [Linux x86-64](https://github.com/awhirling/apace/blob/main/compiler/readme.md#rebuild-from-source). Apace's [process target](https://github.com/awhirling/apace/blob/main/compiler/process/readme.md) uses Apple's command line tools on macOS, or a native assembler and linker through `cc` with glibc on Linux.
 
-If you have a [portable Apace installation](https://github.com/awhirling/apace/tree/90e2a26b063d12d77c3d566a582b8d694302c50664ba8184ba9b311435fd86d8#use-apace-in-another-project), pass the directory printed by `apps/build.sh`. You can then build and test Accord without an Apace checkout.
+If you have a [portable Apace installation](https://github.com/awhirling/apace/tree/70156dca03d57fe6c9dee27a933b7dceda91cef1c34f723b68ac4e49a04ba0b4#use-apace-in-another-project), pass the directory printed by `apps/build.sh`. You can then build and test Accord without an Apace checkout.
 
 ```sh
 ./build.sh --tools "$HOME/apace-tools"
@@ -48,6 +48,7 @@ cmp readme.md "$store/recovered/readme.md"
 | `./accord verify-snapshot STORE 'KEY'` | Check all referenced objects, source bindings and file layouts. Print the key on success. |
 | `./accord diff STORE 'BEFORE' 'AFTER' [--json]` | Show which definitions and files changed between two snapshots. |
 | `./accord read STORE 'KEY' PATH` | Write one file's exact bytes to standard output. |
+| `./accord replace STORE 'KEY' PATH [FILE]` | Save a new snapshot with [one file changed](docs/snapshots.md#replace-one-file). Omit `FILE` to read standard input. |
 | `./accord checkout STORE 'KEY' DEST` | Recover exact files and executable modes into a new directory. Its parent must exist. |
 | `./accord program STORE 'KEY'` | Emit one canonical program in definition ID order after verifying the whole snapshot. |
 
