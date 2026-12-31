@@ -189,6 +189,9 @@ report 4097 0 --full
 test "$("$ac" resolve db "$project" "$root")" = "$empty"
 test "$("$ac" resolve db "$project" "$head")" = "$snap"
 reject "$ac" resolve db "$project" "$template"
+printf '%s\n' "$empty" "$head" "$snap" > pair-want
+"$ac" resolve db "$project" "$root" --with-head > pair-got
+cmp pair-want pair-got
 cp "$catalog" good
 for i in 2 2049 4096; do
     event=$(printf '@%032d' "$i")

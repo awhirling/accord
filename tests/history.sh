@@ -82,6 +82,13 @@ foreign=$(./accord head "$db" "$other")
 test "$foreign" != "$r1"
 reject_record restore "$foreign" "$r1" "$(id)"
 reject resolve "$db" "$project" "$foreign"
+reject resolve "$db" "$project" "$foreign" --with-head
+reject resolve "$db" "$(id)" "$r1" --with-head
+reject resolve "$db" "$project" "$r1" --with-head --with-head
+reject resolve "$db" "$project" "$r1" --full
+reject resolve "$db" "$project" --with-head "$r1"
+reject resolve "$db" "$project" "$s1" --with-head
+reject receipt "$db" "$project" "$start" --with-head
 reject log "$db" "$project" --before "$foreign"
 grep -q 'unknown checkpoint revision' "$tmp/error"
 reject log "$db" "$project" --limit 1 --before "$s1"
@@ -120,6 +127,15 @@ again=$(id)
 record restore "$r1" "$r3" "$again" > "$tmp/same"
 grep -Fq '"status":"unchanged"' "$tmp/same"
 test "$(head_key)" = "$r3"
+# The last save was unchanged. The current revision came from a restore.
+resolve_pair() { ./accord resolve "$db" "$project" "$1" --with-head; }
+printf '%s\n' "$s2" "$r3" "$s1" > "$tmp/expected"
+resolve_pair "$r2" > "$tmp/pair"
+cmp "$tmp/expected" "$tmp/pair"
+printf '%s\n' "$s1" "$r3" "$s1" > "$tmp/expected"
+resolve_pair "$r3" > "$tmp/pair"
+cmp "$tmp/expected" "$tmp/pair"
+if resolve_pair "$r1" >&- 2> "$tmp/error"; then exit 1; fi
 ./accord log "$db" "$project" > "$tmp/log"
 test "$(wc -l < "$tmp/log")" -eq 3
 grep -Fq "\"target\":\"$r1\"" "$tmp/log"

@@ -100,6 +100,8 @@
     (use io_arg @f4959dbe862690799e492d24ddb84d77)
     (use hist_fail @7d5b1891ca43dd313b892a2de460c6b4)
     (use hr_report @d2f6e6531ad904aa0761f9a53efe9754)
+    (use io_argc @81c81d065365ea955a4a48b2085ec960)
+    (use hist_event @66d654c8cf6bd51983169402815a0891)
     (if (eq op 2)
       (call hist_log events count request head)
       (let selected
@@ -111,7 +113,16 @@
             (if (eq op 3)
               (bytes 8192 "unknown checkpoint revision")
               (bytes 8192 "unknown checkpoint event")))
-        (if (call hr_report op events count head revisions reused selected) 0 1))))))
+        (if
+          (and
+            (call hr_report op events count head revisions reused selected)
+            (or
+              (not (and (eq op 3) (eq (call io_argc) (u32 6))))
+              (and
+                (call hr_report 1 events count head revisions reused selected)
+                (call hr_report 3 events count head revisions reused
+                  (call hist_event events (sub count (u32 1)))))))
+          0 1))))))
 
 (fn @15ebf04bd644607d634bfc68d4711b8b
   (label hist_more_note)
@@ -690,10 +701,10 @@
   (body
     (use hist_log_options @84b506c1216fa97b3a4eb0b9e8fe1a8e)
     (use px_get @cfb8dbbdcf9565c352423a2a1a152d01)
-    (use hist_key @399120e964851ca0a3e46b2bf6247212)
-    (use io_arg @f4959dbe862690799e492d24ddb84d77)
-    (use hist_id @2919ee32051e92e19f5cef6ef5feb683)
     (use hist_exact @9421477da9bbe743b3b6ad804da092af)
+    (use io_arg @f4959dbe862690799e492d24ddb84d77)
+    (use hist_key @399120e964851ca0a3e46b2bf6247212)
+    (use hist_id @2919ee32051e92e19f5cef6ef5feb683)
     (if (eq op 2)
       (let args (call hist_log_options argc)
         (pair (gt (call px_get args (u32 76)) (u32 0)) args))
@@ -701,7 +712,15 @@
         (if (eq op 1)
           (eq argc (u32 4))
         (if (eq op 3)
-          (and (eq argc (u32 5)) (call hist_key (first (call io_arg (u32 4)))))
+          (and
+            (or
+              (eq argc (u32 5))
+              (and
+                (eq argc (u32 6))
+                (call hist_exact
+                  (first (call io_arg (u32 5)))
+                  (bytes 8192 "--with-head"))))
+            (call hist_key (first (call io_arg (u32 4)))))
         (if (eq op 4)
           (and (eq argc (u32 5)) (call hist_id (first (call io_arg (u32 4)))))
         (if (eq op 5)

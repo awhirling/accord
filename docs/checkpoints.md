@@ -19,9 +19,28 @@ Start with the [two-checkpoint example](../readme.md#keep-local-history). Use fu
 | `./accord receipt STORE PROJECT EVENT` | Retrieve a saved result and the current head. An unknown event fails. |
 | `./accord receipts STORE PROJECT [--limit N] [--before EVENT]` | Print receipts for every save, newest first, including unchanged checkpoints and restores. |
 | `./accord log STORE PROJECT [--limit N] [--before REVISION]` | Print a JSON array of revisions, newest first. Each entry includes the author, event, parent, snapshot, note key and action. Restores include their target. |
-| `./accord resolve STORE PROJECT REVISION` | Print the snapshot key for a revision in this project. |
+| `./accord resolve STORE PROJECT REVISION [--with-head]` | Print the snapshot key for a revision in this project. Add `--with-head` to include the current revision and its snapshot. |
 
 The note is an ordinary [object](objects.md) of up to 16 MiB. Omit it for an empty note or pass `--note -` for standard input. Accord preserves every byte, including any final newline. Use `./accord get STORE NOTE_KEY` to read a note from the log.
+
+## Compare an earlier revision with the head
+
+Use `--with-head` to look up both versions during one verified pass through the history. The three lines give the requested snapshot, the current revision and the current snapshot, in that order. This also works after a restore or an unchanged save.
+
+```sh
+set -eu
+pair=$(./accord resolve "$store" "$project" "$revision" --with-head)
+{
+    IFS= read -r base
+    IFS= read -r parent
+    IFS= read -r current
+} <<EOF
+$pair
+EOF
+./accord diff "$store" "$base" "$current"
+```
+
+Use `--parent "$parent"` when saving a change based on the current snapshot. Another writer can advance the head after the read. If the save fails with a stale parent, repeat the comparison before trying again.
 
 ## Page through history
 
