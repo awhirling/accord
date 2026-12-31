@@ -23,6 +23,7 @@ reject() {
     test ! -s "$tmp/rejected" && test -s "$tmp/error" || exit 1
 }
 head_key() { ./accord head "$db" "$project"; }
+page() { ./accord log "$db" "$project" "$@"; }
 record() {
     ./accord "$1" "$db" "$project" "$2" --author "$author" --parent "$3" --event "$4"
 }
@@ -31,6 +32,7 @@ reject_record() {
 }
 test "$(head_key)" = none
 test "$(./accord log "$db" "$project")" = '[]'
+test "$(page --limit 1)" = '[]'
 test ! -e "$db/objects"
 empty=$(./accord snapshot "$db" "$root")
 printf '\000\377intent\r\n' > "$tmp/note"
@@ -78,6 +80,21 @@ foreign=$(./accord head "$db" "$other")
 test "$foreign" != "$r1"
 reject_record restore "$foreign" "$r1" "$(id)"
 reject resolve "$db" "$project" "$foreign"
+reject log "$db" "$project" --before "$foreign"
+grep -q 'unknown checkpoint revision' "$tmp/error"
+reject log "$db" "$project" --limit 1 --before "$s1"
+reject log "$db" "$(id)" --before "$r1"
+for limit in '' 0 01 -1 +1 '1 ' ' 1' 1.1 1x 4294967296 9999999999 42949672950; do
+    reject log "$db" "$project" --limit "$limit"
+done
+reject log "$db" "$project" --before
+reject log "$db" "$project" --before "$start"
+reject log "$db" "$project" --limit
+grep -Fq 'log STORE PROJECT [--limit N] [--before REVISION]' "$tmp/error"
+reject log "$db" "$project" --limit 1 --limit 2
+reject log "$db" "$project" --before "$r1" --before "$r1"
+reject log "$db" "$project" --limit 1 --before "$r1" --limit 2
+reject log "$db" "$project" --after "$r1"
 
 noop=$(id)
 record checkpoint "$s1" "$r1" "$noop" > "$tmp/noop"
@@ -89,6 +106,9 @@ test "$(record checkpoint "$s1" "$r1" "$noop")" = \
     "{\"event\":\"$noop\",\"status\":\"unchanged\",\"revision\":\"$r1\",\"snapshot\":\"$s1\",\"head\":\"$r2\"}"
 reject_record checkpoint "$s2" "$r1" "$noop"
 test "$(head_key)" = "$r2"
+# A new head between pages must not change what comes before r2.
+page --limit 1 > "$tmp/second"
+page --before "$r2" --limit 1 > "$tmp/first"
 record restore "$r1" "$r2" "$(id)" > /dev/null
 r3=$(head_key)
 test "$r3" != "$r1"
@@ -98,6 +118,28 @@ test "$(head_key)" = "$r3"
 ./accord log "$db" "$project" > "$tmp/log"
 test "$(wc -l < "$tmp/log")" -eq 3
 grep -Fq "\"target\":\"$r1\"" "$tmp/log"
+# Pages count revisions, skipping unchanged checkpoints and restores.
+page --limit 1 > "$tmp/newest"
+page --before "$r3" --limit 1 > "$tmp/saved"
+cmp "$tmp/second" "$tmp/saved"
+page --limit 1 --before "$r2" > "$tmp/oldest"
+cmp "$tmp/first" "$tmp/oldest"
+test "$(page --before "$r1")" = '[]'
+test "$(page --before "$r1" --limit 1)" = '[]'
+page --limit 4294967295 > "$tmp/all"
+cmp "$tmp/log" "$tmp/all"
+sed -n '1s/,$/]/p' "$tmp/log" > "$tmp/expected"
+cmp "$tmp/expected" "$tmp/newest"
+sed -n '2s/^/[/;2s/,$/]/p' "$tmp/log" > "$tmp/expected"
+cmp "$tmp/expected" "$tmp/second"
+sed -n '3s/^/[/p' "$tmp/log" > "$tmp/expected"
+cmp "$tmp/expected" "$tmp/first"
+sed '1d;2s/^/[/' "$tmp/log" > "$tmp/expected"
+page --before "$r3" > "$tmp/prior"
+cmp "$tmp/expected" "$tmp/prior"
+page --limit 2 --before "$r3" > "$tmp/prior"
+cmp "$tmp/expected" "$tmp/prior"
+printf 'Revision pages, intervening saves and invalid cursors passed.\n'
 # Discard the original tree and keep only the offline store.
 rm "$root/a"
 cp -R "$db" "$tmp/offline"
@@ -146,6 +188,8 @@ mv -f "$tmp/bad" "$catalog"
 reject verify-history "$db" "$project" --full
 grep -q retired "$tmp/error"
 reject head "$db" "$project"
+reject log "$db" "$project" --before "$first" --limit 1
+grep -q retired "$tmp/error"
 mv -f "$tmp/good" "$catalog"
 test "$(head_key)" = "$saved"
 printf 'Checkpoint links, receipts, restore, offline history and retired IDs passed.\n'

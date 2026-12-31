@@ -17,10 +17,23 @@ Start with the [two-checkpoint example](../readme.md#keep-local-history). Use fu
 | `./accord checkpoint STORE PROJECT SNAPSHOT --parent P --author A --event E [--note FILE]` | Save an existing snapshot and print its receipt. Use `none` for the first parent. |
 | `./accord restore STORE PROJECT TARGET --parent P --author A --event E [--note FILE]` | Select the exact snapshot of an earlier revision on this chain. Print the receipt. |
 | `./accord receipt STORE PROJECT EVENT` | Retrieve a saved result and the current head. An unknown event fails. |
-| `./accord log STORE PROJECT` | Print a JSON array of revisions, newest first. Each entry includes the author, event, parent, snapshot, note key and action. Restores include their target. |
+| `./accord log STORE PROJECT [--limit N] [--before REVISION]` | Print a JSON array of revisions, newest first. Each entry includes the author, event, parent, snapshot, note key and action. Restores include their target. |
 | `./accord resolve STORE PROJECT REVISION` | Print the snapshot key for a revision in this project. |
 
 The note is an ordinary [object](objects.md) of up to 16 MiB. Omit it for an empty note or pass `--note -` for standard input. Accord preserves every byte, including any final newline. Use `./accord get STORE NOTE_KEY` to read a note from the log.
+
+## Page through history
+
+Use `--limit` to bound the number of revisions printed. To continue, pass the last entry’s `revision` as `--before`. This key stays valid when another save advances the head. The next page starts with the preceding revision. Unchanged saves consume no space on a page.
+
+For example, print the ten revisions just before the current head of a project with at least one checkpoint.
+
+```sh
+current=$(./accord head "$store" "$project")
+./accord log "$store" "$project" --before "$current" --limit 10
+```
+
+Without `--limit`, the log includes all remaining revisions. An empty page prints `[]`. The limit must be a decimal integer from 1 through 4,294,967,295 without leading zeros. Use each option at most once, in either order. A cursor must name a revision in this project. Accord still verifies the entire history before printing a page.
 
 ## Find a project
 

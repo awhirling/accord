@@ -29,10 +29,10 @@
     (let prior
       (if cached
         (fill u8 8192 0)
-        (call hist_find events count (call ac_slice event (u32 301) (u32 33)) false))
+        (second (call hist_find events count (call ac_slice event (u32 301) (u32 33)) false)))
     (let target
       (if (and (not cached) (eq (at event (u32 300)) 1))
-        (call hist_find events count (call hist_slot event (u32 75)) true)
+        (second (call hist_find events count (call hist_slot event (u32 75)) true))
         (fill u8 8192 0))
     (let packet (if cached (fill u8 2875 0) (call hist_packet event prior head target))
     (let code
@@ -83,25 +83,35 @@
   (label hist_report)
   (export)
   (contract
-    (in (op u8) (events u32) (count u32) (head (array u8 8192)) (revisions u32) (reused u32))
+    (in
+      (op u8)
+      (events u32)
+      (count u32)
+      (head (array u8 8192))
+      (revisions u32)
+      (reused u32)
+      (request (array u8 8192)))
     (out u8)
     (require true)
     (ensure true))
   (body
+    (use hist_log @85c420b70cbd2d63500a3e7df2ca5956)
     (use hist_find @3e34e1066a4d06d36284de2c8bad9c19)
     (use io_arg @f4959dbe862690799e492d24ddb84d77)
     (use hist_fail @7d5b1891ca43dd313b892a2de460c6b4)
     (use hr_report @d2f6e6531ad904aa0761f9a53efe9754)
-    (let selected
-      (if (or (eq op 3) (eq op 4))
-        (call hist_find events count (first (call io_arg (u32 4))) (eq op 3))
-        (fill u8 8192 0))
-      (if (and (or (eq op 3) (eq op 4)) (eq (at selected (u32 301)) 0))
-        (call hist_fail
-          (if (eq op 3)
-            (bytes 8192 "unknown checkpoint revision")
-            (bytes 8192 "unknown checkpoint event")))
-      (if (call hr_report op events count head revisions reused selected) 0 1)))))
+    (if (eq op 2)
+      (call hist_log events count request)
+      (let selected
+        (if (or (eq op 3) (eq op 4))
+          (second (call hist_find events count (first (call io_arg (u32 4))) (eq op 3)))
+          (fill u8 8192 0))
+        (if (and (or (eq op 3) (eq op 4)) (eq (at selected (u32 301)) 0))
+          (call hist_fail
+            (if (eq op 3)
+              (bytes 8192 "unknown checkpoint revision")
+              (bytes 8192 "unknown checkpoint event")))
+        (if (call hr_report op events count head revisions reused selected) 0 1))))))
 
 (fn @15ebf04bd644607d634bfc68d4711b8b
   (label hist_more_note)
@@ -309,6 +319,27 @@
     (use ac_key @77ee7ccec5815f8484c115b0350816ef)
     (let n (call ac_len value) (eq (call ac_key value (u32 0) n) n))))
 
+(fn @39a2d4a77316440ba300fef0be588a3d
+  (label hist_log_limit)
+  (export)
+  (contract (in (text (array u8 8192))) (out u32) (require true) (ensure true))
+  (body
+    (use ac_len @e70ce6b80ebeb7bf542834e26edf0732)
+    (let n (call ac_len text)
+      (if (or (gt n (u32 10)) (eq (at text 0) 48))
+        (u32 0)
+        (loop
+          (value (u32 0))
+          (i (range n))
+          (let c (at text i)
+            (if
+              (or
+                (or (gt 48 c) (gt c 57))
+              (or (gt value (u32 429496729)) (and (eq value (u32 429496729)) (gt c 53))))
+              (stop (u32 0))
+              (next (add (mul value (u32 10)) (convert u32 (sub c 48))))))
+          (finish value))))))
+
 (fn @3b4933a496bbb0f541fb12df02dd1feb
   (label hist_advance)
   (export)
@@ -354,14 +385,14 @@
   (export)
   (contract
     (in (events u32) (count u32) (value (array u8 8192)) (revision bool))
-    (out (array u8 8192))
+    (out (pair u32 (array u8 8192)))
     (require (le count events))
-    (ensure true))
+    (ensure (le (first result) count)))
   (body
     (use hist_bucket @13287ee5a8d589b60a768959beb28098)
     (use io_peek_with @3459cdd13283927124eea1ef51ed8293)
     (use hist_event @66d654c8cf6bd51983169402815a0891)
-    (let empty (fill u8 8192 0)
+    (let empty (pair (u32 0) (fill u8 8192 0))
       (if (eq count (u32 0))
         empty
         (let offset (if revision (u32 410) (u32 301))
@@ -385,7 +416,7 @@
                   (if (eq (at row (add offset j)) (at value j)) (next ok) (stop false))
                   (finish ok))
                 (if found
-                  (stop row)
+                  (stop (pair p row))
                   (next
                     (call io_peek_with
                       (u32 0)
@@ -539,21 +570,24 @@
     (if (not (call hist_id project))
       (call hist_fail
         (bytes 8192 "invalid project ID"))
-    (if (not (call hist_arguments op argc))
-      (call hist_fail
-        (bytes 8192 "invalid checkpoint arguments"))
-    (if (and (le op 5) (call hist_absent root))
-      (call hist_report op (u32 0) (u32 0) (fill u8 8192 0) (u32 0) (u32 0))
-      (let dir (call obj_dir root false)
-        (if (eq dir (u32 4294967295))
+      (let args (call hist_arguments op argc)
+        (if (not (first args))
           (call hist_fail
-            (bytes 8192 "could not open the object store"))
-          (let full (and (eq op 5) (eq argc (u32 5)))
-          (let status
-            (if (gt op 5)
-              (call hist_request argc op dir project)
-              (first (call hist_run dir project op full (fill u8 8192 0))))
-          (let closed (call io_close dir) status))))))))))
+            (if (eq op 2)
+              (bytes 8192 "expected log STORE PROJECT [--limit N] [--before REVISION]")
+              (bytes 8192 "invalid checkpoint arguments")))
+        (if (and (le op 5) (call hist_absent root))
+          (call hist_report op (u32 0) (u32 0) (fill u8 8192 0) (u32 0) (u32 0) (second args))
+          (let dir (call obj_dir root false)
+            (if (eq dir (u32 4294967295))
+              (call hist_fail
+                (bytes 8192 "could not open the object store"))
+              (let full (and (eq op 5) (eq argc (u32 5)))
+              (let status
+                (if (gt op 5)
+                  (call hist_request argc op dir project)
+                  (first (call hist_run dir project op full (second args))))
+              (let closed (call io_close dir) status)))))))))))
 
 (fn @5c9d37585c4bc02d1f9c0f92cda251c5
   (label hist_small_note)
@@ -634,27 +668,38 @@
 (fn @634d6afe947ca04442360bd84dd5b9ab
   (label hist_arguments)
   (export)
-  (contract (in (op u8) (argc u32)) (out bool) (require true) (ensure true))
+  (contract
+    (in (op u8) (argc u32))
+    (out (pair bool (array u8 8192)))
+    (require true)
+    (ensure true))
   (body
+    (use hist_log_options @84b506c1216fa97b3a4eb0b9e8fe1a8e)
+    (use px_get @cfb8dbbdcf9565c352423a2a1a152d01)
     (use hist_key @399120e964851ca0a3e46b2bf6247212)
     (use io_arg @f4959dbe862690799e492d24ddb84d77)
     (use hist_id @2919ee32051e92e19f5cef6ef5feb683)
     (use hist_exact @9421477da9bbe743b3b6ad804da092af)
-    (if (or (eq op 1) (eq op 2))
-      (eq argc (u32 4))
-    (if (eq op 3)
-      (and (eq argc (u32 5)) (call hist_key (first (call io_arg (u32 4)))))
-    (if (eq op 4)
-      (and (eq argc (u32 5)) (call hist_id (first (call io_arg (u32 4)))))
-    (if (eq op 5)
-      (or
-        (eq argc (u32 4))
-        (and
-          (eq argc (u32 5))
-          (call hist_exact
-            (first (call io_arg (u32 4)))
-            (bytes 8192 "--full"))))
-      (or (eq argc (u32 11)) (eq argc (u32 13)))))))))
+    (if (eq op 2)
+      (let args (call hist_log_options argc)
+        (pair (gt (call px_get args (u32 76)) (u32 0)) args))
+      (pair
+        (if (eq op 1)
+          (eq argc (u32 4))
+        (if (eq op 3)
+          (and (eq argc (u32 5)) (call hist_key (first (call io_arg (u32 4)))))
+        (if (eq op 4)
+          (and (eq argc (u32 5)) (call hist_id (first (call io_arg (u32 4)))))
+        (if (eq op 5)
+          (or
+            (eq argc (u32 4))
+            (and
+              (eq argc (u32 5))
+              (call hist_exact
+                (first (call io_arg (u32 4)))
+                (bytes 8192 "--full"))))
+          (or (eq argc (u32 11)) (eq argc (u32 13)))))))
+        (fill u8 8192 0)))))
 
 (fn @66d654c8cf6bd51983169402815a0891
   (label hist_event)
@@ -850,7 +895,71 @@
               (fill u8 8192 0))
             (pair 4 event))))))
         (let remembered (and (gt count reused) (call ac_remember dir project image n))
-          (pair (call hist_report op events count head revisions reused) (fill u8 8192 0))))))))
+          (pair
+            (call hist_report op events count head revisions reused request)
+            (fill u8 8192 0))))))))
+
+(fn @84b506c1216fa97b3a4eb0b9e8fe1a8e
+  (label hist_log_options)
+  (export)
+  (contract (in (argc u32)) (out (array u8 8192)) (require true) (ensure true))
+  (body
+    (use io_arg @f4959dbe862690799e492d24ddb84d77)
+    (use hist_exact @9421477da9bbe743b3b6ad804da092af)
+    (use hist_log_limit @39a2d4a77316440ba300fef0be588a3d)
+    (use hist_key @399120e964851ca0a3e46b2bf6247212)
+    (use px_put @9e0cef7b913c653d18f8ea5470ce7186)
+    (let empty (fill u8 8192 0)
+      (if (not (or (eq argc (u32 4)) (or (eq argc (u32 6)) (eq argc (u32 8)))))
+        empty
+        (loop
+          (options (pair (u32 0) empty))
+          (i (range (div (sub argc (u32 4)) (u32 2))))
+          (let offset (add (u32 4) (mul i (u32 2)))
+          (let flag (first (call io_arg offset))
+          (let value (first (call io_arg (add offset (u32 1))))
+            (if
+              (and
+                (eq (first options) (u32 0))
+                (call hist_exact flag
+                  (bytes 8192 "--limit")))
+              (let limit (call hist_log_limit value)
+                (if (eq limit (u32 0)) (stop empty) (next (pair limit (second options)))))
+            (if
+              (and
+                (eq (at (second options) 0) 0)
+              (and
+                (call hist_exact flag
+                  (bytes 8192 "--before"))
+                (call hist_key value)))
+              (next (pair (first options) value))
+              (stop empty))))))
+          (finish
+            (call px_put
+              (second options)
+              (u32 76)
+              (if (eq (first options) (u32 0)) (u32 4294967295) (first options)))))))))
+
+(fn @85c420b70cbd2d63500a3e7df2ca5956
+  (label hist_log)
+  (export)
+  (contract
+    (in (events u32) (count u32) (request (array u8 8192)))
+    (out u8)
+    (require (le count events))
+    (ensure true))
+  (body
+    (use hist_find @3e34e1066a4d06d36284de2c8bad9c19)
+    (use hist_fail @7d5b1891ca43dd313b892a2de460c6b4)
+    (use ev_log @1ea0a8259044356b4f714eb76bb07b02)
+    (use px_get @cfb8dbbdcf9565c352423a2a1a152d01)
+    (let before (not (eq (at request 0) 0))
+    (let position (if before (first (call hist_find events count request true)) (u32 0))
+      (if (and before (eq position (u32 0)))
+        (call hist_fail
+          (bytes 8192 "unknown checkpoint revision"))
+        (let end (if before (sub position (u32 1)) count)
+          (if (call ev_log events end (call px_get request (u32 76))) 0 1)))))))
 
 (fn @8bd5e7d4633a5ffff02964dfcc23b7b2
   (label hist_note)
@@ -1167,7 +1276,10 @@
     (let events (first (second all_events))
     (let reused (second (second all_events))
     (let cached_read (and (eq reused events) (le op 5))
-    (let need_index (or (not cached_read) (or (eq op 3) (eq op 4)))
+    (let need_index
+      (or
+        (not cached_read)
+      (or (and (eq op 2) (not (eq (at request 0) 0))) (or (eq op 3) (eq op 4))))
       (if (not (eq (first all_events) 0))
         (pair (first all_events) (fill u8 8192 0))
       (if

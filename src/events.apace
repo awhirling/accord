@@ -58,7 +58,11 @@
 (fn @1ea0a8259044356b4f714eb76bb07b02
   (label ev_log)
   (export)
-  (contract (in (events u32) (count u32)) (out bool) (require (le count events)) (ensure true))
+  (contract
+    (in (events u32) (count u32) (limit u32))
+    (out bool)
+    (require (le count events))
+    (ensure true))
   (body
     (use ev_emit @970154a42a4e290fe37763ef89dcd381)
     (use hist_event @66d654c8cf6bd51983169402815a0891)
@@ -67,18 +71,22 @@
       (call ev_emit (bytes 8192 "[") (u32 1))
     (and
       (loop
-        (comma false)
+        (written (u32 0))
         (i (range count))
-        (let event (call hist_event events (sub count (add i (u32 1))))
-          (if (eq (at event (u32 486)) 1)
-            (next comma)
-            (let line (call ev_format 2 event event (u32 0) (u32 0) (u32 0))
-              (if
-                (and
-                  (or (not comma) (call ev_emit (bytes 8192 ",\n") (u32 2)))
-                  (call ev_emit (first line) (second line)))
-                (next true)
-                (stop false)))))
+        (if (eq written limit)
+          (stop true)
+          (let event (call hist_event events (sub count (add i (u32 1))))
+            (if (eq (at event (u32 486)) 1)
+              (next written)
+              (let line (call ev_format 2 event event (u32 0) (u32 0) (u32 0))
+                (if
+                  (and
+                    (or
+                      (eq written (u32 0))
+                      (call ev_emit (bytes 8192 ",\n") (u32 2)))
+                    (call ev_emit (first line) (second line)))
+                  (next (add written (u32 1)))
+                  (stop false))))))
         (finish true))
       (call ev_emit (bytes 8192 "]\n") (u32 2))))))
 
@@ -439,7 +447,6 @@
     (require true)
     (ensure true))
   (body
-    (use ev_log @1ea0a8259044356b4f714eb76bb07b02)
     (use ev_parent @90b31803c505fcea58954c4b51f50f51)
     (use ev_slot @a2a83442659d881c1049029b4b775d00)
     (use ev_size @de17ba36df98c1645464718f70ee2421)
@@ -447,8 +454,6 @@
     (use ev_format @e16ed462e35b13e4851310629db3762d)
     (and
       (and (le count events) (and (le revisions count) (le reused count)))
-      (if (eq op 2)
-        (call ev_log events count)
       (if (or (eq op 1) (eq op 3))
         (let key (if (eq op 1) (call ev_parent head) (call ev_slot match_event (u32 335)))
         (let size (call ev_size key)
@@ -462,7 +467,7 @@
         (and
           (or (eq op 4) (eq op 5))
           (let line (call ev_format op match_event head count revisions reused)
-            (call ev_emit (first line) (second line)))))))))
+            (call ev_emit (first line) (second line))))))))
 
 (fn @de17ba36df98c1645464718f70ee2421
   (label ev_size)
