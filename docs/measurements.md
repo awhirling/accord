@@ -57,6 +57,8 @@ A local import took the 66 first-parent commits through [Apace 9f67a8a](https://
 
 On Apple silicon, the cached check for Apace took a median of 4.14 seconds with a single location per file key and 1.51 seconds with four possible locations per key. For the packed copy the times were 4.82 and 2.02 seconds. These changes also included the bounded cache of verified pack bases. The smaller Accord project saw little difference on loose objects, 526 and 533 ms. Each pair ran four times in alternating order after warm-up while other tests were active. All returned the same heads and counts.
 
+The [pack writer](../src/pack-write.apace) now samples ordinary objects beyond the opening bytes so unrelated files with a shared header can keep separate bases. Repacking these 1,358 objects in two different orders on Apple silicon reduced the stored sizes from 7,332,060 to 5,745,694 bytes and from 8,650,579 to 6,285,277 bytes. With all loose modification times set equal, the result went from 8,354,504 to 6,328,567 bytes. Each copy passed `verify-store --expect` against the same inventory. Edits that change both samples can still miss a useful base.
+
 ## Editing large files
 
 On Apple silicon, two files of 2 MiB and 16 MiB and a second version of each took 37,748,736 object bytes when stored whole. With automatic differences they took 18,874,552 bytes. Each file contained the byte values 0 through 255 repeated. Its second version changed one byte a third of the way through.

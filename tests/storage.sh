@@ -65,6 +65,26 @@ reject get one "$ka"
 reject put one a
 reject compact one unsafe
 test ! -e "one/objects/$ka"
+# Interleaved edits to files with a shared header should reuse their own bases.
+mkdir scripts
+i=0
+for edit in A1 B1 A2 B2 A3 B3; do
+    awk -v edit="$edit" 'BEGIN {
+        print "#!/bin/sh"
+        for (i=0; i<2048; i++) printf "%s", substr(edit,1,1)
+        print edit
+    }' > "$edit"
+    key=$("$ac" put scripts "$edit")
+    touch -t "202601010000.0$i" "scripts/objects/$key"
+    i=$((i + 1))
+done
+"$ac" verify-store scripts --manifest > inventory
+"$ac" compact scripts compressed
+"$ac" compact compressed recompressed
+for copy in compressed recompressed; do
+    test "$(wc -c < "$copy/objects/.pack-data")" -lt 6144
+    "$ac" verify-store "$copy" --expect inventory > checked
+done
 # Include a standalone snapshot, an empty object and a file above the pack limit.
 cp a tree/blob
 chmod 700 tree/blob

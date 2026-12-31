@@ -109,20 +109,14 @@
     (use ad_project @cbee40ce3ee7a3093ebf762b4e184cc7)
     (let header (call pd_bucket value (u32 0))
     (let project (call ad_project value)
-    (let prefix
+    (let sample
       (if (eq project (u32 0))
-        header
+        (if (le (u32 32) n) (call pd_bucket value (u32 24)) header)
         (bxor header
           (bxor (call pd_bucket value project) (call pd_bucket value (add project (u32 24))))))
-    (let width
-      (loop
-        (bits (u32 0))
-        (i (range (u32 21)))
-        (if (eq (shr n i) (u32 0)) (stop bits) (next (add i (u32 1))))
-        (finish bits))
       (pair
-        (mul (band prefix (u32 255)) (u32 2))
-        (if (eq (at value 0) 40) (u32 0) (add (u32 512) (mul width (u32 2)))))))))))
+        (mul (band sample (u32 1023)) (u32 2))
+        (if (gt project (u32 0)) (u32 0) (add (u32 2048) (mul (band header (u32 255)) (u32 2))))))))))
 
 (fn @ae88ab1d650beb8e6bde2e903875c238
   (label pw_build)
@@ -145,7 +139,7 @@
     (and
       (call io_resize (u32 12) (u32 0))
     (and
-      (call io_resize (u32 12) (u32 556))
+      (call io_resize (u32 12) (u32 2560))
     (and
       (loop
         (offset (pair (u32 0) (u32 0)))
