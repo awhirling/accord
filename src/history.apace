@@ -448,11 +448,11 @@
     (use ct_start @24fffe9010a2b7efbcc03f521eea8e61)
     (use ct_entries @3369001abc3d63fc363b6872fd5722cb)
     (use ct_count @c66a64fa6f46bcb332632dd7955c64d7)
-    (use hist_reserve @1de55c427edc234707e9a38e89a38fce)
-    (use hist_page @0e80061f525707c7896c59c7398d179e)
+    (use hist_stage @1de55c427edc234707e9a38e89a38fce)
     (use ac_resume @f921e8c2732c835463d212f3d57e7c78)
     (use ct_previous @c61a8d9fa518938c0a90ab5ecd785905)
     (use ac_len @e70ce6b80ebeb7bf542834e26edf0732)
+    (use hist_expand @7f235e5a8bc918215e1fa01b6053a5cd)
     (use obj_load_large @9230684c6b469b6b3cf0422f3bbcf658)
     (let bad (pair 1 (pair (u32 0) (u32 0)))
     (let missing (u32 4294967295)
@@ -480,12 +480,8 @@
                     (gt taken (sub (u32 4294967294) rows))))
                   (stop bad)
                   (let total (add rows taken)
-                  (let read
-                    (if (call hist_reserve page total)
-                      (call hist_page dir project data size start total rows)
-                      1)
-                    (if (not (eq read 0))
-                      (stop (pair read (pair (u32 0) (u32 0))))
+                    (if (not (call hist_stage page project data size))
+                      (stop bad)
                       (let matched
                         (if (and (not full) (eq suffix missing))
                           (call ac_resume dir project data size)
@@ -494,13 +490,17 @@
                       (let previous (call ct_previous data size)
                       (let length (call ac_len previous)
                         (if (eq length (u32 0))
-                          (stop
-                            (pair 0
-                              (pair total (if (eq pending missing) (u32 0) (sub total pending)))))
+                          (let read (call hist_expand dir project image n total page)
+                            (stop
+                              (pair read
+                                (if (eq read 0)
+                                  (pair total
+                                    (if (eq pending missing) (u32 0) (sub total pending)))
+                                  (pair (u32 0) (u32 0))))))
                           (next
                             (pair
                               (call obj_load_large dir previous length)
-                              (pair total pending)))))))))))))))))))
+                              (pair total pending))))))))))))))))))
           (finish bad)))))))
 
 (type @4500acfe21f25682ba8c86ff5371dad3

@@ -66,7 +66,7 @@
           (stop false)
           (let project (call obj_prefix (first header) (u32 33))
           (let data (add start (u32 1))
-          (let page (call au_read data n)
+          (let page (call au_read (u32 11) data n)
             (if
               (and
                 (eq (second page) n)
@@ -160,7 +160,7 @@
   (label au_save)
   (export)
   (contract
-    (in (start u32) (project (array u8 8192)) (image (array u8 1048576)) (n u32))
+    (in (vector u32) (start u32) (project (array u8 8192)) (image (array u8 1048576)) (n u32))
     (out bool)
     (require (le n (len image)))
     (ensure true))
@@ -170,19 +170,19 @@
     (use au_rows @821a74bdefb0200a92d87b9e880ef1e9)
     (use ac_big_slice @cc7d741841c348e52cc650a73d705cea)
     (and
-      (call io_store (u32 11) start (call px_put project (u32 36) n))
+      (call io_store vector start (call px_put project (u32 36) n))
       (loop
         (ok true)
         (i (range (call au_rows n)))
         (let data (call ac_big_slice image (mul i (u32 512)) (u32 512))
-          (if (call io_store (u32 11) (add start (add i (u32 1))) data) (next ok) (stop false)))
+          (if (call io_store vector (add start (add i (u32 1))) data) (next ok) (stop false)))
         (finish ok)))))
 
 (fn @de80e1044f8585854018aaab5bb75d1d
   (label au_read)
   (export)
   (contract
-    (in (start u32) (n u32))
+    (in (vector u32) (start u32) (n u32))
     (out (pair (array u8 1048576) u32))
     (require (le n (u32 1048576)))
     (ensure true))
@@ -193,7 +193,7 @@
     (loop
       (image (fill u8 1048576 0))
       (i (range (call au_rows n)))
-      (let part (call io_fetch (u32 11) (add start i))
+      (let part (call io_fetch vector (add start i))
         (if (not (eq (second part) (u32 512)))
           (stop (call ct_bad))
           (next
@@ -238,7 +238,7 @@
             (if
               (and
                 (or (eq space capacity) (call io_resize (u32 11) space))
-                (call au_save start project (first page) n))
+                (call au_save (u32 11) start project (first page) n))
               (next (pair end space))
               (stop (call hist_error project)))))))))))
       (finish true))))

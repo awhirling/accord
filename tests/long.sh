@@ -28,31 +28,35 @@ tail -n +2 "$catalog" > start
 template=$(tail -n 1 start)
 "$ac" get db "$template" > template
 # Give each unchanged receipt a different event ID. Keep their exact order.
-awk '{
-    for(i=3; i<=4095; i++) {
-        name=sprintf("row-%04d",i)
-        line=$0
-        if (!sub(/event @[a-f0-9]+/,sprintf("event @%032d",i),line)) exit 1
-        print line >name
-        close(name)
-    }
-}' template
-if command -v sha256sum >/dev/null; then
-    sha256sum row-* > digests
-else
-    shasum -a 256 row-* > digests
-fi
-awk '{
-    if ((getline line < $2)!=1) exit 1
-    close($2)
-    key=length(line)+1 " h" $1
-    path="db/objects/" key
-    print line >path
-    close(path)
-    print key
-}' digests > keys
+receipts() {
+    awk -v start="$1" -v end="$2" '{
+        for(i=start; i<=end; i++) {
+            name=sprintf("row-%04d",i)
+            line=$0
+            if (!sub(/event @[a-f0-9]+/,sprintf("event @%032d",i),line)) exit 1
+            print line >name
+            close(name)
+        }
+    }' template
+    if command -v sha256sum >/dev/null; then
+        sha256sum row-* > digests
+    else
+        shasum -a 256 row-* > digests
+    fi
+    awk '{
+        if ((getline line < $2)!=1) exit 1
+        close($2)
+        key=length(line)+1 " h" $1
+        path="db/objects/" key
+        print line >path
+        close(path)
+        print key
+    }' digests
+    rm row-*
+    find db/objects -type f -name '[0-9]*' -exec chmod 400 {} +
+}
+receipts 3 4095 > keys
 test "$(wc -l < keys)" -eq 4093
-find db/objects -type f -name '[0-9]*' -exec chmod 400 {} +
 install_payload() {
     { "$ac" key payload; cat payload; } > next
     chmod 400 next
@@ -263,6 +267,32 @@ for key in "$page1" "$template"; do
     report 4098 4098
 done
 echo 'Two sealed pages, cross-page retries, restores and damaged ancestor checks passed.'
+
+# Extend the original branch at event 4096 with two more sealed
+# pages and a one-row tail. Grow the staging area, then expand the
+# oldest page first without overwriting a newer page's keys.
+receipts 4097 8193 > more
+page=$page2
+for span in 1,2048 2049,4096; do
+    {
+        printf '(checkpoints 1 %s)\n%s\n' "$project" "$page"
+        sed -n "${span}p" more
+    } > payload
+    page=$({ "$ac" key payload; cat payload; } | "$ac" put db)
+done
+{ printf '(checkpoints 1 %s)\n%s\n' "$project" "$page"; tail -n 1 more; } > payload
+install_payload
+head=$root
+snap=$empty
+revisions=1
+report 8193 0 --full
+report 8193 8193
+for i in 2 4097 8193; do
+    submit "$i" > retry
+    "$ac" receipt db "$project" "$(printf '@%032d' "$i")" > lookup
+    cmp retry lookup
+done
+echo 'Four sealed pages and a one-event tail passed.'
 
 # Revisions have their own identity-history counter. Advance it past 120
 # with a live definition in every revision, then append through the CLI.

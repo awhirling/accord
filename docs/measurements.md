@@ -90,3 +90,13 @@ git show adcb34f:store.apace | apace-author scalar - plus store.apace
 ```
 
 With the same pack reader on both sides, cached replay of the 66 Apace revisions above took a median of 1.85 seconds before and 1.52 seconds after this change. For the 28 Accord revisions the corresponding times were 541 and 435 ms. These were five interleaved runs after warm-up on Apple silicon while other tests were running.
+
+### Large histories
+
+An independent generator built a pack of whole records with two alternating one-file snapshots, an empty note and an unchanged save every third event. This measures reads of an existing store. It leaves out the cost of publishing each save and the cost of unpacking differences.
+
+On Apple silicon, 65,537 events covered 33 pages. Over six interleaved runs after warm-up, the median cached check took 6.24 seconds before sharing search prefixes, 5.26 seconds with those hints and 4.70 seconds with the revised addition helper too. Full replay took 7.15, 6.24 and 5.58 seconds respectively. Each version read the same history and produced the same head and counts.
+
+A separate run compared the growing event table with [staging sealed pages](checkpoints.md#storage-and-recovery). At 65,537 events, full replay took 5.72 seconds before and 5.89 seconds after. A cached read took 5.12 and 5.03 seconds. These medians include other work running on the machine. The reason to stage pages is peak memory.
+
+At 1,048,577 events, the last resize previously held two allocations totaling 1,536 MiB. With 512 staged pages and a one-event tail the resize needs about 588 MiB, including the new table. These figures cover only the event table. They exclude the object inventory and other process memory. The larger fixture returned 699,052 revisions, and a separate full store audit agreed with the generated inventory of 1,049,097 objects. A fully cached read still visits the records and uses memory proportional to the event count.
