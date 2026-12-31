@@ -82,6 +82,25 @@ printf z >> large
 large=$("$ac" put db large)
 accept db 5 0
 
+# Cross two six-key rows. The wide key starts alone and moves across
+# each boundary as the small section grows. No padding may appear in a list.
+mkdir spans
+echo "$large" > keys
+mkdir spans/objects
+cp "db/objects/$large" "spans/objects/$large"
+for n in 0 1 2 3 4 5 6 7 8 9 10 11 12; do
+    if [ "$n" -ne 0 ]; then printf '%s' "$n" | "$ac" put spans >> keys; fi
+    {
+        printf 'accord-inventory 1\n'
+        sort -k2,2 -k1,1n keys
+        printf 'end\n'
+    } > ordered
+    "$ac" verify-store spans --manifest > actual
+    cmp ordered actual
+    "$ac" verify-store spans --expect ordered > out
+    printf '{"objects":%d,"projects":0}\n' "$((n+1))" | cmp - out
+done
+
 # Use two catalogs, one crossing the scratch record boundary. A receipt
 # that leaves the head unchanged still has to pass a full replay.
 author=$("$ac" id)
@@ -153,6 +172,9 @@ grep -Fq "$project" err
 # Recompute the checksum over a semantically invalid duplicate event.
 { tail -n +2 saved; sed -n '4p' saved; } > rows
 { "$ac" key rows; cat rows; } > "$catalog"
+reject db --manifest
+reject db --expect known
+grep -Fq "$project" err
 reject db
 grep -Fq "$project" err
 mv -f saved "$catalog"

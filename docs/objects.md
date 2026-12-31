@@ -109,7 +109,7 @@ The [inventory](../src/manifest.apace) records logical contents, independent of 
 
 The first line is `accord-inventory 1`. Next comes one object key per line in digest order, breaking ties by numeric length. Finally each project has a line containing its ID, a space and the checksum key from the first line of its active catalog, in project ID order. The last line is `end`. Each line ends with LF. Run `diff` on two successful inventories to see the exact changes.
 
-The same object and project limits apply as for compaction. The audit keeps the inventory and active catalog pages in memory. In the default mode it releases the object inventory before replay, then processes one history at a time. The comparison modes retain both lists until replay completes. The [audit tests](../tests/audit.sh) cover damage to unreferenced objects, delta bases, packed entries and old revisions.
+The same object and project limits apply as for compaction. The audit keeps the inventory and active catalog pages in memory. In the default mode it releases the object inventory before replay, then processes one history at a time. For `--manifest` and `--expect`, the [inventory writer](../src/manifest.apace) keeps only the verified keys during replay. It puts up to six keys into each 512-byte record, remembers where the large objects begin and merges the two sorted sections when replay succeeds. It can reuse the start of the table because it always reads a group before writing its keys. Both modes wait for all histories to pass before printing anything. The [audit tests](../tests/audit.sh) cover damage to unreferenced objects, delta bases, packed entries and old revisions.
 
 ## Checks
 

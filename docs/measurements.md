@@ -112,3 +112,9 @@ A later comparison used the same 65,537 events with staging enabled on both buil
 The extra metadata lookup can cost time for loose files. A cached read of 8,193 separate files rose from a median of 517 to 529 ms on the same machine. In a packed copy of those events it fell from 552 to 495 ms. These tests measure complete verification of the same history, including all contents.
 
 At 1,048,577 events, the last resize previously held two allocations totaling 1,536 MiB. With 512 staged pages and a one-event tail the resize needs about 588 MiB, including the new table. These figures cover only the event table. They exclude the object inventory and other process memory. The larger fixture returned 699,052 revisions, and a separate full store audit agreed with the generated inventory of 1,049,097 objects. A fully cached read still visits the records and uses memory proportional to the event count.
+
+### Audit memory
+
+On the same synthetic history, `verify-store --expect` checked 1,049,097 objects. Keeping [six keys per record](objects.md) during replay reduced the object table from 1,049,097 records to 174,850. During the resize both allocations can coexist. The initial inventory still needs a full record per object.
+
+On Apple silicon the reported peak resident size went from 1,034 MiB to 680 MiB. The two audits took 133 and 141 seconds with other tests running. These are single runs. The change trades an extra pass over the keys for less memory during replay. The resulting 73,438,444-byte manifest matched the independently generated inventory byte for byte.
