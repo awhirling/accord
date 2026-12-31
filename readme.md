@@ -36,6 +36,7 @@ umask 077
 store=$(mktemp -d)
 snapshot=$(./accord snapshot "$store" . --source store.apace --file readme.md)
 ./accord verify-snapshot "$store" "$snapshot"
+./accord files "$store" "$snapshot"
 ./accord checkout "$store" "$snapshot" "$store/recovered"
 cmp store.apace "$store/recovered/store.apace"
 cmp readme.md "$store/recovered/readme.md"
@@ -47,6 +48,7 @@ cmp readme.md "$store/recovered/readme.md"
 | `./accord snapshot STORE ROOT [--source PATH] [--file PATH] …` | Save the selected paths relative to `ROOT` and print one snapshot key. |
 | `./accord verify-snapshot STORE 'KEY'` | Check all referenced objects, source bindings and file layouts. Print the key on success. |
 | `./accord diff STORE 'BEFORE' 'AFTER' [--json]` | Show which definitions and files changed between two snapshots. |
+| `./accord files STORE 'KEY'` | List each path, its role and whether it is executable in a JSON array. |
 | `./accord read STORE 'KEY' PATH` | Write one file's exact bytes to standard output. |
 | `./accord replace STORE 'KEY' PATH [FILE]` | Save a new snapshot with [one file changed](docs/snapshots.md#replace-one-file). Omit `FILE` to read standard input. |
 | `./accord apply-program STORE 'KEY' [PROGRAM]` | [Apply changed program parts](docs/snapshots.md#apply-a-program-across-source-files) to their original source files and print the new snapshot key. |

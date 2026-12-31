@@ -8,14 +8,39 @@
     (ensure true))
   (body
     (use io_write @d6e8d024efe18688765e0d8fb2bbbfc2)
-    (call io_write
-      (u32 1)
-      (loop
-        (v (fill u8 8192 0))
-        (i (range n))
-        (next (put v i (at data (add start i))))
-        (finish v))
-      n)))
+    (use df_slice @fabf002979fc4ba7563e06fdeaa7031c)
+    (call io_write (u32 1) (call df_slice data start n) n)))
+
+(fn @355da2b2dfbf05af6b3c6efbf591deb8
+  (label df_quote_path)
+  (export)
+  (contract (in (path (array u8 8192))) (out bool) (require true) (ensure true))
+  (body
+    (use ac_len @e70ce6b80ebeb7bf542834e26edf0732)
+    (use df_write @c5c4236e8fe1311a378c5583fe9cfa4a)
+    (use io_write @d6e8d024efe18688765e0d8fb2bbbfc2)
+    (use ac_slice @a916201d98fd1fa1cd31c4e836642709)
+    (use df_escape @94ac3c3c68108f574f4b1ca4230daafb)
+    (let end (call ac_len path)
+      (and
+        (call df_write (bytes 8192 "\""))
+      (and
+        (loop
+          (start (u32 0))
+          (i (range end))
+          (let c (at path i)
+            (if (or (or (eq c 34) (eq c 92)) (or (le c 31) (eq c 127)))
+              (let n (sub i start)
+                (if
+                  (and
+                    (call io_write (u32 1) (call ac_slice path start n) n)
+                    (call df_escape c))
+                  (next (add i (u32 1)))
+                  (stop false)))
+              (next start)))
+          (finish
+            (let n (sub end start) (call io_write (u32 1) (call ac_slice path start n) n))))
+        (call df_write (bytes 8192 "\"")))))))
 
 (fn @3a1e95ae393da371c263d620a97c38b9
   (label df_string)
@@ -103,25 +128,10 @@
   (contract (in (data (array u8 8388608)) (pos u32)) (out bool) (require true) (ensure true))
   (body
     (use boundary @73337d63f5da83392e206234562a13b1)
-    (use df_write @c5c4236e8fe1311a378c5583fe9cfa4a)
-    (use df_span @1d3d4ffe4b4980a1efb55adfd20385de)
-    (use df_escape @94ac3c3c68108f574f4b1ca4230daafb)
+    (use df_quote_path @355da2b2dfbf05af6b3c6efbf591deb8)
+    (use df_slice @fabf002979fc4ba7563e06fdeaa7031c)
     (let end (call boundary data pos (len data))
-      (and
-        (call df_write (bytes 8192 "\""))
-      (and
-        (loop
-          (start pos)
-          (i (range (sub end pos)))
-          (let p (add pos i)
-          (let c (at data p)
-            (if (or (or (eq c 34) (eq c 92)) (or (le c 31) (eq c 127)))
-              (if (and (call df_span data start (sub p start)) (call df_escape c))
-                (next (add p (u32 1)))
-                (stop false))
-              (next start))))
-          (finish (call df_span data start (sub end start))))
-        (call df_write (bytes 8192 "\"")))))))
+      (call df_quote_path (call df_slice data pos (sub end pos))))))
 
 (fn @60116e9632c2ec8c58ade7bd149c18ac
   (label df_changes)
@@ -631,3 +641,18 @@
       (call df_write
         (bytes 8192 "source"))
       (call df_write (bytes 8192 "file")))))
+
+(fn @fabf002979fc4ba7563e06fdeaa7031c
+  (label df_slice)
+  (export)
+  (contract
+    (in (data (array u8 8388608)) (start u32) (n u32))
+    (out (array u8 8192))
+    (require (and (le n (u32 8192)) (le start (sub (len data) n))))
+    (ensure true))
+  (body
+    (loop
+      (v (fill u8 8192 0))
+      (i (range n))
+      (next (put v i (at data (add start i))))
+      (finish v))))

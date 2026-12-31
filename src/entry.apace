@@ -1,3 +1,39 @@
+(fn @02d101e5a6c4d8f9eafbc5baf08b5da2
+  (label sn_files)
+  (export)
+  (contract (in (pack (array u8 2097152))) (out bool) (require true) (ensure true))
+  (body
+    (use df_write @c5c4236e8fe1311a378c5583fe9cfa4a)
+    (use ac_get @9cc677aa87ad5f5942c1a437bdd55c00)
+    (use ac_field @df321006f73e69e380b6568af2514dbc)
+    (use df_quote_path @355da2b2dfbf05af6b3c6efbf591deb8)
+    (use ac_path @1d157ab8f6e3e9abd91e96d66b0d3d32)
+    (and
+      (call df_write (bytes 8192 "["))
+    (and
+      (loop
+        (ok true)
+        (i (range (call ac_get pack (u32 0))))
+        (let kind (call ac_field pack i (u32 4))
+          (if
+            (and
+              (call df_write
+                (if (eq i (u32 0))
+                  (bytes 8192 "{\"path\":")
+                  (bytes 8192 ",{\"path\":")))
+            (and
+              (call df_quote_path (call ac_path pack i))
+              (call df_write
+                (if (eq kind (u32 3))
+                  (bytes 8192 ",\"role\":\"source\",\"executable\":false}")
+                (if (eq kind (u32 2))
+                  (bytes 8192 ",\"role\":\"file\",\"executable\":true}")
+                  (bytes 8192 ",\"role\":\"file\",\"executable\":false}"))))))
+            (next ok)
+            (stop false)))
+        (finish ok))
+      (call df_write (bytes 8192 "]\n"))))))
+
 (fn @1d886ecbc05aff9c1c0c5d1acc034da7
   (label sn_replace)
   (export)

@@ -21,6 +21,7 @@ reject() {
 }
 put() { printf '%s\n' "$1" | ./accord put "$db"; }
 bad_tree() {
+    reject files "$db" "$1"
     reject checkout "$db" "$1" "$tmp/failed"
     test ! -e "$tmp/failed"
 }
@@ -37,6 +38,15 @@ printf 'unselected' > "$root/local"
 snapshot=$(./accord snapshot "$db" "$root" --file 'some bytes' --source helper.apace \
     --file data.apace --source code/caller --file code/run)
 test "$(./accord verify-snapshot "$db" "$snapshot")" = "$snapshot"
+./accord files "$db" "$snapshot" > "$tmp/list"
+cat > "$tmp/expected" <<'END'
+[{"path":"code/caller","role":"source","executable":false},{"path":"code/run","role":"file","executable":true},{"path":"data.apace","role":"file","executable":false},{"path":"helper.apace","role":"source","executable":false},{"path":"some bytes","role":"file","executable":false}]
+END
+cmp "$tmp/expected" "$tmp/list"
+reject files "$db"
+reject files "$db" invalid
+reject files "$db" "$snapshot" extra
+if ./accord files "$db" "$snapshot" >&- 2> "$tmp/error"; then exit 1; fi
 ./accord program "$db" "$snapshot" > "$tmp/program"
 cmp tests/flip.apace "$tmp/program"
 ./accord checkout "$db" "$snapshot" "$dest"
@@ -97,6 +107,7 @@ reject snapshot "$db" "$root" --source bad
 
 # Empty selection, empty sources, UTF-8 names and arbitrary ordinary data.
 empty=$(./accord snapshot "$db" "$root")
+test "$(./accord files "$db" "$empty")" = '[]'
 ./accord checkout "$db" "$empty" "$tmp/no-files"
 test -z "$(ls -A "$tmp/no-files")"
 printf '(apace 0)\n' > "$root/header"
@@ -107,6 +118,13 @@ cmp "$tmp/plain/header" "$root/header"
 test -f "$tmp/plain/café" && test ! -s "$tmp/plain/café"
 ./accord read "$db" "$plain" café > "$tmp/file"
 test ! -s "$tmp/file"
+odd=$(printf 'café"\n\t\177end')
+: > "$root/$odd"
+escaped=$(./accord snapshot "$db" "$root" --file "$odd")
+test "$(./accord files "$db" "$escaped")" = '[{"path":"café\"\u000a\u0009\u007fend","role":"file","executable":false}]'
+./accord compact "$db" "$tmp/packed" > /dev/null
+./accord files "$tmp/packed" "$snapshot" > "$tmp/list"
+cmp "$tmp/expected" "$tmp/list"
 
 # Exercise the short-entry limit on both sides and carry the file count
 # through 255. A one-byte object's key is 67 bytes, leaving 103 for its path.
@@ -139,6 +157,14 @@ graph=$(put '(graph 0 (apace 0))')
 blob=$(put 'payload')
 tree() { put "(snapshot 0 (graph $graph) (files $1))"; }
 file_map() { put "(files 0 $1)"; }
+# A maximum-length path can exceed the local filesystem's checkout limit.
+long_path() {
+    awk -v a="$1" -v slash="$2" 'BEGIN {
+        for (i = 1; i <= 4095; i++) printf "%s", i % 256 ? a : slash
+    }'
+}
+long=$(tree "$(file_map "(file p$(long_path 61 2f) plain $blob)")")
+test "$(./accord files "$db" "$long")" = "[{\"path\":\"$(long_path a /)\",\"role\":\"file\",\"executable\":false}]"
 bad_tree "$blob"
 bad_tree "$(put "(snapshot 0 (graph $graph) (files $graph))")"
 bad_tree "$(put "(snapshot 0  (graph $graph) (files $(put '(files 0)')))")"
@@ -190,7 +216,8 @@ large=$(./accord snapshot "$db" "$root" --file café --file code/large)
 (
     trap '' XFSZ
     ulimit -f 1
-    bad_tree "$large"
+    reject checkout "$db" "$large" "$tmp/failed"
+    test ! -e "$tmp/failed"
     grep -q 'write:' "$tmp/error"
 )
 test -z "$(find "$tmp" -name '.accord-checkout-*')"
