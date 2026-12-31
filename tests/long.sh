@@ -26,6 +26,7 @@ submit() {
 submit 2 > second
 tail -n +2 "$catalog" > start
 template=$(tail -n 1 start)
+"$ac" get db "$template" > template
 # Give each unchanged receipt a different event ID. Keep their exact order.
 awk '{
     for(i=3; i<=4095; i++) {
@@ -35,7 +36,7 @@ awk '{
         print line >name
         close(name)
     }
-}' "db/objects/$template"
+}' template
 if command -v sha256sum >/dev/null; then
     sha256sum row-* > digests
 else
@@ -113,7 +114,8 @@ test "$("$ac" head db "$project")" = "$head"
 echo 'Flat catalogs, long cache prefixes and exact retries passed.'
 
 check_rollover() {
-    cmp previous "db/objects/$1"
+    "$ac" get db "$1" > decoded
+    cmp previous decoded
     printf '(checkpoints 1 %s)\n%s\n%s\n' "$project" "$1" "$2" > expected-page
     { "$ac" key expected-page; cat expected-page; } > expected-catalog
     cmp expected-catalog "$catalog"
@@ -149,7 +151,7 @@ reject "$ac" log db "$project"
 # A second object with a fresh key and an already reserved event ID
 # must fail even when the original receipt is on a different page.
 other=$("$ac" id)
-duplicate=$(sed "s/$author/$other/" "db/objects/$template" | "$ac" put db)
+duplicate=$(sed "s/$author/$other/" template | "$ac" put db)
 test "$duplicate" != "$template"
 { cat expected-page; printf '%s\n' "$duplicate"; } > payload
 install_payload

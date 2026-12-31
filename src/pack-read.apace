@@ -1,0 +1,186 @@
+(fn @1c81a9d923b08f79cfd457d17f54fc56
+  (label pk_failed)
+  (export)
+  (contract
+    (in)
+    (out (pair (array u8 1048576) u32))
+    (require true)
+    (ensure (eq (second result) (u32 4294967295))))
+  (body (pair (fill u8 1048576 0) (u32 4294967295))))
+
+(fn @3d11d92b84d9415ced23295e2f825d47
+  (label pk_slice)
+  (export)
+  (contract
+    (in (fd u32) (row (array u8 8192)) (n u32))
+    (out (pair (array u8 1048576) u32))
+    (require (le n (u32 1048576)))
+    (ensure true))
+  (body
+    (use px_get @cfb8dbbdcf9565c352423a2a1a152d01)
+    (use pk_extent @70da8cc4b73c57f6c8bedd652d173fa2)
+    (use io_seek @5cea9c20101be1192652866f4f7f75c8)
+    (use px_exact @97ee0ecbf0f030e18fc8d951d989b2f8)
+    (use pk_failed @1c81a9d923b08f79cfd457d17f54fc56)
+    (let low (call px_get row (u32 84))
+    (let high (call px_get row (u32 88))
+      (if (and (call pk_extent fd low high n) (call io_seek fd low high))
+        (loop
+          (data (fill u8 1048576 0))
+          (i (range (div (add n (u32 8191)) (u32 8192))))
+          (let start (mul i (u32 8192))
+          (let left (sub n start)
+          (let size (if (gt left (u32 8192)) (u32 8192) left)
+          (let chunk (call px_exact fd size)
+            (if (eq (second chunk) size)
+              (next
+                (loop
+                  (out_bytes data)
+                  (j (range size))
+                  (next (put out_bytes (add start j) (at (first chunk) j)))
+                  (finish out_bytes)))
+              (stop (call pk_failed)))))))
+          (finish (pair data n)))
+        (call pk_failed))))))
+
+(fn @70da8cc4b73c57f6c8bedd652d173fa2
+  (label pk_extent)
+  (export)
+  (contract
+    (in (fd u32) (low u32) (high u32) (n u32))
+    (out bool)
+    (require (le n (u32 1048576)))
+    (ensure true))
+  (body
+    (use io_stat @fdc0f635b7d28e170853aee9c9f48c63)
+    (let stat (call io_stat fd)
+    (let limit (sub (u32 4294967295) low)
+    (let carry (gt n limit)
+      (and
+        (field stat valid)
+      (and
+        (le high (u32 2147483647))
+        (let end_hi (if carry (add high (u32 1)) high)
+        (let end_lo (if carry (sub (sub n limit) (u32 1)) (add low n))
+          (or
+            (gt (field stat size_hi) end_hi)
+            (and (eq (field stat size_hi) end_hi) (le end_lo (field stat size_lo)))))))))))))
+
+(fn @72fc1a214362966089c04d5a0296665b
+  (label pk_load)
+  (export)
+  (contract
+    (in (dir u32) (key (array u8 8192)) (n u32))
+    (out (pair (array u8 1048576) u32))
+    (require true)
+    (ensure (or (eq (second result) (u32 4294967295)) (le (second result) (u32 1048576)))))
+  (body
+    (use obj_valid @0ac083edd5ad72c64a156d508b5ee744)
+    (use pk_failed @1c81a9d923b08f79cfd457d17f54fc56)
+    (use obj_regular @1293cfafeb771657b6e0b0b57938c934)
+    (use pk_search @c920d04de988949d9586c282047c9fbe)
+    (use obj_prefix @6039bf571f058a3f23b01b488032fc89)
+    (use io_close @83e2a299af2cb9c3ea00f0f1c56d6e02)
+    (if (not (call obj_valid key n))
+      (call pk_failed)
+      (let idx
+        (call obj_regular dir
+          (bytes 8192 ".pack-index"))
+        (if (eq idx (u32 4294967295))
+          (call pk_failed)
+          (let value (call pk_search dir idx (call obj_prefix key n))
+            (if (call io_close idx) value (call pk_failed))))))))
+
+(fn @97bc029be9ab045efd1f3b0956aa8cfc
+  (label pk_step)
+  (export)
+  (contract
+    (in (fd u32) (row (array u8 8192)) (depth u8) (prior (pair (array u8 1048576) u32)))
+    (out (pair (array u8 1048576) u32))
+    (require true)
+    (ensure true))
+  (body
+    (use ac_size @7427fb4637827b1d2f5e5a8a644ccfdf)
+    (use ac_len @e70ce6b80ebeb7bf542834e26edf0732)
+    (use px_get @cfb8dbbdcf9565c352423a2a1a152d01)
+    (use pk_failed @1c81a9d923b08f79cfd457d17f54fc56)
+    (use pk_slice @3d11d92b84d9415ced23295e2f825d47)
+    (use pd_decode @e589a6f5bfdb2633c8377b321e106bef)
+    (use obj_key_text @f50c1b74b4695d942a65ef65cabd43f9)
+    (use store_large_key_for @a95cb8718890930252ccf1886a847893)
+    (use ac_eq @7f9b626c092baf6eb191e48bd42d95ba)
+    (let size (call ac_size row (call ac_len row))
+    (let stored (call px_get row (u32 76))
+      (if (or (not (eq (at row (u32 75)) depth)) (or (gt size (u32 1048576)) (gt stored size)))
+        (call pk_failed)
+        (let raw (call pk_slice fd row stored)
+          (if (not (eq (second raw) stored))
+            (call pk_failed)
+            (let value
+              (if (eq depth 0)
+                raw
+                (call pd_decode (first prior) (second prior) (first raw) stored size))
+              (if
+                (and
+                  (eq (second value) size)
+                  (let actual
+                    (call obj_key_text (call store_large_key_for (first value) (u32 0) size))
+                    (call ac_eq (first actual) row (u32 75))))
+                value
+                (call pk_failed))))))))))
+
+(fn @c920d04de988949d9586c282047c9fbe
+  (label pk_search)
+  (export)
+  (contract
+    (in (dir u32) (idx u32) (key (array u8 8192)))
+    (out (pair (array u8 1048576) u32))
+    (require true)
+    (ensure true))
+  (body
+    (use px_count @c76196ada7e503a949bbf2536cdf10fb)
+    (use pk_failed @1c81a9d923b08f79cfd457d17f54fc56)
+    (use px_find @ec5d28a92dd147fe1d1f9ba1fff09c34)
+    (use ac_eq @7f9b626c092baf6eb191e48bd42d95ba)
+    (use obj_regular @1293cfafeb771657b6e0b0b57938c934)
+    (use pk_chain @eec26d5730583fc1276c33962b1f9d5c)
+    (use io_close @83e2a299af2cb9c3ea00f0f1c56d6e02)
+    (let count (call px_count idx)
+      (if (or (eq count (u32 0)) (gt count (u32 16777216)))
+        (call pk_failed)
+        (let row (call px_find idx count key)
+          (if (not (call ac_eq key row (u32 75)))
+            (call pk_failed)
+            (let fd
+              (call obj_regular dir
+                (bytes 8192 ".pack-data"))
+              (if (eq fd (u32 4294967295))
+                (call pk_failed)
+                (let decoded (call pk_chain idx fd count row)
+                  (if (call io_close fd) decoded (call pk_failed)))))))))))
+
+(fn @eec26d5730583fc1276c33962b1f9d5c
+  (label pk_chain)
+  (export)
+  (contract
+    (in (idx u32) (fd u32) (count u32) (row (array u8 8192)))
+    (out (pair (array u8 1048576) u32))
+    (require true)
+    (ensure true))
+  (body
+    (use pk_failed @1c81a9d923b08f79cfd457d17f54fc56)
+    (use px_read @ef59f628aec6b3c11d913bfaefffc80f)
+    (use px_get @cfb8dbbdcf9565c352423a2a1a152d01)
+    (use pk_step @97bc029be9ab045efd1f3b0956aa8cfc)
+    (let depth (at row (u32 75))
+      (if (gt depth 2)
+        (call pk_failed)
+        (let prior (if (eq depth 0) row (call px_read idx count (call px_get row (u32 80))))
+        (let base (if (eq depth 2) (call px_read idx count (call px_get prior (u32 80))) prior)
+          (loop
+            (s (pair (fill u8 1048576 0) (u32 0)))
+            (i (range (add depth 1)))
+            (let item (if (eq i depth) row (if (eq i 0) base prior))
+            (let found (call pk_step fd item i s)
+              (if (le (second found) (u32 1048576)) (next found) (stop found))))
+            (finish s))))))))

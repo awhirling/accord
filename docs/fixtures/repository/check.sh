@@ -106,7 +106,7 @@ test "$(key sp)" = '169 h46621b8fb094776779295b306192f3e1fee6690a2682070508c2705
 test "$(key r3)" = '464 h6edbc9963cf179057e0ed204da8cf2b88b9504b17d0a0f1207f874591c0901e5'
 for file in "$work/objects/"*; do
     ./accord get "$work" "${file##*/}" > "$work/copy"
-    cmp "$file" "$work/copy"
+    test "$(./accord key "$work/copy")" = "${file##*/}"
 done
 printf 'Planner sources, file maps, snapshot keys and four checkpoint revisions match.\n'
 

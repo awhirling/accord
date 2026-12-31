@@ -81,7 +81,7 @@ for i in 1 2 3 4 5 6 7 8; do
 done
 for pid in $pids; do wait "$pid"; done
 for result in "$tmp"/result*; do test "$(cat "$result")" = "$target"; done
-test "$(find "$race/objects" -type f | wc -l)" -eq 1
+test "$(find "$race/objects" -type f ! -name ".base-*" | wc -l)" -eq 1
 ln "$race/objects/$target" "$tmp/pinned"
 test "$(./accord put "$race" store.apace)" = "$target"
 test "$tmp/pinned" -ef "$race/objects/$target"
@@ -148,6 +148,7 @@ sh tests/comparison.sh
 sh tests/bytes.sh
 sh tests/history.sh
 sh tests/inventory.sh
+sh tests/storage.sh .build/accord
 
 tools=$(tools/installed.sh)
 tools/compile.sh "$tools" --source > "$tmp/all.apace"

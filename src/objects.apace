@@ -7,19 +7,43 @@
     (require (le n (len data)))
     (ensure true))
   (body
+    (use obj_publish_large @54c3c9ff39f6a79237886f9dc75e9987)
+    (use obj_in_pack @68fd0a8391ec230161f11f485b49e6c8)
     (use obj_stage @830ff7fa020fb3cd97159a8f46185ca2)
     (use obj_link @27ba1c0d2b9641021a916b8cac1d6f1b)
     (use io_write @d6e8d024efe18688765e0d8fb2bbbfc2)
     (use obj_cleanup @328407e180db73a1c593ba9ea7452c66)
     (use obj_duplicate_small @3852f6ae3c73fc354241e9e9906ca5bc)
-    (let stage (call obj_stage dir)
-    (let fd (second stage)
-      (if (eq fd (u32 4294967295))
-        false
-        (let linked (call obj_link dir (first stage) key fd (call io_write fd data n))
-          (call obj_cleanup dir
-            (first stage)
-            (or (eq linked 1) (and (eq linked 2) (call obj_duplicate_small dir key data n))))))))))
+    (use pk_load @72fc1a214362966089c04d5a0296665b)
+    (use ac_len @e70ce6b80ebeb7bf542834e26edf0732)
+    (use obj_equal @4822ca10a412c465e25388a2646aeb88)
+    (use obj_narrow @3922a6c8295302f21a14753b3053c15b)
+    (if (le (u32 256) n)
+      (call obj_publish_large dir key
+        (loop
+          (buf (fill u8 1048576 0))
+          (i (range n))
+          (next (put buf i (at data i)))
+          (finish buf))
+        n)
+      (let packed (call obj_in_pack dir key)
+        (if (eq packed 0)
+          (let stage (call obj_stage dir)
+          (let fd (second stage)
+            (if (eq fd (u32 4294967295))
+              false
+              (let linked (call obj_link dir (first stage) key fd (call io_write fd data n))
+                (call obj_cleanup dir
+                  (first stage)
+                  (or
+                    (eq linked 1)
+                    (and (eq linked 2) (call obj_duplicate_small dir key data n))))))))
+          (and
+            (eq packed 1)
+            (let prior (call pk_load dir key (call ac_len key))
+              (and
+                (eq (second prior) n)
+                (call obj_equal data (first (call obj_narrow (first prior) n)) n)))))))))
 
 (fn @0ac083edd5ad72c64a156d508b5ee744
   (label obj_valid)
@@ -186,12 +210,19 @@
     (use io_chmod @03d3c67bd6e41a31054c05aaa6f7e742)
     (use io_sync @4e2b1f59fb27d63b438815066561f1e4)
     (use io_close @83e2a299af2cb9c3ea00f0f1c56d6e02)
+    (use io_lock @8ff928813a189f8e285a1528c37fe063)
     (use io_move @b36c58e9ee313ecafe07c0304edbf784)
     (use io_errno @7a0a4d818283f54694ab29a233c6ae1e)
     (let sealed (and written (and (call io_chmod fd (u32 256)) (call io_sync fd)))
     (let closed (call io_close fd)
       (if (and sealed closed)
-        (if (call io_move dir stage dir key (u32 0)) 1 (if (eq (call io_errno) (u32 17)) 2 0))
+        (if (call io_lock dir (u32 1))
+          (let code
+            (if (call io_move dir stage dir key (u32 0))
+              1
+            (if (eq (call io_errno) (u32 17)) 2 0))
+            (if (call io_lock dir (u32 8)) code 0))
+          0)
         0)))))
 
 (fn @328407e180db73a1c593ba9ea7452c66
@@ -327,19 +358,20 @@
     (require (le n (len data)))
     (ensure true))
   (body
-    (use obj_stage @830ff7fa020fb3cd97159a8f46185ca2)
-    (use obj_link @27ba1c0d2b9641021a916b8cac1d6f1b)
-    (use obj_send_large @1e49fd1d181456e422ff38dc1ac06f2e)
-    (use obj_cleanup @328407e180db73a1c593ba9ea7452c66)
+    (use obj_in_pack @68fd0a8391ec230161f11f485b49e6c8)
+    (use io_lookup @7acc1da08a0e94b417cc75db90458c14)
+    (use ad_same @7f2ce6734aaa8fc567fa94527bf25eee)
+    (use ad_load @04c410029f48ce8b040187cd35f88f5d)
+    (use ac_len @e70ce6b80ebeb7bf542834e26edf0732)
+    (use io_errno @7a0a4d818283f54694ab29a233c6ae1e)
+    (use ad_publish @39cd50c518b8766898f721b134f6f98d)
     (use obj_duplicate_large @e953d42e9009d8bf731e22b6eda36183)
-    (let stage (call obj_stage dir)
-    (let fd (second stage)
-      (if (eq fd (u32 4294967295))
-        false
-        (let linked (call obj_link dir (first stage) key fd (call obj_send_large fd data n))
-          (call obj_cleanup dir
-            (first stage)
-            (or (eq linked 1) (and (eq linked 2) (call obj_duplicate_large dir key data n))))))))))
+    (let packed (call obj_in_pack dir key)
+      (if (eq packed 0)
+        (if (field (call io_lookup dir key) valid)
+          (call ad_same data n (call ad_load dir key (call ac_len key)))
+          (and (eq (call io_errno) (u32 2)) (call ad_publish dir key data n)))
+        (and (eq packed 1) (call obj_duplicate_large dir key data n))))))
 
 (fn @6039bf571f058a3f23b01b488032fc89
   (label obj_prefix)
@@ -391,6 +423,25 @@
                 (stop false))))))
             (finish false))
           (and (call io_close fd) equal))))))
+
+(fn @68fd0a8391ec230161f11f485b49e6c8
+  (label obj_in_pack)
+  (export)
+  (contract (in (dir u32) (key (array u8 8192))) (out u8) (require true) (ensure true))
+  (body
+    (use obj_regular @1293cfafeb771657b6e0b0b57938c934)
+    (use io_errno @7a0a4d818283f54694ab29a233c6ae1e)
+    (use px_count @c76196ada7e503a949bbf2536cdf10fb)
+    (use px_find @ec5d28a92dd147fe1d1f9ba1fff09c34)
+    (use io_close @83e2a299af2cb9c3ea00f0f1c56d6e02)
+    (let fd
+      (call obj_regular dir
+        (bytes 8192 ".pack-index"))
+      (if (eq fd (u32 4294967295))
+        (if (eq (call io_errno) (u32 2)) 0 2)
+        (let count (call px_count fd)
+        (let row (call px_find fd count key)
+          (if (and (call io_close fd) (le count (u32 16777216))) (if (eq (at row 0) 0) 0 1) 2)))))))
 
 (fn @6a77cf888001fe54eb466156172efc07
   (label obj_capture)
@@ -514,19 +565,30 @@
     (ensure true))
   (body
     (use obj_valid @0ac083edd5ad72c64a156d508b5ee744)
+    (use ac_size @7427fb4637827b1d2f5e5a8a644ccfdf)
     (use obj_small_file @199e198c89623cd6cb25f5d6eaa70fa3)
     (use obj_prefix @6039bf571f058a3f23b01b488032fc89)
     (use obj_key @f4c6803b5f5e86c17905eb57a8648391)
     (use obj_equal @4822ca10a412c465e25388a2646aeb88)
-    (if (not (call obj_valid key n))
-      (pair (fill u8 8192 0) (u32 4294967295))
-      (let captured (call obj_small_file dir (call obj_prefix key n))
-        (if (gt (second captured) (u32 8192))
-          (pair (fill u8 8192 0) (u32 4294967295))
-          (let actual (call obj_key (first captured) (second captured))
-            (if (and (eq n (second actual)) (call obj_equal key (first actual) n))
-              captured
-              (pair (fill u8 8192 0) (u32 4294967295)))))))))
+    (use short_obj_load_large @3fb744e8c0fe4b16a2453c095e675d42)
+    (use obj_load_large @9230684c6b469b6b3cf0422f3bbcf658)
+    (use obj_narrow @3922a6c8295302f21a14753b3053c15b)
+    (let invalid (pair (fill u8 8192 0) (u32 4294967295))
+      (if (not (call obj_valid key n))
+        invalid
+        (let size (call ac_size key n)
+          (if (gt size (u32 8192))
+            invalid
+            (let captured (call obj_small_file dir (call obj_prefix key n))
+              (if (eq (second captured) size)
+                (let actual (call obj_key (first captured) size)
+                  (if (and (eq n (second actual)) (call obj_equal key (first actual) n))
+                    captured invalid))
+                (let block (call short_obj_load_large dir key n)
+                  (if (eq (second block) size)
+                    block
+                    (let payload (call obj_load_large dir key n)
+                      (call obj_narrow (first payload) (second payload)))))))))))))
 
 (fn @7d289ebb86e4509a78126832de058fe7
   (label obj_publish)
@@ -542,14 +604,32 @@
     (use obj_send @92660215cc67bcd611a61a3342fbcb0b)
     (use obj_cleanup @328407e180db73a1c593ba9ea7452c66)
     (use obj_duplicate @62825c88987b9bfae147a4581af59edd)
-    (let stage (call obj_stage dir)
-    (let fd (second stage)
-      (if (eq fd (u32 4294967295))
-        false
-        (let linked (call obj_link dir (first stage) key fd (call obj_send fd data n))
-          (call obj_cleanup dir
-            (first stage)
-            (or (eq linked 1) (and (eq linked 2) (call obj_duplicate dir key data n))))))))))
+    (use obj_publish_small @0a7fe225786797bfd8ad44937e89898d)
+    (use obj_publish_large @54c3c9ff39f6a79237886f9dc75e9987)
+    (if (gt n (u32 1048576))
+      (let stage (call obj_stage dir)
+      (let fd (second stage)
+        (if (eq fd (u32 4294967295))
+          false
+          (let linked (call obj_link dir (first stage) key fd (call obj_send fd data n))
+            (call obj_cleanup dir
+              (first stage)
+              (or (eq linked 1) (and (eq linked 2) (call obj_duplicate dir key data n))))))))
+    (if (le n (u32 8192))
+      (call obj_publish_small dir key
+        (loop
+          (block (fill u8 8192 0))
+          (i (range n))
+          (next (put block i (at data i)))
+          (finish block))
+        n)
+      (call obj_publish_large dir key
+        (loop
+          (block (fill u8 1048576 0))
+          (i (range n))
+          (next (put block i (at data i)))
+          (finish block))
+        n)))))
 
 (fn @7f83fb189d5dab292b26d3b4dbdd0840
   (label obj_from_large)
@@ -665,20 +745,6 @@
               (or (eq dest (u32 4294967295)) (call obj_send_large dest (first payload) size))))
           (and (le size (u32 16777216)) (call obj_read dir key n dest))))))))
 
-(fn @8ee9d865ba4698ff6ec766e76dd29c31
-  (label obj_check_large)
-  (export)
-  (contract
-    (in (data (array u8 1048576)) (used u32) (key (array u8 8192)) (n u32))
-    (out bool)
-    (require (and (le used (len data)) (le n (u32 74))))
-    (ensure true))
-  (body
-    (use obj_key_large @1ad139868d0e1a38b29ad2f693f613db)
-    (use obj_equal @4822ca10a412c465e25388a2646aeb88)
-    (let actual (call obj_key_large data used)
-      (and (eq n (second actual)) (call obj_equal key (first actual) n)))))
-
 (fn @9230684c6b469b6b3cf0422f3bbcf658
   (label obj_load_large)
   (export)
@@ -689,25 +755,18 @@
     (ensure true))
   (body
     (use obj_valid @0ac083edd5ad72c64a156d508b5ee744)
-    (use obj_regular @1293cfafeb771657b6e0b0b57938c934)
+    (use pk_failed @1c81a9d923b08f79cfd457d17f54fc56)
     (use obj_prefix @6039bf571f058a3f23b01b488032fc89)
-    (use obj_read_payload @c9b89df5510252600dd216ba42c6272d)
-    (use io_close @83e2a299af2cb9c3ea00f0f1c56d6e02)
-    (use obj_check_large @8ee9d865ba4698ff6ec766e76dd29c31)
+    (use io_lookup @7acc1da08a0e94b417cc75db90458c14)
+    (use ad_load @04c410029f48ce8b040187cd35f88f5d)
+    (use io_errno @7a0a4d818283f54694ab29a233c6ae1e)
+    (use pk_load @72fc1a214362966089c04d5a0296665b)
     (if (not (call obj_valid key n))
-      (pair (fill u8 1048576 0) (u32 4294967295))
-      (let fd (call obj_regular dir (call obj_prefix key n))
-        (if (eq fd (u32 4294967295))
-          (pair (fill u8 1048576 0) (u32 4294967295))
-          (let data (call obj_read_payload fd (u32 1048576))
-            (if
-              (and
-                (call io_close fd)
-              (and
-                (le (second data) (u32 1048576))
-                (call obj_check_large (first data) (second data) key n)))
-              data
-              (pair (fill u8 1048576 0) (u32 4294967295)))))))))
+      (call pk_failed)
+      (let name (call obj_prefix key n)
+        (if (field (call io_lookup dir name) valid)
+          (call ad_load dir name n)
+        (if (eq (call io_errno) (u32 2)) (call pk_load dir name n) (call pk_failed)))))))
 
 (fn @92660215cc67bcd611a61a3342fbcb0b
   (label obj_send)
@@ -863,32 +922,16 @@
     (require (le n (len data)))
     (ensure true))
   (body
-    (use obj_regular @1293cfafeb771657b6e0b0b57938c934)
-    (use io_read @d0ba587be94f1bb5f90afd343b944b87)
-    (use io_close @83e2a299af2cb9c3ea00f0f1c56d6e02)
-    (let fd (call obj_regular dir key)
-      (if (eq fd (u32 4294967295))
-        false
-        (let equal
-          (loop
-            (offset (u32 0))
-            (i (range (add n (u32 1))))
-            (let chunk (call io_read fd (u32 8192))
-            (let count (second chunk)
-              (if (eq count (u32 0))
-                (stop (eq offset n))
-              (if (gt count (sub n offset))
-                (stop false)
-              (if
-                (loop
-                  (ok true)
-                  (j (range count))
-                  (if (eq (at (first chunk) j) (at data (add offset j))) (next ok) (stop false))
-                  (finish ok))
-                (next (add offset count))
-                (stop false))))))
-            (finish false))
-          (and (call io_close fd) equal))))))
+    (use pk_load @72fc1a214362966089c04d5a0296665b)
+    (use ac_len @e70ce6b80ebeb7bf542834e26edf0732)
+    (let prior (call pk_load dir key (call ac_len key))
+      (and
+        (eq (second prior) n)
+        (loop
+          (matches true)
+          (i (range n))
+          (if (eq (at data i) (at (first prior) i)) (next matches) (stop false))
+          (finish matches))))))
 
 (fn @ef89f9fceb9ea0c8288a0ed9c19949c0
   (label obj_finish)

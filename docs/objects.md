@@ -12,7 +12,7 @@ The [repository format](repository.md#object-keys) allows a 32-bit byte count. T
 
 ## Who handles each step
 
-The [Apace CLI](../src/cli.apace) handles arguments and dispatches all four object commands within the same process. [Object storage](../src/objects.apace) reads the input, checks its size and uses [store.apace](../store.apace) to compute or verify the key.
+The [Apace CLI](../src/cli.apace) handles arguments and dispatches the object commands within the same process. [Object storage](../src/objects.apace) reads the input, checks its size and uses [store.apace](../store.apace) to compute or verify the key.
 
 | Command | What Accord checks |
 |---|---|
@@ -20,21 +20,48 @@ The [Apace CLI](../src/cli.apace) handles arguments and dispatches all four obje
 | `put` | Capture and key the input, publish it and return the key. |
 | `get` | Validate the requested key and verify all the stored bytes before sending them to stdout. |
 | `verify` | Perform the same checks as `get` and return the key. |
+| `usage` | Report object counts and file lengths, including the data and index of a pack. |
+| `compact` | Build an independent copy and verify its objects and published histories before publication. |
 
 The [build](../tools/store.sh) specializes the same Apace definitions for smaller buffers so that a short record can be checked without filling a 16 MiB buffer. Only the object bytes enter the digest. The buffer size and the command that selected the bytes have no effect on the result.
 
+## Automatic differences
+
+For writes from 256 bytes through 1 MiB, the [writer](../src/online.apace) looks for a similar whole object. It groups recent candidates by content and size. Checkpoint events can use a base only from the same project. The hidden `.base-*` files are disposable hints. A missing, stale or invalid hint can cost space without changing the bytes read back. Smaller objects and objects larger than 1 MiB are stored whole on ordinary writes.
+
+A whole file has exactly the length in its key, even when its contents resemble an encoded object. A shorter file must contain `ACCORDD1`, a one-byte base key length, the complete base key padded to 74 bytes with zeros and a [copy and insert stream](../src/pack-delta.apace). The writer checks the result before publication and requires a net saving of at least 16 bytes. The reader accepts only a complete, verified whole base. It verifies the reconstructed length and key before returning any bytes.
+
+Each instruction starts with a byte. Bit 7 selects copy from the base when set or literal insertion when clear. The low seven bits give the length. Zero introduces a three-byte little-endian length of at least 128. A copy then gives a three-byte little-endian base offset. An insertion gives exactly that many literal bytes. Each operation must fit both its input and the remaining output. The stream must end exactly when the requested output is complete.
+
 ## Publication
 
-Use a trusted local store directory with ordinary filesystem semantics for private files, hard links and directory synchronization. Accord opens `objects` relative to that directory and requires it to belong to the current user with no group or other access. Its final object names are full keys. Hidden staging names cannot pass key validation.
+Use a trusted local store directory with ordinary filesystem semantics for private files, hard links and directory synchronization. Accord opens `objects` relative to that directory and requires it to belong to the current user with no group or other access. Loose objects have full keys as their names. Hidden staging names cannot pass key validation.
 
 1. Capture input once. Compute its key from that buffer and keep it for publication. A caller importing changing files must supply a consistent view of the intended contents.
-2. Create a private staging file exclusively in the object directory. Write the full buffer, make the file read-only, synchronize it and close it.
-3. Create the final name with a hard link. This operation cannot replace an existing entry. If another writer won, open that entry without following links, require a regular file and compare its full length and bytes against the keyed buffer. Equality verifies the existing bytes. On disagreement, fail and leave the existing entry untouched.
+2. Create a private staging file exclusively in the object directory. Write the selected encoding, make the file read-only, synchronize it and close it.
+3. Create the final name with a hard link. This operation cannot replace an existing entry. If another writer won, open that entry without following links, require a regular file and compare its decoded length and bytes against the keyed buffer. Equality verifies the existing bytes. On disagreement, fail and leave the existing entry untouched.
 4. Remove the staging name and synchronize the directory before returning the key. A failed final sync or lost reply may leave a complete object visible. Retrying with identical bytes is safe.
 
-A killed writer can leave a staging file. Accord ignores those names. A read opens the requested object once and verifies the same buffer it will return. Damage blocks that read. A write never repairs damaged bytes in place. Read-only modes help prevent accidental edits, but the local account controls the store and can remove its files. Keep independent backups.
+A killed writer can leave a staging file. Accord ignores those names. A read verifies the buffer it will return. Damage blocks that read. A write never repairs damaged bytes in place. Read-only modes help prevent accidental edits, but the local account controls the store and can remove its files. Keep independent backups.
 
 Publication here covers one object. The [checkpoint catalog](checkpoints.md#storage-and-recovery) publishes the head and receipt together after synchronizing the required objects. Include the hidden checkpoint directories when copying the store.
+
+## Packed copies
+
+`accord compact STORE DEST` requires a new destination outside the source tree. The [builder](../src/compact.apace) locks the source object directory while taking an inventory and copying the published catalogs. Checkpoint publication and individual object links use the same lock. Writers can continue after capture. A later write belongs to the source alone. For an exact cutover, stop writers before capture and confirm the copied heads before switching paths.
+
+Accord includes every object, even without a published reference. Objects above 1 MiB stay loose. The [writer](../src/pack-write.apace) considers recent objects before older ones. A packed record can be a whole object or a delta against another entry in the same pack. At most two delta steps are allowed, each saving at least 16 bytes. A lookup reconstructs at most three objects of up to 1 MiB each. The [reader](../src/pack-read.apace) verifies every intermediate key and length. The [build](../tools/short.awk) specializes the same readers for small records.
+
+The private destination contains two immutable files under `objects`.
+
+* `.pack-data` concatenates payloads without padding.
+* `.pack-index` starts with `ACCORDIX`, then the version (1) and entry count as little-endian 32-bit integers. [Entries](../src/pack-index.apace) sort by raw digest and then numeric logical length. Each contains 32 digest bytes followed by six little-endian 32-bit fields giving the decoded size, stored size, one-based base ordinal (zero for a whole object), depth and the low and high halves of the data offset.
+
+Accord reads every resulting object, checks the index and data coverage, and runs a full replay of every project before exclusively renaming the staged directory. Failed writes cannot replace an existing destination. An interruption can leave a private `.accord-pack-new-*` directory or a complete published copy. Check the destination before retrying. The source is never pruned. New writes alongside a pack use normal automatic differences. A later compaction can combine both layers into a fresh copy.
+
+The inventory holds at most 16,777,216 objects and requires memory proportional to their count. Compaction also uses the project inventory limit of 1,024 projects. Keep enough free space for both copies. A damaged base can affect more than one object, so retain independent backups.
+
+`accord usage STORE` reads file sizes and index metadata. Its JSON counts loose and packed entries by encoding. `logical_bytes` sums original object lengths. `stored_bytes` sums `loose_bytes`, `pack_bytes` and `index_bytes`. It excludes hints, catalogs, staging files and filesystem allocation overhead. Verify payloads separately with `verify`, `verify-snapshot` or `verify-history --full`.
 
 ## Checks
 

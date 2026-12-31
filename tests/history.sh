@@ -136,7 +136,8 @@ test "$(./accord resolve "$db" "$project" "$(head_key)")" = "$type"
 catalog=$db/objects/.checkpoints-$project/catalog
 saved=$(head_key)
 cp "$catalog" "$tmp/good"
-bad=$(sed "s/(restore $first)/(edit)/" "$db/objects/$saved" | ./accord put "$db")
+./accord get "$db" "$saved" > "$tmp/saved"
+bad=$(sed "s/(restore $first)/(edit)/" "$tmp/saved" | ./accord put "$db")
 test "$bad" != "$saved"
 tail -n +2 "$catalog" | sed "s/$saved/$bad/" > "$tmp/rows"
 { ./accord key "$tmp/rows"; cat "$tmp/rows"; } > "$tmp/bad"

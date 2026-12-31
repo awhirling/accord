@@ -1,0 +1,547 @@
+(fn @0db12daeef8b20b5d496b8c9fa56f712
+  (label po_reserve)
+  (export)
+  (contract (in (s (array u8 8192)) (count u32)) (out bool) (require true) (ensure true))
+  (body
+    (use io_resize @f6900121f5f413f954c1c606a3b8f4d1)
+    (use io_poke_with @e60f0102f953d3fb68e55c360c51bbc2)
+    (and
+      (le count (u32 16777216))
+    (and
+      (call io_resize (u32 11) (add (shr count (u32 7)) (u32 1)))
+      (call io_poke_with (u32 11) (u32 0) (u32 0) count s)))))
+
+(fn @18b37205d8359e6fdc8652a629ac2eae
+  (label po_collect_mode)
+  (export)
+  (contract (in (dir u32) (allow_packed bool)) (out u32) (require true) (ensure true))
+  (body
+    (use io_open @8f8cc1f0a53e920baad2d8ed8a5d9f34)
+    (use io_names @e326b3efe3f19dd9af409e0009c29f10)
+    (use io_close @83e2a299af2cb9c3ea00f0f1c56d6e02)
+    (use po_scan @d3d72a30ca18cb9dd7aab4a6538305e5)
+    (use io_end @8573c47d0ccdcad9ef6314b820c4709e)
+    (use po_order @96ae362ac205d44fe611c165697fe5a9)
+    (use po_relocate @bc5752cf6d8dd125fe426c00fef31aa0)
+    (use po_merge_store @ce87b85fb051d0eb49ae1dc0c292cb3c)
+    (use hist_error @bacf911022115296e85a4b6a3f72b99d)
+    (let fail (u32 4294967295)
+    (let stream (call io_open dir (bytes 8192 ".") (u32 1))
+      (if (eq stream fail)
+        fail
+      (if (not (call io_names stream))
+        (let closed (call io_close stream) fail)
+        (let scan (call po_scan dir)
+        (let count (first scan)
+          (if (and (call io_end) (le count (u32 16777216)))
+            (let scratch (fill u8 8192 0)
+              (if (and (call po_order scratch count false) (call po_relocate scratch count))
+                (if (or allow_packed (not (second scan)))
+                  count
+                  (let total (call po_merge_store dir count)
+                    (if (eq total fail)
+                      (let reported
+                        (call hist_error
+                          (bytes 8192 "invalid object pack"))
+                        fail)
+                      total)))
+                fail))
+            fail)))))))))
+
+(fn @400b6eff929b1b974467ad99d1a882cb
+  (label po_at)
+  (export)
+  (contract (in (i u32)) (out u32) (require true) (ensure true))
+  (body
+    (use io_peek_with @3459cdd13283927124eea1ef51ed8293)
+    (use po_read @8c3a5c6b9e0bb60ae8e41f2f01d8d5d9)
+    (let s (fill u8 8192 0)
+    (let count (call io_peek_with (u32 11) (u32 0) (u32 0) s)
+      (if (and (le count (u32 16777216)) (gt count i)) (call po_read s i) (u32 4294967295))))))
+
+(fn @4dda4cba9fe4199d877acb7ba4014313
+  (label po_collect)
+  (export)
+  (contract (in (dir u32)) (out u32) (require true) (ensure true))
+  (body
+    (use po_collect_mode @18b37205d8359e6fdc8652a629ac2eae)
+    (call po_collect_mode dir false)))
+
+(fn @530fbb62971f21846a689470e38eb8e6
+  (label po_coverage)
+  (export)
+  (contract
+    (in (s (array u8 8192)) (count u32) (data u32))
+    (out bool)
+    (require true)
+    (ensure true))
+  (body
+    (use io_stat @fdc0f635b7d28e170853aee9c9f48c63)
+    (use po_read @8c3a5c6b9e0bb60ae8e41f2f01d8d5d9)
+    (use io_peek_with @3459cdd13283927124eea1ef51ed8293)
+    (let info (call io_stat data)
+      (and
+        (field info valid)
+        (loop
+          (cursor (pair (u32 0) (u32 0)))
+          (i (range count))
+          (let index (call po_read s i)
+          (let low (call io_peek_with (u32 10) index (u32 26) s)
+          (let high (call io_peek_with (u32 10) index (u32 27) s)
+          (let stored (call io_peek_with (u32 10) index (u32 30) s)
+            (if (not (and (eq (first cursor) low) (eq (second cursor) high)))
+              (stop false)
+              (let limit (sub (u32 4294967295) low)
+                (if (gt stored limit)
+                  (next (pair (sub (sub stored limit) (u32 1)) (add high (u32 1))))
+                  (next (pair (add low stored) high)))))))))
+          (finish
+            (and
+              (eq (first cursor) (field info size_lo))
+              (eq (second cursor) (field info size_hi)))))))))
+
+(fn @690ddb60be2c5c1e21c15614f76c62fb
+  (label po_sort)
+  (export)
+  (contract
+    (in (s (array u8 8192)) (count u32) (recent bool))
+    (out bool)
+    (require true)
+    (ensure true))
+  (body
+    (use po_sift @a43b3c84f0f96c5b8c5f9da94756e929)
+    (use po_read @8c3a5c6b9e0bb60ae8e41f2f01d8d5d9)
+    (use po_assign @bcf362ab8f21b9d6b62b4087afaecb4c)
+    (and
+      (let half (shr count (u32 1))
+        (loop
+          (ok true)
+          (i (range half))
+          (let root (sub (sub half i) (u32 1))
+            (if (call po_sift s root count (call po_read s root) recent) (next ok) (stop false)))
+          (finish ok)))
+      (loop
+        (ok true)
+        (i (range count))
+        (let last (sub (sub count i) (u32 1))
+          (if (eq last (u32 0))
+            (stop true)
+            (let item (call po_read s last)
+              (if
+                (and
+                  (call po_assign s last (call po_read s (u32 0)))
+                  (call po_sift s (u32 0) last item recent))
+                (next ok)
+                (stop false)))))
+        (finish ok)))))
+
+(fn @810bbd86ceb21003b4e4c1d5a1a6c992
+  (label po_recent)
+  (export)
+  (contract (in (count u32)) (out bool) (require true) (ensure true))
+  (body
+    (use po_order @96ae362ac205d44fe611c165697fe5a9)
+    (call po_order (fill u8 8192 0) count true)))
+
+(fn @82df5586f82f3aa122b5008e9e9449b8
+  (label po_before)
+  (export)
+  (contract
+    (in (s (array u8 8192)) (a u32) (b u32) (recent bool))
+    (out bool)
+    (require true)
+    (ensure true))
+  (body
+    (use io_peek_with @3459cdd13283927124eea1ef51ed8293)
+    (use po_earlier_offset @8a04ca17988bf7722ce38e4abf02a4ea)
+    (use px_less @6ea9bf73b2f2e86aa78988aea8bfa47f)
+    (use io_fetch @f707ce0f848a4dc1fd1fd0cc072a4aaa)
+    (if recent
+      (let kind_a (call io_peek_with (u32 10) a (u32 31) s)
+      (let kind_b (call io_peek_with (u32 10) b (u32 31) s)
+        (if (not (eq kind_a kind_b))
+          (gt kind_b kind_a)
+        (if (eq kind_a (u32 1))
+          (call po_earlier_offset s a b)
+          (loop
+            (matched true)
+            (i (range (u32 3)))
+            (let word (add (u32 26) i)
+            (let mask (if (eq i (u32 0)) (u32 2147483648) (u32 0))
+            (let left (bxor (call io_peek_with (u32 10) a word s) mask)
+            (let right (bxor (call io_peek_with (u32 10) b word s) mask)
+              (if (eq left right) (next matched) (stop (gt left right)))))))
+            (finish (gt b a)))))))
+      (let left (call io_peek_with (u32 10) a (u32 29) s)
+      (let right (call io_peek_with (u32 10) b (u32 29) s)
+        (if (eq left right)
+          (call px_less (first (call io_fetch (u32 10) a)) (first (call io_fetch (u32 10) b)))
+          (gt right left)))))))
+
+(fn @8a04ca17988bf7722ce38e4abf02a4ea
+  (label po_earlier_offset)
+  (export)
+  (contract (in (s (array u8 8192)) (a u32) (b u32)) (out bool) (require true) (ensure true))
+  (body
+    (use io_peek_with @3459cdd13283927124eea1ef51ed8293)
+    (loop
+      (matched true)
+      (i (range (u32 3)))
+      (let word (if (eq i (u32 0)) (u32 27) (if (eq i (u32 1)) (u32 26) (u32 30)))
+      (let left (call io_peek_with (u32 10) a word s)
+      (let right (call io_peek_with (u32 10) b word s)
+        (if (eq left right) (next matched) (stop (gt right left))))))
+      (finish (gt b a)))))
+
+(fn @8c3a5c6b9e0bb60ae8e41f2f01d8d5d9
+  (label po_read)
+  (export)
+  (contract (in (s (array u8 8192)) (i u32)) (out u32) (require true) (ensure true))
+  (body
+    (use io_peek_with @3459cdd13283927124eea1ef51ed8293)
+    (let offset (add i (u32 1))
+      (call io_peek_with (u32 11) (shr offset (u32 7)) (band offset (u32 127)) s))))
+
+(fn @96ae362ac205d44fe611c165697fe5a9
+  (label po_order)
+  (export)
+  (contract
+    (in (s (array u8 8192)) (count u32) (recent bool))
+    (out bool)
+    (require true)
+    (ensure true))
+  (body
+    (use po_reserve @0db12daeef8b20b5d496b8c9fa56f712)
+    (use po_assign @bcf362ab8f21b9d6b62b4087afaecb4c)
+    (use po_sort @690ddb60be2c5c1e21c15614f76c62fb)
+    (and
+      (call po_reserve s count)
+    (and
+      (loop
+        (ok true)
+        (i (range count))
+        (if (call po_assign s i i) (next ok) (stop false))
+        (finish ok))
+      (call po_sort s count recent)))))
+
+(fn @a43b3c84f0f96c5b8c5f9da94756e929
+  (label po_sift)
+  (export)
+  (contract
+    (in (s (array u8 8192)) (root u32) (count u32) (item u32) (recent bool))
+    (out bool)
+    (require true)
+    (ensure true))
+  (body
+    (use po_assign @bcf362ab8f21b9d6b62b4087afaecb4c)
+    (use po_read @8c3a5c6b9e0bb60ae8e41f2f01d8d5d9)
+    (use po_before @82df5586f82f3aa122b5008e9e9449b8)
+    (loop
+      (current root)
+      (i (range (u32 25)))
+      (let left (add (mul current (u32 2)) (u32 1))
+        (if (le count left)
+          (stop (call po_assign s current item))
+          (let right (add left (u32 1))
+          (let a (call po_read s left)
+          (let b (if (gt count right) (call po_read s right) a)
+          (let use_right (and (gt count right) (call po_before s a b recent))
+          (let larger (if use_right b a)
+            (if (not (call po_before s item larger recent))
+              (stop (call po_assign s current item))
+            (if (call po_assign s current larger) (next (if use_right right left)) (stop false))))))))))
+      (finish false))))
+
+(fn @b175c109475442d3463669dc0b7329b3
+  (label po_merge)
+  (export)
+  (contract
+    (in (idx u32) (data u32) (count u32) (loose u32))
+    (out bool)
+    (require true)
+    (ensure true))
+  (body
+    (use io_resize @f6900121f5f413f954c1c606a3b8f4d1)
+    (use po_reserve @0db12daeef8b20b5d496b8c9fa56f712)
+    (use px_read @ef59f628aec6b3c11d913bfaefffc80f)
+    (use px_less @6ea9bf73b2f2e86aa78988aea8bfa47f)
+    (use po_shift @e3602ae1d64049669ff6b7e6900ca793)
+    (use po_assign @bcf362ab8f21b9d6b62b4087afaecb4c)
+    (use io_store @ec79091db87b52ea169b3533b0661ec8)
+    (use po_packed_row @e5485a341d7d7a0f52a9ac42a2b95940)
+    (use po_sort @690ddb60be2c5c1e21c15614f76c62fb)
+    (use po_coverage @530fbb62971f21846a689470e38eb8e6)
+    (let s (fill u8 8192 0)
+      (and
+        (call io_resize (u32 10) (add count loose))
+      (and
+        (call po_reserve s count)
+      (and
+        (loop
+          (state (pair loose s))
+          (i (range count))
+          (let ordinal (sub count i)
+          (let row (call px_read idx count ordinal)
+            (if
+              (or
+                (eq (at row 0) 0)
+                (and (gt i (u32 0)) (not (call px_less row (second state)))))
+              (stop false)
+              (let left (call po_shift (first state) ordinal row)
+                (if (gt left (first state))
+                  (stop false)
+                  (let dst (add left (sub ordinal (u32 1)))
+                    (if
+                      (and
+                        (call po_assign s (sub ordinal (u32 1)) dst)
+                        (call io_store (u32 10) dst (call po_packed_row row)))
+                      (next (pair left row))
+                      (stop false))))))))
+          (finish true))
+      (and (call po_sort s count true) (call po_coverage s count data))))))))
+
+(fn @bc5752cf6d8dd125fe426c00fef31aa0
+  (label po_relocate)
+  (export)
+  (contract (in (s (array u8 8192)) (count u32)) (out bool) (require true) (ensure true))
+  (body
+    (use po_read @8c3a5c6b9e0bb60ae8e41f2f01d8d5d9)
+    (use po_cycle @be3aa151db524e0fef299ec40623a8d0)
+    (loop
+      (ok true)
+      (i (range count))
+      (if (or (eq (call po_read s i) i) (call po_cycle s i count)) (next ok) (stop false))
+      (finish ok))))
+
+(fn @bcf362ab8f21b9d6b62b4087afaecb4c
+  (label po_assign)
+  (export)
+  (contract
+    (in (s (array u8 8192)) (i u32) (value u32))
+    (out bool)
+    (require true)
+    (ensure true))
+  (body
+    (use io_poke_with @e60f0102f953d3fb68e55c360c51bbc2)
+    (let offset (add i (u32 1))
+      (call io_poke_with (u32 11) (shr offset (u32 7)) (band offset (u32 127)) value s))))
+
+(fn @be3aa151db524e0fef299ec40623a8d0
+  (label po_cycle)
+  (export)
+  (contract
+    (in (s (array u8 8192)) (start u32) (count u32))
+    (out bool)
+    (require true)
+    (ensure true))
+  (body
+    (use io_fetch @f707ce0f848a4dc1fd1fd0cc072a4aaa)
+    (use po_read @8c3a5c6b9e0bb60ae8e41f2f01d8d5d9)
+    (use po_assign @bcf362ab8f21b9d6b62b4087afaecb4c)
+    (use io_store @ec79091db87b52ea169b3533b0661ec8)
+    (let temp (call io_fetch (u32 10) start)
+      (and
+        (eq (second temp) (u32 512))
+        (loop
+          (dest start)
+          (step (range count))
+          (let source (call po_read s dest)
+            (if (not (and (gt count source) (call po_assign s dest dest)))
+              (stop false)
+            (if (eq source start)
+              (stop (call io_store (u32 10) dest (first temp)))
+              (let row (call io_fetch (u32 10) source)
+                (if (and (eq (second row) (u32 512)) (call io_store (u32 10) dest (first row)))
+                  (next source)
+                  (stop false))))))
+          (finish false))))))
+
+(fn @ce87b85fb051d0eb49ae1dc0c292cb3c
+  (label po_merge_store)
+  (export)
+  (contract (in (dir u32) (loose u32)) (out u32) (require true) (ensure true))
+  (body
+    (use obj_regular @1293cfafeb771657b6e0b0b57938c934)
+    (use px_count @c76196ada7e503a949bbf2536cdf10fb)
+    (use po_merge @b175c109475442d3463669dc0b7329b3)
+    (use io_close @83e2a299af2cb9c3ea00f0f1c56d6e02)
+    (let fail (u32 4294967295)
+    (let idx
+      (call obj_regular dir
+        (bytes 8192 ".pack-index"))
+      (if (eq idx fail)
+        fail
+        (let data
+          (call obj_regular dir
+            (bytes 8192 ".pack-data"))
+        (let result_count
+          (if (eq data fail)
+            fail
+            (let count (call px_count idx)
+            (let merged
+              (and
+                (le loose (u32 16777216))
+              (and (le count (sub (u32 16777216) loose)) (call po_merge idx data count loose)))
+              (if (and (call io_close data) merged) (add count loose) fail))))
+          (if (call io_close idx) result_count fail))))))))
+
+(fn @d3d72a30ca18cb9dd7aab4a6538305e5
+  (label po_scan)
+  (export)
+  (contract (in (dir u32)) (out (pair u32 bool)) (require true) (ensure true))
+  (body
+    (use io_next @e0584ffa803d5c7d53cfa508c58e43e3)
+    (use ac_matches @077ce591a3e161aa2a6b4d9f0048fb31)
+    (use hist_error @bacf911022115296e85a4b6a3f72b99d)
+    (use io_resize @f6900121f5f413f954c1c606a3b8f4d1)
+    (use po_add @dc55efc68b12bf4d802cc18bdca28934)
+    (let fail (pair (u32 4294967295) false)
+      (loop
+        (state (pair (pair (u32 0) false) (u32 0)))
+        (i (range (u32 4294967295)))
+        (let entry (call io_next)
+        (let name (first entry)
+        (let n (second entry)
+        (let count (first (first state))
+        (let packed (second (first state))
+        (let capacity (second state)
+          (if (eq n (u32 0))
+            (stop (first state))
+          (if (gt n (len name))
+            (stop fail)
+          (if (eq (at name 0) 46)
+            (if
+              (or
+                (call ac_matches name n
+                  (bytes 8192 ".pack-index"))
+                (call ac_matches name n
+                  (bytes 8192 ".pack-data")))
+              (next (pair (pair count true) capacity))
+              (next state))
+          (if (eq count (u32 16777216))
+            (let reported
+              (call hist_error
+                (bytes 8192 "too many objects"))
+              (stop fail))
+            (let space
+              (if (gt capacity count)
+                capacity
+              (if (eq count (u32 0)) (u32 32) (mul count (u32 2))))
+              (if
+                (and
+                  (or (eq space capacity) (call io_resize (u32 10) space))
+                  (call po_add dir count name n))
+                (next (pair (pair (add count (u32 1)) packed) space))
+                (stop fail)))))))))))))
+        (finish fail)))))
+
+(fn @dc55efc68b12bf4d802cc18bdca28934
+  (label po_add)
+  (export)
+  (contract
+    (in (dir u32) (index u32) (name (array u8 8192)) (n u32))
+    (out bool)
+    (require true)
+    (ensure true))
+  (body
+    (use ac_size @7427fb4637827b1d2f5e5a8a644ccfdf)
+    (use hist_error @bacf911022115296e85a4b6a3f72b99d)
+    (use io_lookup @7acc1da08a0e94b417cc75db90458c14)
+    (use px_put @9e0cef7b913c653d18f8ea5470ce7186)
+    (use po_prefix @f55c11c8ce6cc4ba54caae59543375ea)
+    (use io_store @ec79091db87b52ea169b3533b0661ec8)
+    (let size (call ac_size name n)
+      (if (gt size (u32 16777216))
+        (let reported
+          (call hist_error
+            (bytes 8192 "invalid object name"))
+          false)
+        (let info (call io_lookup dir name)
+          (if
+            (not
+              (and
+                (and (field info valid) (eq (band (field info mode) (u32 61440)) (u32 32768)))
+              (and (eq (field info size_hi) (u32 0)) (le (field info size_lo) (u32 16777216)))))
+            (let reported
+              (call hist_error
+                (bytes 8192 "invalid object file"))
+              false)
+            (let row (call px_put name (u32 100) size)
+            (let high (call px_put row (u32 104) (field info modified_hi))
+            (let low (call px_put high (u32 108) (field info modified_lo))
+            (let time (call px_put low (u32 112) (field info modified_ns))
+            (let key (call px_put time (u32 116) (call po_prefix name n size))
+              (call io_store (u32 10) index (call px_put key (u32 120) (field info size_lo))))))))))))))
+
+(fn @e3602ae1d64049669ff6b7e6900ca793
+  (label po_shift)
+  (export)
+  (contract
+    (in (loose u32) (ordinal u32) (row (array u8 8192)))
+    (out u32)
+    (require true)
+    (ensure true))
+  (body
+    (use io_fetch @f707ce0f848a4dc1fd1fd0cc072a4aaa)
+    (use px_get @cfb8dbbdcf9565c352423a2a1a152d01)
+    (use px_compare @9ea76920ca2b6cd33e5d434a203f3854)
+    (use io_store @ec79091db87b52ea169b3533b0661ec8)
+    (let fail (u32 4294967295)
+      (loop
+        (left loose)
+        (step (range loose))
+        (let i (sub left (u32 1))
+        (let current (call io_fetch (u32 10) i)
+          (if (not (eq (second current) (u32 512)))
+            (stop fail)
+            (let order
+              (if (gt (call px_get (first current) (u32 100)) (u32 1048576))
+                2
+                (call px_compare (first current) row))
+              (if (eq order 0)
+                (stop left)
+              (if (eq order 1)
+                (stop fail)
+              (if (call io_store (u32 10) (add i ordinal) (first current)) (next i) (stop fail))))))))
+        (finish left)))))
+
+(fn @e5485a341d7d7a0f52a9ac42a2b95940
+  (label po_packed_row)
+  (export)
+  (contract (in (row (array u8 8192))) (out (array u8 8192)) (require true) (ensure true))
+  (body
+    (use ac_len @e70ce6b80ebeb7bf542834e26edf0732)
+    (use ac_size @7427fb4637827b1d2f5e5a8a644ccfdf)
+    (use obj_prefix @6039bf571f058a3f23b01b488032fc89)
+    (use px_put @9e0cef7b913c653d18f8ea5470ce7186)
+    (use px_get @cfb8dbbdcf9565c352423a2a1a152d01)
+    (use po_prefix @f55c11c8ce6cc4ba54caae59543375ea)
+    (let n (call ac_len row)
+    (let size (call ac_size row n)
+    (let key (call obj_prefix row (u32 75))
+    (let sized (call px_put key (u32 100) size)
+    (let low (call px_put sized (u32 104) (call px_get row (u32 84)))
+    (let high (call px_put low (u32 108) (call px_get row (u32 88)))
+    (let prefix (call px_put high (u32 116) (call po_prefix row n size))
+    (let stored (call px_put prefix (u32 120) (call px_get row (u32 76)))
+      (call px_put stored (u32 124) (u32 1))))))))))))
+
+(fn @f55c11c8ce6cc4ba54caae59543375ea
+  (label po_prefix)
+  (export)
+  (contract
+    (in (name (array u8 8192)) (n u32) (size u32))
+    (out u32)
+    (require true)
+    (ensure true))
+  (body
+    (use ac_hex @5fd6c8efe6c0985c0bf3a4edf718958c)
+    (if (or (gt (u32 67) n) (gt n (u32 74)))
+      (u32 0)
+      (let start (sub n (u32 64))
+      (let partition (if (gt size (u32 1048576)) (u32 2147483648) (u32 0))
+        (loop
+          (prefix (u32 0))
+          (i (range (u32 8)))
+          (next (bor (shl prefix (u32 4)) (convert u32 (call ac_hex (at name (add start i))))))
+          (finish (bor partition (shr prefix (u32 1))))))))))

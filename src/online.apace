@@ -1,0 +1,375 @@
+(fn @04c410029f48ce8b040187cd35f88f5d
+  (label ad_load)
+  (export)
+  (contract
+    (in (dir u32) (key (array u8 8192)) (kn u32))
+    (out (pair (array u8 1048576) u32))
+    (require true)
+    (ensure (or (eq (second result) (u32 4294967295)) (le (second result) (u32 1048576)))))
+  (body
+    (use ad_file @0fae91c30df1fcb5210ba6fb60d2580d)
+    (use ac_size @7427fb4637827b1d2f5e5a8a644ccfdf)
+    (use ac_big_text @f36ab4ce7b0f0a963bf7c8e7026ed1a4)
+    (use ac_big_slice @cc7d741841c348e52cc650a73d705cea)
+    (use ad_decode @d5a720de0e3adfd2f0df0c468cc4a930)
+    (use ad_matches @a17f5fe781613764b2bbbd77ebea2b0b)
+    (let raw (call ad_file dir key kn)
+    (let size (second raw)
+    (let n (call ac_size key kn)
+    (let data
+      (if
+        (and
+          (gt n size)
+        (and
+          (gt size (u32 83))
+          (call ac_big_text
+            (first raw)
+            (u32 0)
+            (bytes 8192 "ACCORDD1"))))
+        (let base
+          (call ad_file dir
+            (call ac_big_slice (first raw) (u32 9) (u32 74))
+            (convert u32 (at (first raw) 8)))
+          (call ad_decode base (first raw) size n))
+        raw)
+      (if (call ad_matches (first data) (second data) key kn)
+        data
+        (pair (fill u8 1048576 0) (u32 4294967295)))))))))
+
+(fn @09929eade95f8d416007aac12f03f651
+  (label ad_hint)
+  (export)
+  (contract
+    (in (data (array u8 1048576)) (n u32))
+    (out (array u8 8192))
+    (require true)
+    (ensure true))
+  (body
+    (use ad_project @cbee40ce3ee7a3093ebf762b4e184cc7)
+    (use pd_bucket @be342e515574e1043beaab9044d2015b)
+    (use ac_digit @817c4e902aa7ffe883faaa1b8894d956)
+    (use ac_big_slice @cc7d741841c348e52cc650a73d705cea)
+    (use ac_text @a89e9e341471354c73295f5c60013026)
+    (let event (call ad_project data)
+      (if (gt event (u32 0))
+        (let slot (bxor (call pd_bucket data event) (call pd_bucket data (add event (u32 24))))
+          (put
+            (put
+              (put
+                (put (put (put (put (put (fill u8 8192 0) 0 46) 1 98) 2 97) 3 115) 4 101)
+                5 45)
+              6 114)
+            7
+            (call ac_digit (convert u8 (band slot (u32 15))))))
+        (let head (call ac_big_slice data (u32 0) (u32 9))
+        (let kind
+          (if
+            (call ac_text head
+              (u32 0)
+              (bytes 8192 "(graph "))
+            103
+          (if
+            (call ac_text head
+              (u32 0)
+              (bytes 8192 "(files "))
+            102
+          (if
+            (call ac_text head
+              (u32 0)
+              (bytes 8192 "(body "))
+            98
+          (if
+            (call ac_text head
+              (u32 0)
+              (bytes 8192 "(apace "))
+            97
+          (if
+            (call ac_text head
+              (u32 0)
+              (bytes 8192 "(contract"))
+            99 120)))))
+        (let bucket (if (gt (u32 4096) n) 48 (if (gt (u32 65536) n) 49 50))
+        (let prefix
+          (bytes 8192 ".base-")
+          (put (put prefix 6 kind) 7 bucket)))))))))
+
+(fn @0fae91c30df1fcb5210ba6fb60d2580d
+  (label ad_file)
+  (export)
+  (contract
+    (in (dir u32) (key (array u8 8192)) (kn u32))
+    (out (pair (array u8 1048576) u32))
+    (require true)
+    (ensure true))
+  (body
+    (use ac_size @7427fb4637827b1d2f5e5a8a644ccfdf)
+    (use obj_valid @0ac083edd5ad72c64a156d508b5ee744)
+    (use obj_regular @1293cfafeb771657b6e0b0b57938c934)
+    (use obj_prefix @6039bf571f058a3f23b01b488032fc89)
+    (use obj_read_payload @c9b89df5510252600dd216ba42c6272d)
+    (use io_close @83e2a299af2cb9c3ea00f0f1c56d6e02)
+    (let failed (pair (fill u8 1048576 0) (u32 4294967295))
+    (let n (call ac_size key kn)
+      (if (or (gt n (u32 1048576)) (not (call obj_valid key kn)))
+        failed
+        (let fd (call obj_regular dir (call obj_prefix key kn))
+          (if (eq fd (u32 4294967295))
+            failed
+            (let raw (call obj_read_payload fd n) (if (call io_close fd) raw failed)))))))))
+
+(fn @39cd50c518b8766898f721b134f6f98d
+  (label ad_publish)
+  (export)
+  (contract
+    (in (dir u32) (key (array u8 8192)) (data (array u8 1048576)) (n u32))
+    (out bool)
+    (require true)
+    (ensure true))
+  (body
+    (use ac_len @e70ce6b80ebeb7bf542834e26edf0732)
+    (use ad_matches @a17f5fe781613764b2bbbd77ebea2b0b)
+    (use ad_hint @09929eade95f8d416007aac12f03f651)
+    (use ad_encode @804d2c8ffa72868e4755d28115c18cd4)
+    (use obj_stage @830ff7fa020fb3cd97159a8f46185ca2)
+    (use obj_send_large @1e49fd1d181456e422ff38dc1ac06f2e)
+    (use obj_link @27ba1c0d2b9641021a916b8cac1d6f1b)
+    (use ad_same @7f2ce6734aaa8fc567fa94527bf25eee)
+    (use ad_load @04c410029f48ce8b040187cd35f88f5d)
+    (use obj_cleanup @328407e180db73a1c593ba9ea7452c66)
+    (use ad_remember @b1ddb3bba3af38a855cda216491d4763)
+    (let kn (call ac_len key)
+      (and
+        (and (le kn (u32 74)) (call ad_matches data n key kn))
+        (let hint (call ad_hint data n)
+        (let eligible (le (u32 256) n)
+        (let payload (if eligible (call ad_encode dir hint key data n) (pair data n))
+        (let stage (call obj_stage dir)
+        (let fd (second stage)
+          (if (eq fd (u32 4294967295))
+            false
+            (let sent (call obj_send_large fd (first payload) (second payload))
+            (let linked (call obj_link dir (first stage) key fd sent)
+            (let accepted
+              (or
+                (eq linked 1)
+                (and (eq linked 2) (call ad_same data n (call ad_load dir key kn))))
+            (let saved (call obj_cleanup dir (first stage) accepted)
+            (let remembered
+              (and
+                (and saved (eq linked 1))
+              (and (and eligible (eq (second payload) n)) (call ad_remember dir hint key kn)))
+              saved)))))))))))))))
+
+(fn @4e386edcbf798e1eadbdbc50d7a31fca
+  (label ad_related)
+  (export)
+  (contract
+    (in (left (array u8 1048576)) (right (array u8 1048576)))
+    (out bool)
+    (require true)
+    (ensure true))
+  (body
+    (use ad_project @cbee40ce3ee7a3093ebf762b4e184cc7)
+    (let a (call ad_project left)
+    (let b (call ad_project right)
+      (if (eq a (u32 0))
+        (eq b (u32 0))
+        (and
+          (gt b (u32 0))
+          (loop
+            (ok true)
+            (i (range (u32 32)))
+            (if (eq (at left (add a i)) (at right (add b i))) (next ok) (stop false))
+            (finish ok))))))))
+
+(fn @7f2ce6734aaa8fc567fa94527bf25eee
+  (label ad_same)
+  (export)
+  (contract
+    (in (data (array u8 1048576)) (n u32) (other (pair (array u8 1048576) u32)))
+    (out bool)
+    (require (le n (len data)))
+    (ensure true))
+  (body
+    (and
+      (eq n (second other))
+      (loop
+        (ok true)
+        (i (range n))
+        (if (eq (at data i) (at (first other) i)) (next ok) (stop false))
+        (finish ok)))))
+
+(fn @804d2c8ffa72868e4755d28115c18cd4
+  (label ad_encode)
+  (export)
+  (contract
+    (in
+      (dir u32)
+      (hint (array u8 8192))
+      (key (array u8 8192))
+      (data (array u8 1048576))
+      (n u32))
+    (out (pair (array u8 1048576) u32))
+    (require (and (le (u32 256) n) (le n (len data))))
+    (ensure (le (second result) n)))
+  (body
+    (use obj_small_file @199e198c89623cd6cb25f5d6eaa70fa3)
+    (use obj_equal @4822ca10a412c465e25388a2646aeb88)
+    (use ad_file @0fae91c30df1fcb5210ba6fb60d2580d)
+    (use ac_size @7427fb4637827b1d2f5e5a8a644ccfdf)
+    (use ad_related @4e386edcbf798e1eadbdbc50d7a31fca)
+    (use pd_encode @d922869faff393377ff040b839dbab8f)
+    (use ad_header @b0acc33d28eef8bd65135168aca3e331)
+    (use ad_same @7f2ce6734aaa8fc567fa94527bf25eee)
+    (use ad_decode @d5a720de0e3adfd2f0df0c468cc4a930)
+    (let whole (pair data n)
+    (let candidate (call obj_small_file dir hint)
+    (let kn (second candidate)
+    (let name (first candidate)
+      (if (or (gt kn (u32 74)) (call obj_equal name key kn))
+        whole
+        (let base (call ad_file dir name kn)
+        (let bn (second base)
+          (if
+            (or
+              (gt bn (u32 1048576))
+              (not (and (eq bn (call ac_size name kn)) (call ad_related (first base) data))))
+            whole
+            (let delta (call pd_encode (first base) bn data n)
+            (let dn (second delta)
+              (if (gt dn (sub (sub n (u32 83)) (u32 16)))
+                whole
+                (let header (call ad_header name kn)
+                (let size (add dn (u32 83))
+                (let frame
+                  (loop
+                    (bytes (fill u8 1048576 0))
+                    (i (range size))
+                    (next
+                      (put bytes i
+                        (if (gt (u32 83) i) (at header i) (at (first delta) (sub i (u32 83))))))
+                    (finish bytes))
+                  (if (call ad_same data n (call ad_decode base frame size n))
+                    (pair frame size)
+                    whole)))))))))))))))))
+
+(fn @a17f5fe781613764b2bbbd77ebea2b0b
+  (label ad_matches)
+  (export)
+  (contract
+    (in (data (array u8 1048576)) (n u32) (key (array u8 8192)) (kn u32))
+    (out bool)
+    (require true)
+    (ensure true))
+  (body
+    (use obj_key_text @f50c1b74b4695d942a65ef65cabd43f9)
+    (use store_large_key_for @a95cb8718890930252ccf1886a847893)
+    (use obj_equal @4822ca10a412c465e25388a2646aeb88)
+    (and
+      (le n (len data))
+      (let actual (call obj_key_text (call store_large_key_for data (u32 0) n))
+        (and (eq kn (second actual)) (call obj_equal (first actual) key kn))))))
+
+(fn @b0acc33d28eef8bd65135168aca3e331
+  (label ad_header)
+  (export)
+  (contract
+    (in (key (array u8 8192)) (kn u32))
+    (out (array u8 8192))
+    (require (le kn (u32 74)))
+    (ensure true))
+  (body
+    (let magic
+      (bytes 8192 "ACCORDD1")
+      (loop
+        (header (put magic 8 (convert u8 kn)))
+        (i (range kn))
+        (next (put header (add i (u32 9)) (at key i)))
+        (finish header)))))
+
+(fn @b1ddb3bba3af38a855cda216491d4763
+  (label ad_remember)
+  (export)
+  (contract
+    (in (dir u32) (hint (array u8 8192)) (key (array u8 8192)) (kn u32))
+    (out bool)
+    (require (le kn (u32 74)))
+    (ensure true))
+  (body
+    (use obj_stage @830ff7fa020fb3cd97159a8f46185ca2)
+    (use io_write @d6e8d024efe18688765e0d8fb2bbbfc2)
+    (use io_close @83e2a299af2cb9c3ea00f0f1c56d6e02)
+    (use io_move @b36c58e9ee313ecafe07c0304edbf784)
+    (use io_unlink @820f1c2b15c67c341ae28f61cc44ed4b)
+    (let stage (call obj_stage dir)
+    (let fd (second stage)
+      (if (eq fd (u32 4294967295))
+        false
+        (let written (call io_write fd key kn)
+          (if
+            (and
+              (call io_close fd)
+            (and written (call io_move dir (first stage) dir hint (u32 1))))
+            true
+            (let removed (call io_unlink dir (first stage) false) false))))))))
+
+(fn @cbee40ce3ee7a3093ebf762b4e184cc7
+  (label ad_project)
+  (export)
+  (contract
+    (in (data (array u8 1048576)))
+    (out u32)
+    (require true)
+    (ensure (le result (u32 23))))
+  (body
+    (use ac_big_text @f36ab4ce7b0f0a963bf7c8e7026ed1a4)
+    (if
+      (call ac_big_text data
+        (u32 0)
+        (bytes 8192 "(revision 0 (project @"))
+      (u32 22)
+    (if
+      (call ac_big_text data
+        (u32 0)
+        (bytes 8192 "(unchanged 0 (project @"))
+      (u32 23)
+      (u32 0)))))
+
+(fn @d5a720de0e3adfd2f0df0c468cc4a930
+  (label ad_decode)
+  (export)
+  (contract
+    (in (base (pair (array u8 1048576) u32)) (frame (array u8 1048576)) (size u32) (n u32))
+    (out (pair (array u8 1048576) u32))
+    (require true)
+    (ensure true))
+  (body
+    (use obj_key_text @f50c1b74b4695d942a65ef65cabd43f9)
+    (use store_large_key_for @a95cb8718890930252ccf1886a847893)
+    (use obj_equal @4822ca10a412c465e25388a2646aeb88)
+    (use ad_header @b0acc33d28eef8bd65135168aca3e331)
+    (use ac_big_slice @cc7d741841c348e52cc650a73d705cea)
+    (use pd_decode @e589a6f5bfdb2633c8377b321e106bef)
+    (let bn (second base)
+    (let good
+      (and
+        (and (le (u32 256) bn) (le bn (u32 1048576)))
+      (and
+        (and (gt size (u32 83)) (le size (len frame)))
+      (and
+        (and (le (u32 256) n) (le (add size (u32 16)) n))
+        (let key (call obj_key_text (call store_large_key_for (first base) (u32 0) bn))
+          (call obj_equal
+            (call ad_header (first key) (second key))
+            (call ac_big_slice frame (u32 0) (u32 83))
+            (u32 83))))))
+      (if (not good)
+        (pair (fill u8 1048576 0) (u32 4294967295))
+        (let dn (sub size (u32 83))
+        (let delta
+          (loop
+            (bytes (fill u8 1048576 0))
+            (i (range dn))
+            (next (put bytes i (at frame (add i (u32 83)))))
+            (finish bytes))
+          (call pd_decode (first base) bn delta dn n))))))))

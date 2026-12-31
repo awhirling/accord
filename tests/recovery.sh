@@ -18,7 +18,7 @@ trap 'rm -rf "$tmp"' EXIT
 trap 'exit 1' HUP INT TERM
 tmp=$(CDPATH='' cd -P "$tmp" && pwd)
 
-# In this test only, the last digit of the note path selects an interruption.
+# In this test only, the last digit of the last argument selects an interruption.
 # Emit that digit to stderr, then fault before cleanup or a receipt. Require
 # both the marker and status 70 to distinguish the probe from unrelated faults.
 "$author" focus "$source" hist_commit > "$tmp/focus"
@@ -35,7 +35,7 @@ cat >> "$tmp/change" <<'APACE'
              (eq (convert u8 (u32 256)) 0))
         true))))))
 APACE
-# Change only these five function bodies. An absent or ambiguous site is
+# Change only the selected function bodies. An absent or ambiguous site is
 # an error. The two rename branches publish a directory and a file respectively.
 awk '
 function replace(old, new,   i, rest) {
@@ -47,7 +47,7 @@ function replace(old, new,   i, rest) {
 function before(expr, n) {
     replace(expr, "(let probe (call recovery_stop " n ") " expr ")")
 }
-$4 ~ /^(ac_commit|hist_commit|ct_stage|ct_publish|ct_replace)\)$/ {
+$4 ~ /^(ac_commit|hist_commit|ct_stage|ct_publish|ct_replace|cp_pack|cp_publish)\)$/ {
     fn = substr($4, 1, length($4)-1)
     if (++seen[fn] != 1 || !index($0, "(body ")) exit 1
     body = substr($0, index($0, "(body "))
@@ -56,6 +56,11 @@ $4 ~ /^(ac_commit|hist_commit|ct_stage|ct_publish|ct_replace)\)$/ {
         before("(call ac_commit dir project image n key (second saved))", 2)
     } else if (fn == "ac_commit") {
         before("(call ac_remember dir project (first image) (second image))", 6)
+    } else if (fn == "cp_pack") {
+        before("(call pw_build dir idx data count)", 7)
+    } else if (fn == "cp_publish") {
+        move = "(call io_move parent name parent leaf (u32 2))"
+        replace(move, "(and (call recovery_stop 8) (and " move " (call recovery_stop 9)))")
     } else if (fn == "ct_stage") {
         before("(call io_sync dir)", 3)
     } else if (fn == "ct_publish") {
@@ -68,7 +73,7 @@ $4 ~ /^(ac_commit|hist_commit|ct_stage|ct_publish|ct_replace)\)$/ {
     print "(set " fn " " body
     count++
 }
-END { if (count != 5) exit 1; print ")" }
+END { if (count != 7) exit 1; print ")" }
 ' < "$source" >> "$tmp/change" || { echo 'Review the checkpoint interruption sites.' >&2; exit 1; }
 "$author" change "$source" < "$tmp/change" > "$tmp/interrupted.apace"
 "$tools/apace-process" --canonical "$tmp/interrupted.apace" "$tmp/interrupt"
@@ -134,7 +139,8 @@ publish() {
         if [ "$phase" = note ]; then
             test ! -e "$objects/$revision"
         else
-            cmp "$objects/$revision" "$tmp/record"
+            "$accord" get "$db" "$revision" > "$tmp/decoded"
+            cmp "$tmp/decoded" "$tmp/record"
         fi
         case $phase in staged|before-rename) stages=$((stages + 1)) ;; esac
         found=0
@@ -234,3 +240,22 @@ done
 "$accord" log "$db" "$project" > "$tmp/restored"
 cmp "$tmp/log" "$tmp/restored"
 echo 'Missing, damaged and inconsistent history rejection passed.'
+
+# Stop with an open pair, after verification, or just after the exclusive rename.
+"$accord" projects "$db" > "$tmp/source-projects"
+for phase in 7 8 9; do
+    dest=$tmp/copy-$phase
+    code=0
+    "$tmp/interrupt" compact "$db" "$dest" > "$tmp/out" 2> "$tmp/marker" || code=$?
+    test "$code" = 70 && test "$(cat "$tmp/marker")" = "$phase" || exit 1
+    test ! -s "$tmp/out"
+    if [ "$phase" = 9 ]; then
+        "$accord" projects "$dest" > "$tmp/copy-projects"
+        cmp "$tmp/source-projects" "$tmp/copy-projects"
+    else
+        test ! -e "$dest"
+    fi
+    "$accord" log "$db" "$project" > "$tmp/after"
+    cmp "$tmp/log" "$tmp/after"
+done
+echo 'Interruption before, during and after compacted store publication passed.'

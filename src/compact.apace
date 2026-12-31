@@ -1,0 +1,441 @@
+(fn @04ac5680b2840cb3514c7ae7ce44bc75
+  (label cp_publish)
+  (export)
+  (contract
+    (in (dir u32) (parent u32) (leaf (array u8 8192)) (name (array u8 8192)))
+    (out bool)
+    (require true)
+    (ensure true))
+  (body
+    (use io_open @8f8cc1f0a53e920baad2d8ed8a5d9f34)
+    (use io_stat @fdc0f635b7d28e170853aee9c9f48c63)
+    (use obj_private @b5df811e75990a80e83709d954b48cc2)
+    (use cp_stage @9495d577049c91460d163569017ea735)
+    (use fs_same_file @2a97f81ef1bd02bf9c53d2611bfdfb8d)
+    (use io_lookup @7acc1da08a0e94b417cc75db90458c14)
+    (use io_move @b36c58e9ee313ecafe07c0304edbf784)
+    (use cp_discard @0c056f9e6ce368c7c2c42f321b1963ee)
+    (use io_unlink @820f1c2b15c67c341ae28f61cc44ed4b)
+    (use io_close @83e2a299af2cb9c3ea00f0f1c56d6e02)
+    (use io_sync @4e2b1f59fb27d63b438815066561f1e4)
+    (let stage (call io_open parent name (u32 1))
+      (and
+        (not (eq stage (u32 4294967295)))
+        (let origin (call io_stat stage)
+        (let private (call obj_private stage)
+        (let ready (and private (call cp_stage dir stage))
+        (let published
+          (and ready
+          (and
+            (call fs_same_file origin (call io_lookup parent name))
+            (call io_move parent name parent leaf (u32 2))))
+        (let removed
+          (and
+            (and private (not published))
+          (and
+            (call fs_same_file origin (call io_lookup parent name))
+            (let cleared (call cp_discard stage) (call io_unlink parent name true))))
+        (let closed (call io_close stage) (and (call io_sync parent) (and published closed))))))))))))
+
+(fn @0c056f9e6ce368c7c2c42f321b1963ee
+  (label cp_discard)
+  (export)
+  (contract (in (stage u32)) (out bool) (require true) (ensure true))
+  (body
+    (use io_open @8f8cc1f0a53e920baad2d8ed8a5d9f34)
+    (use io_names @e326b3efe3f19dd9af409e0009c29f10)
+    (use io_next @e0584ffa803d5c7d53cfa508c58e43e3)
+    (use cp_discard_item @d339cd416bf3b8af4ef7860b83f7477c)
+    (use io_end @8573c47d0ccdcad9ef6314b820c4709e)
+    (use io_close @83e2a299af2cb9c3ea00f0f1c56d6e02)
+    (use io_unlink @820f1c2b15c67c341ae28f61cc44ed4b)
+    (let objects
+      (bytes 8192 "objects")
+    (let dir (call io_open stage objects (u32 1))
+      (and
+        (not (eq dir (u32 4294967295)))
+        (let stream (call io_open dir (bytes 8192 ".") (u32 1))
+        (let cleared
+          (and
+            (not (eq stream (u32 4294967295)))
+            (if (call io_names stream)
+              (let complete
+                (loop
+                  (ok true)
+                  (i (range (u32 4294967295)))
+                  (let entry (call io_next)
+                  (let n (second entry)
+                    (if (eq n (u32 0))
+                      (stop ok)
+                    (if (gt n (u32 8191))
+                      (stop false)
+                      (next (and (call cp_discard_item dir (first entry) n) ok))))))
+                  (finish false))
+                (and (call io_end) complete))
+              (let closed (call io_close stream) false)))
+          (and (call io_close dir) (call io_unlink stage objects true)))))))))
+
+(fn @1ba433360dce4d3730a755148a06ccc9
+  (label cp_check)
+  (export)
+  (contract (in (dest u32)) (out bool) (require true) (ensure true))
+  (body
+    (use pr_names @ee524adc287d6b2e391f5d81c1fa0963)
+    (use pr_verify @43ddb52194479b63b31de1f80bd70340)
+    (let names (call pr_names dest)
+      (and
+        (le (second names) (u32 1024))
+        (gt (second (call pr_verify dest (first names) (second names))) (u32 0))))))
+
+(fn @2458d36cdfdc3eb24df4e6ffa4bfb4d5
+  (label cp_pack)
+  (export)
+  (contract (in (dir u32) (dest u32) (count u32)) (out bool) (require true) (ensure true))
+  (body
+    (use io_open @8f8cc1f0a53e920baad2d8ed8a5d9f34)
+    (use cp_seal @c09910490fcc045dae910fb4815b38f2)
+    (use pw_build @ae88ab1d650beb8e6bde2e903875c238)
+    (let idx
+      (call io_open dest
+        (bytes 8192 ".pack-index")
+        (u32 2))
+      (and
+        (not (eq idx (u32 4294967295)))
+        (let data
+          (call io_open dest
+            (bytes 8192 ".pack-data")
+            (u32 2))
+        (let written
+          (and
+            (not (eq data (u32 4294967295)))
+            (call cp_seal data (call pw_build dir idx data count)))
+          (call cp_seal idx written)))))))
+
+(fn @5323097da666e2bb3693d1ea49237817
+  (label cp_collect)
+  (export)
+  (contract (in (dir u32) (dest u32)) (out u32) (require true) (ensure true))
+  (body
+    (use io_lock @8ff928813a189f8e285a1528c37fe063)
+    (use pr_list @7b7a9fcc19062d1c4177e55b15a403ed)
+    (use cp_catalogs @d2e57c105facbb640e7450b2faaf68e1)
+    (use po_collect @4dda4cba9fe4199d877acb7ba4014313)
+    (if (not (call io_lock dir (u32 2)))
+      (u32 4294967295)
+      (let names (call pr_list dir)
+      (let count
+        (if (call cp_catalogs dir dest (first names) (second names))
+          (call po_collect dir)
+          (u32 4294967295))
+        (if (call io_lock dir (u32 8)) count (u32 4294967295)))))))
+
+(fn @5b13d80721facce5e136ca32e0eebc50
+  (label cp_limit)
+  (export)
+  (contract (in (count u32)) (out u32) (require true) (ensure true))
+  (body
+    (use io_fetch @f707ce0f848a4dc1fd1fd0cc072a4aaa)
+    (use px_get @cfb8dbbdcf9565c352423a2a1a152d01)
+    (loop
+      (limit count)
+      (i (range count))
+      (let row (call io_fetch (u32 10) i)
+        (if (not (eq (second row) (u32 512)))
+          (stop (u32 4294967295))
+        (if (gt (call px_get (first row) (u32 100)) (u32 1048576)) (stop i) (next limit))))
+      (finish limit))))
+
+(fn @843b4f50b147699407a4855c9e3e8ba7
+  (label cp_build)
+  (export)
+  (contract (in (dir u32) (dest u32)) (out bool) (require true) (ensure true))
+  (body
+    (use cp_collect @5323097da666e2bb3693d1ea49237817)
+    (use cp_limit @5b13d80721facce5e136ca32e0eebc50)
+    (use cp_pack @2458d36cdfdc3eb24df4e6ffa4bfb4d5)
+    (use cp_files @d2a94720a1e2a74b1cebdf3c70f04552)
+    (use io_sync @4e2b1f59fb27d63b438815066561f1e4)
+    (use po_collect @4dda4cba9fe4199d877acb7ba4014313)
+    (use cp_check @1ba433360dce4d3730a755148a06ccc9)
+    (let count (call cp_collect dir dest)
+      (and
+        (le count (u32 16777216))
+        (let limit (call cp_limit count)
+          (and
+            (le limit count)
+          (and
+            (call cp_pack dir dest limit)
+          (and
+            (call cp_files dir dest count limit)
+          (and (call io_sync dest) (and (eq (call po_collect dest) count) (call cp_check dest)))))))))))
+
+(fn @9495d577049c91460d163569017ea735
+  (label cp_stage)
+  (export)
+  (contract (in (dir u32) (stage u32)) (out bool) (require true) (ensure true))
+  (body
+    (use io_mkdir @eb2a5f4be99c165127fd5aa90c7976ac)
+    (use io_open @8f8cc1f0a53e920baad2d8ed8a5d9f34)
+    (use obj_private @b5df811e75990a80e83709d954b48cc2)
+    (use cp_build @843b4f50b147699407a4855c9e3e8ba7)
+    (use io_close @83e2a299af2cb9c3ea00f0f1c56d6e02)
+    (use io_sync @4e2b1f59fb27d63b438815066561f1e4)
+    (let objects
+      (bytes 8192 "objects")
+      (and
+        (call io_mkdir stage objects (u32 448))
+        (let dest (call io_open stage objects (u32 1))
+          (and
+            (not (eq dest (u32 4294967295)))
+            (let ready (and (call obj_private dest) (call cp_build dir dest))
+              (and (call io_close dest) (and ready (call io_sync stage))))))))))
+
+(fn @aa121bc3c9e679debab04c0998d004ec
+  (label cp_start)
+  (export)
+  (contract
+    (in (dir u32) (parent u32) (leaf (array u8 8192)))
+    (out bool)
+    (require true)
+    (ensure true))
+  (body
+    (use io_open @8f8cc1f0a53e920baad2d8ed8a5d9f34)
+    (use fs_tree @8e15861b421a8eb0c649d425c617d6d8)
+    (use io_close @83e2a299af2cb9c3ea00f0f1c56d6e02)
+    (use cp_name @b29f5f9feaefeaf5e03c42cf0f09d2e7)
+    (use ac_eq @7f9b626c092baf6eb191e48bd42d95ba)
+    (use io_lookup @7acc1da08a0e94b417cc75db90458c14)
+    (use io_errno @7a0a4d818283f54694ab29a233c6ae1e)
+    (use io_mkdir @eb2a5f4be99c165127fd5aa90c7976ac)
+    (use cp_publish @04ac5680b2840cb3514c7ae7ce44bc75)
+    (let root (call io_open dir (bytes 8192 "..") (u32 1))
+      (and
+        (not (eq root (u32 4294967295)))
+        (let outside (call fs_tree parent root)
+          (and
+            (call io_close root)
+          (and outside
+            (let name (call cp_name)
+              (and
+                (not (eq (at name 0) 0))
+              (and
+                (not (call ac_eq name leaf (u32 50)))
+              (and
+                (not (field (call io_lookup parent leaf) valid))
+              (and
+                (eq (call io_errno) (u32 2))
+              (and (call io_mkdir parent name (u32 448)) (call cp_publish dir parent leaf name))))))))))))))
+
+(fn @b29f5f9feaefeaf5e03c42cf0f09d2e7
+  (label cp_name)
+  (export)
+  (contract (in) (out (array u8 8192)) (require true) (ensure true))
+  (body
+    (use io_random @8c032efb1fc39a4cdc2d3173719e2204)
+    (use ac_digit @817c4e902aa7ffe883faaa1b8894d956)
+    (let random_bytes (call io_random (u32 16))
+      (if (not (eq (second random_bytes) (u32 16)))
+        (fill u8 8192 0)
+        (loop
+          (name
+            (bytes 8192 ".accord-pack-new-"))
+          (i (range (u32 16)))
+          (let c (at (first random_bytes) i)
+          (let offset (add (u32 17) (mul i (u32 2)))
+            (next
+              (put
+                (put name offset (call ac_digit (shr c 4)))
+                (add offset (u32 1))
+                (call ac_digit (band c 15))))))
+          (finish name))))))
+
+(fn @c04632f72e56892620a6fe87780f0fcf
+  (label cp_command)
+  (export)
+  (contract (in (mode u8)) (out bool) (require true) (ensure true))
+  (body
+    (use io_arg @f4959dbe862690799e492d24ddb84d77)
+    (use obj_dir @25656f081addab67e8c823725993fb35)
+    (use ac_usage @195a4f4fb4442b6da2b47a25fbeb0b2f)
+    (use cp_destination @eb33d2a5ddb6a368a892adb16af3f9ea)
+    (use io_close @83e2a299af2cb9c3ea00f0f1c56d6e02)
+    (let root (call io_arg (u32 2))
+      (and
+        (le (second root) (u32 4095))
+        (let dir (call obj_dir (first root) false)
+          (and
+            (not (eq dir (u32 4294967295)))
+            (let ok
+              (if (eq mode 8)
+                (call ac_usage dir)
+                (let dest (call io_arg (u32 3))
+                  (and (le (second dest) (u32 4095)) (call cp_destination dir (first dest)))))
+              (and (call io_close dir) ok))))))))
+
+(fn @c09910490fcc045dae910fb4815b38f2
+  (label cp_seal)
+  (export)
+  (contract (in (fd u32) (written bool)) (out bool) (require true) (ensure true))
+  (body
+    (use io_chmod @03d3c67bd6e41a31054c05aaa6f7e742)
+    (use io_sync @4e2b1f59fb27d63b438815066561f1e4)
+    (use io_close @83e2a299af2cb9c3ea00f0f1c56d6e02)
+    (let ok (and written (and (call io_chmod fd (u32 256)) (call io_sync fd)))
+      (and (call io_close fd) ok))))
+
+(fn @d2a94720a1e2a74b1cebdf3c70f04552
+  (label cp_files)
+  (export)
+  (contract
+    (in (dir u32) (dest u32) (count u32) (limit u32))
+    (out bool)
+    (require true)
+    (ensure true))
+  (body
+    (use io_fetch @f707ce0f848a4dc1fd1fd0cc072a4aaa)
+    (use obj_prefix @6039bf571f058a3f23b01b488032fc89)
+    (use ac_len @e70ce6b80ebeb7bf542834e26edf0732)
+    (use obj_valid @0ac083edd5ad72c64a156d508b5ee744)
+    (use io_open @8f8cc1f0a53e920baad2d8ed8a5d9f34)
+    (use cp_seal @c09910490fcc045dae910fb4815b38f2)
+    (use obj_copy_file @8a9d25e07da6a8d8ecd12224949ab55c)
+    (loop
+      (ok true)
+      (i (range count))
+      (let entry (call io_fetch (u32 10) i)
+      (let row (first entry)
+      (let key (call obj_prefix row (u32 75))
+      (let kn (call ac_len key)
+        (if (not (and (eq (second entry) (u32 512)) (call obj_valid key kn)))
+          (stop false)
+          (let copied
+            (or
+              (gt limit i)
+              (let fd (call io_open dest key (u32 2))
+                (and
+                  (not (eq fd (u32 4294967295)))
+                  (call cp_seal fd (call obj_copy_file dir key kn fd)))))
+            (if (and copied (call obj_copy_file dest key kn (u32 4294967295)))
+              (next ok)
+              (stop false))))))))
+      (finish ok))))
+
+(fn @d2e57c105facbb640e7450b2faaf68e1
+  (label cp_catalogs)
+  (export)
+  (contract
+    (in (dir u32) (dest u32) (ids (array u8 33792)) (count u32))
+    (out bool)
+    (require true)
+    (ensure true))
+  (body
+    (use ct_locked @949d459a39c46ec2edef38a45f867d24)
+    (use io_random @8c032efb1fc39a4cdc2d3173719e2204)
+    (use ct_publish @a486db4e08b776c7531a990590a02a23)
+    (use ct_dirname @9499528ad1eab7408d13a8728065e115)
+    (use ct_pending @bedd7d00c5953f4a0be796e028b094e6)
+    (and
+      (le count (u32 1024))
+      (loop
+        (ok true)
+        (i (range count))
+        (let project
+          (loop
+            (id (fill u8 8192 0))
+            (j (range (u32 33)))
+            (next (put id j (at ids (add (mul i (u32 33)) j))))
+            (finish id))
+        (let page (call ct_locked dir project)
+        (let n (second page)
+        (let noise (call io_random (u32 16))
+          (if
+            (and
+              (and (gt n (u32 0)) (le n (u32 1048576)))
+            (and
+              (eq (second noise) (u32 16))
+              (call ct_publish dest
+                (call ct_dirname project)
+                true
+                (call ct_pending (first noise))
+                (first page)
+                n)))
+            (next ok)
+            (stop false))))))
+        (finish ok)))))
+
+(fn @d339cd416bf3b8af4ef7860b83f7477c
+  (label cp_discard_item)
+  (export)
+  (contract
+    (in (dir u32) (name (array u8 8192)) (n u32))
+    (out bool)
+    (require true)
+    (ensure true))
+  (body
+    (use ac_text @a89e9e341471354c73295f5c60013026)
+    (use ac_id @376357840eff6c0a89e9eb8ea6cb5e49)
+    (use io_open @8f8cc1f0a53e920baad2d8ed8a5d9f34)
+    (use io_unlink @820f1c2b15c67c341ae28f61cc44ed4b)
+    (use io_close @83e2a299af2cb9c3ea00f0f1c56d6e02)
+    (use obj_valid @0ac083edd5ad72c64a156d508b5ee744)
+    (use ac_matches @077ce591a3e161aa2a6b4d9f0048fb31)
+    (if
+      (and
+        (eq n (u32 46))
+      (and
+        (call ac_text name
+          (u32 0)
+          (bytes 8192 ".checkpoints-"))
+        (call ac_id name (u32 13) n)))
+      (let subdir (call io_open dir name (u32 1))
+        (and
+          (not (eq subdir (u32 4294967295)))
+          (let dropped
+            (call io_unlink subdir
+              (bytes 8192 "catalog")
+              false)
+            (and (call io_close subdir) (call io_unlink dir name true)))))
+    (if
+      (or
+        (call obj_valid name n)
+      (or
+        (call ac_matches name n
+          (bytes 8192 ".pack-index"))
+        (call ac_matches name n
+          (bytes 8192 ".pack-data"))))
+      (call io_unlink dir name false)
+      true))))
+
+(fn @eb33d2a5ddb6a368a892adb16af3f9ea
+  (label cp_destination)
+  (export)
+  (contract
+    (in (dir u32) (destination (array u8 8192)))
+    (out bool)
+    (require true)
+    (ensure true))
+  (body
+    (use ac_len @e70ce6b80ebeb7bf542834e26edf0732)
+    (use fs_basename @b40a2a8c6c0735a7656c8747e341394a)
+    (use fs_component @d090ac6128c3780db8a3706c6dcb8cc8)
+    (use ac_slice @a916201d98fd1fa1cd31c4e836642709)
+    (use io_open @8f8cc1f0a53e920baad2d8ed8a5d9f34)
+    (use io_cwd @85788beb5c5886e4e8c148c22133308d)
+    (use cp_start @aa121bc3c9e679debab04c0998d004ec)
+    (use io_close @83e2a299af2cb9c3ea00f0f1c56d6e02)
+    (let n (call ac_len destination)
+    (let start (call fs_basename destination n)
+    (let length (sub n start)
+      (and
+        (and (le n (u32 4095)) (call fs_component destination start length))
+        (let leaf (call ac_slice destination start length)
+        (let parent_name
+          (if (eq start (u32 0))
+            (bytes 8192 ".")
+            (call ac_slice destination
+              (u32 0)
+              (if (eq start (u32 1)) (u32 1) (sub start (u32 1)))))
+        (let parent (call io_open (call io_cwd) parent_name (u32 1))
+          (and
+            (not (eq parent (u32 4294967295)))
+            (let ok (call cp_start dir parent leaf) (and (call io_close parent) ok))))))))))))

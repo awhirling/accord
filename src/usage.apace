@@ -1,0 +1,311 @@
+(fn @195a4f4fb4442b6da2b47a25fbeb0b2f
+  (label ac_usage)
+  (export)
+  (contract (in (dir u32)) (out bool) (require true) (ensure true))
+  (body
+    (use po_collect_mode @18b37205d8359e6fdc8652a629ac2eae)
+    (use us_scan @b6600c8c7608fa58f47268b0e0ec21b5)
+    (use us_report @5fb1750e20121baeb5b2a05408efb966)
+    (let count (call po_collect_mode dir true)
+    (let loose (call us_scan (u32 4294967295) count (pair (u32 0) (u32 0)))
+      (and (le (field loose count) (u32 16777216)) (call us_report dir loose))))))
+
+(fn @27807c69b5a6f11270a9a0ded7f6383b
+  (label us_logical)
+  (export)
+  (contract
+    (in (value @bf3048660ea9699b5a4b3c7ba813d9ee))
+    (out (pair u32 u32))
+    (require true)
+    (ensure true))
+  (body (pair (field value logical_lo) (field value logical_hi))))
+
+(fn @53d0336fbb374281aefebde44b6c3f94
+  (label us_stored)
+  (export)
+  (contract
+    (in (value @bf3048660ea9699b5a4b3c7ba813d9ee))
+    (out (pair u32 u32))
+    (require true)
+    (ensure true))
+  (body (pair (field value stored_lo) (field value stored_hi))))
+
+(fn @5fb1750e20121baeb5b2a05408efb966
+  (label us_report)
+  (export)
+  (contract
+    (in (dir u32) (loose @bf3048660ea9699b5a4b3c7ba813d9ee))
+    (out bool)
+    (require true)
+    (ensure true))
+  (body
+    (use io_lookup @7acc1da08a0e94b417cc75db90458c14)
+    (use io_errno @7a0a4d818283f54694ab29a233c6ae1e)
+    (use us_output @c557fa6a22ff89efebadf28fdc833e6b)
+    (use us_empty @6d360f9b7d30b5c8bfc05e797dfce774)
+    (use obj_regular @1293cfafeb771657b6e0b0b57938c934)
+    (use px_count @c76196ada7e503a949bbf2536cdf10fb)
+    (use us_scan @b6600c8c7608fa58f47268b0e0ec21b5)
+    (use io_close @83e2a299af2cb9c3ea00f0f1c56d6e02)
+    (let name
+      (bytes 8192 ".pack-index")
+    (let data
+      (bytes 8192 ".pack-data")
+    (let info (call io_lookup dir name)
+      (if (not (field info valid))
+        (and
+          (eq (call io_errno) (u32 2))
+        (and
+          (not (field (call io_lookup dir data) valid))
+        (and
+          (eq (call io_errno) (u32 2))
+          (call us_output loose (call us_empty (u32 0)) (u32 0)))))
+        (let payload (call io_lookup dir data)
+          (if
+            (not
+              (and
+                (field payload valid)
+                (eq (band (field payload mode) (u32 61440)) (u32 32768))))
+            false
+            (let index (call obj_regular dir name)
+              (if (eq index (u32 4294967295))
+                false
+                (let count (call px_count index)
+                (let packed
+                  (call us_scan index count
+                    (pair (field payload size_lo) (field payload size_hi)))
+                  (and
+                    (call io_close index)
+                  (and
+                    (eq (field packed count) count)
+                  (and
+                    (le count (u32 16777216))
+                    (call us_output loose packed (add (u32 16) (mul count (u32 56)))))))))))))))))))
+
+(fn @6d360f9b7d30b5c8bfc05e797dfce774
+  (label us_empty)
+  (export)
+  (contract
+    (in (count u32))
+    (out @bf3048660ea9699b5a4b3c7ba813d9ee)
+    (require true)
+    (ensure true))
+  (body
+    (make @bf3048660ea9699b5a4b3c7ba813d9ee
+      (count count)
+      (deltas (u32 0))
+      (logical_lo (u32 0))
+      (logical_hi (u32 0))
+      (stored_lo (u32 0))
+      (stored_hi (u32 0)))))
+
+(fn @94cfe2a627ed5cab892c766647714c8e
+  (label us_decimal)
+  (export)
+  (contract (in (number (pair u32 u32))) (out (array u8 80)) (require true) (ensure true))
+  (body
+    (use ev_decimal @405676a94971a09bf21207ec9f2fc61a)
+    (use ev_size @de17ba36df98c1645464718f70ee2421)
+    (if (eq (second number) (u32 0))
+      (call ev_decimal (first number))
+      (let digits
+        (loop
+          (s (pair number (fill u8 80 0)))
+          (i (range (u32 20)))
+          (let low (first (first s))
+          (let high (second (first s))
+          (let mid (bor (shl (rem high (u32 10)) (u32 16)) (shr low (u32 16)))
+          (let tail (bor (shl (rem mid (u32 10)) (u32 16)) (band low (u32 65535)))
+          (let q (bor (shl (div mid (u32 10)) (u32 16)) (div tail (u32 10)))
+          (let bytes (put (second s) i (add 48 (convert u8 (rem tail (u32 10)))))
+            (if (and (eq high (u32 0)) (le low (u32 9)))
+              (stop bytes)
+              (next (pair (pair q (div high (u32 10))) bytes)))))))))
+          (finish (second s)))
+      (let width (call ev_size digits)
+        (loop
+          (text (fill u8 80 0))
+          (i (range width))
+          (next (put text i (at digits (sub (sub width i) (u32 1)))))
+          (finish text)))))))
+
+(fn @b6600c8c7608fa58f47268b0e0ec21b5
+  (label us_scan)
+  (export)
+  (contract
+    (in (index u32) (count u32) (limit (pair u32 u32)))
+    (out @bf3048660ea9699b5a4b3c7ba813d9ee)
+    (require true)
+    (ensure true))
+  (body
+    (use us_empty @6d360f9b7d30b5c8bfc05e797dfce774)
+    (use px_read @ef59f628aec6b3c11d913bfaefffc80f)
+    (use io_fetch @f707ce0f848a4dc1fd1fd0cc072a4aaa)
+    (use ac_size @7427fb4637827b1d2f5e5a8a644ccfdf)
+    (use ac_len @e70ce6b80ebeb7bf542834e26edf0732)
+    (use px_get @cfb8dbbdcf9565c352423a2a1a152d01)
+    (use us_add @c1757c7bedef49d3234b14660f7870df)
+    (use px_less @6ea9bf73b2f2e86aa78988aea8bfa47f)
+    (use us_logical @27807c69b5a6f11270a9a0ded7f6383b)
+    (use us_stored @53d0336fbb374281aefebde44b6c3f94)
+    (let bad (call us_empty (u32 4294967295))
+    (let packed (not (eq index (u32 4294967295)))
+      (if (gt count (u32 16777216))
+        bad
+        (loop
+          (state (pair (call us_empty count) (fill u8 8192 0)))
+          (i (range count))
+          (let item
+            (if packed
+              (pair (call px_read index count (add i (u32 1))) (u32 512))
+              (call io_fetch (u32 10) i))
+          (let row (first item)
+          (let size (if packed (call ac_size row (call ac_len row)) (call px_get row (u32 100)))
+          (let stored (call px_get row (if packed (u32 76) (u32 120)))
+          (let delta (if packed (gt (at row (u32 75)) 0) (gt size stored))
+          (let ok
+            (and
+              (and (eq (second item) (u32 512)) (le size (u32 16777216)))
+            (and
+              (and (le stored size) (or (gt stored (u32 0)) (eq size (u32 0))))
+              (or
+                (not packed)
+                (let end
+                  (call us_add
+                    (pair (call px_get row (u32 84)) (call px_get row (u32 88)))
+                    (pair stored (u32 0)))
+                  (and
+                    (or (eq i (u32 0)) (call px_less (second state) row))
+                    (or
+                      (gt (second limit) (second end))
+                      (and (eq (second limit) (second end)) (le (first end) (first limit)))))))))
+          (let totals (first state)
+            (if (not ok)
+              (stop bad)
+              (let l (call us_add (call us_logical totals) (pair size (u32 0)))
+              (let p (call us_add (call us_stored totals) (pair stored (u32 0)))
+                (next
+                  (pair
+                    (make @bf3048660ea9699b5a4b3c7ba813d9ee
+                      (count count)
+                      (deltas (add (field totals deltas) (if delta (u32 1) (u32 0))))
+                      (logical_lo (first l))
+                      (logical_hi (second l))
+                      (stored_lo (first p))
+                      (stored_hi (second p)))
+                    row))))))))))))
+          (finish
+            (let bytes (call us_stored (first state))
+              (if
+                (or
+                  (not packed)
+                  (and (eq (first bytes) (first limit)) (eq (second bytes) (second limit))))
+                (first state)
+                bad)))))))))
+
+(type @bf3048660ea9699b5a4b3c7ba813d9ee
+  (label us_stats)
+  (shape
+    (record
+      (count u32)
+      (deltas u32)
+      (logical_lo u32)
+      (logical_hi u32)
+      (stored_lo u32)
+      (stored_hi u32))))
+
+(fn @c1757c7bedef49d3234b14660f7870df
+  (label us_add)
+  (export)
+  (contract
+    (in (a (pair u32 u32)) (b (pair u32 u32)))
+    (out (pair u32 u32))
+    (require true)
+    (ensure true))
+  (body
+    (let max (u32 4294967295)
+    (let room (sub max (first a))
+    (let carry (gt (first b) room)
+    (let low (if carry (sub (sub (first b) room) (u32 1)) (add (first a) (first b)))
+    (let high_room (sub max (second a))
+      (if (if carry (le high_room (second b)) (gt (second b) high_room))
+        (pair max max)
+        (pair low (add (add (second a) (second b)) (if carry (u32 1) (u32 0))))))))))))
+
+(fn @c557fa6a22ff89efebadf28fdc833e6b
+  (label us_output)
+  (export)
+  (contract
+    (in
+      (loose @bf3048660ea9699b5a4b3c7ba813d9ee)
+      (packed @bf3048660ea9699b5a4b3c7ba813d9ee)
+      (index_bytes u32))
+    (out bool)
+    (require true)
+    (ensure true))
+  (body
+    (use ev_decimal @405676a94971a09bf21207ec9f2fc61a)
+    (use us_decimal @94cfe2a627ed5cab892c766647714c8e)
+    (use us_add @c1757c7bedef49d3234b14660f7870df)
+    (use us_logical @27807c69b5a6f11270a9a0ded7f6383b)
+    (use us_stored @53d0336fbb374281aefebde44b6c3f94)
+    (use ev_size @de17ba36df98c1645464718f70ee2421)
+    (use ev_emit @970154a42a4e290fe37763ef89dcd381)
+    (let line
+      (loop
+        (state (pair (fill u8 8192 0) (u32 0)))
+        (step (range 21))
+        (let part
+          (if (eq step 0)
+            (bytes 80 "{\"objects\":")
+          (if (eq step 1)
+            (call ev_decimal (add (field loose count) (field packed count)))
+          (if (eq step 2)
+            (bytes 80 ",\"loose_whole\":")
+          (if (eq step 3)
+            (call ev_decimal (sub (field loose count) (field loose deltas)))
+          (if (eq step 4)
+            (bytes 80 ",\"loose_deltas\":")
+          (if (eq step 5)
+            (call ev_decimal (field loose deltas))
+          (if (eq step 6)
+            (bytes 80 ",\"packed_whole\":")
+          (if (eq step 7)
+            (call ev_decimal (sub (field packed count) (field packed deltas)))
+          (if (eq step 8)
+            (bytes 80 ",\"packed_deltas\":")
+          (if (eq step 9)
+            (call ev_decimal (field packed deltas))
+          (if (eq step 10)
+            (bytes 80 ",\"logical_bytes\":")
+          (if (eq step 11)
+            (call us_decimal (call us_add (call us_logical loose) (call us_logical packed)))
+          (if (eq step 12)
+            (bytes 80 ",\"stored_bytes\":")
+          (if (eq step 13)
+            (call us_decimal
+              (call us_add
+                (call us_add (call us_stored loose) (call us_stored packed))
+                (pair index_bytes (u32 0))))
+          (if (eq step 14)
+            (bytes 80 ",\"loose_bytes\":")
+          (if (eq step 15)
+            (call us_decimal (call us_stored loose))
+          (if (eq step 16)
+            (bytes 80 ",\"pack_bytes\":")
+          (if (eq step 17)
+            (call us_decimal (call us_stored packed))
+          (if (eq step 18)
+            (bytes 80 ",\"index_bytes\":")
+          (if (eq step 19) (call ev_decimal index_bytes) (bytes 80 "}\n")))))))))))))))))))))
+        (let size (call ev_size part)
+          (next
+            (pair
+              (loop
+                (dst (first state))
+                (j (range size))
+                (next (put dst (add (second state) j) (at part j)))
+                (finish dst))
+              (add (second state) size)))))
+        (finish state))
+      (call ev_emit (first line) (second line)))))

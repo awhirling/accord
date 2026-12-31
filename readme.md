@@ -6,9 +6,9 @@ Accord is a local version control system under development for [Apace](https://g
 
 ## Build
 
-All commands run in one Apace program. Use a trusted checkout of [Apace `1e7bfdb`](https://github.com/awhirling/apace/tree/1e7bfdb794b31e3d8daaaf6fe1dd2a1656034cd5b9f0f85fb0801a798f9cb157) or a compatible newer version and a native compiler B for [Apple silicon](https://github.com/awhirling/apace/blob/main/compiler/macos/readme.md#first-build-with-docker) or [Linux x86-64](https://github.com/awhirling/apace/blob/main/compiler/readme.md#rebuild-from-source). Apace's [process target](https://github.com/awhirling/apace/blob/main/compiler/process/readme.md) uses Apple's command line tools on macOS, or a native assembler and linker through `cc` with glibc on Linux.
+All commands run in one Apace program. Use a trusted checkout of [Apace `99c0c51`](https://github.com/awhirling/apace/tree/99c0c51354789f14334dd1cb0e0a483e4294da4420a31fc4d8b750484980db2f) or a compatible newer version and a native compiler B for [Apple silicon](https://github.com/awhirling/apace/blob/main/compiler/macos/readme.md#first-build-with-docker) or [Linux x86-64](https://github.com/awhirling/apace/blob/main/compiler/readme.md#rebuild-from-source). Apace's [process target](https://github.com/awhirling/apace/blob/main/compiler/process/readme.md) uses Apple's command line tools on macOS, or a native assembler and linker through `cc` with glibc on Linux.
 
-If you have a [portable Apace installation](https://github.com/awhirling/apace/tree/1e7bfdb794b31e3d8daaaf6fe1dd2a1656034cd5b9f0f85fb0801a798f9cb157#use-apace-in-another-project), pass the directory printed by `apps/build.sh`. You can then build and test Accord without an Apace checkout.
+If you have a [portable Apace installation](https://github.com/awhirling/apace/tree/99c0c51354789f14334dd1cb0e0a483e4294da4420a31fc4d8b750484980db2f#use-apace-in-another-project), pass the directory printed by `apps/build.sh`. You can then build and test Accord without an Apace checkout.
 
 ```sh
 ./build.sh --tools "$HOME/apace-tools"
@@ -110,6 +110,18 @@ Keep the full key, including the space. Quote it as one argument. Save recovered
 
 Use a regular file, or omit `FILE` or pass `-` to read standard input. The limit is **16 MiB per object**. Choose an existing local directory for `STORE`. The first write creates its private `objects` directory. A failed lookup or verification exits unsuccessfully and returns no object bytes.
 
+## Storage and compaction
+
+Accord automatically stores differences when a similar object is available and the savings cover the extra information needed to read it. Identical objects share a key. Keep using `get` and `checkout` to retrieve the original bytes.
+
+```sh
+./accord usage "$store"
+./accord compact "$store" ./packed-copy
+./accord usage ./packed-copy
+```
+
+`usage` reports object file sizes, including the pack index. Filesystem allocation, catalogs and private metadata are separate. `compact` builds and verifies a complete, independently writable copy at a new path outside the source. It keeps all revisions, unchanged receipts, standalone snapshots and independent objects. The original stays in place. This can help when many small objects each occupy an entire filesystem block. See [storage details](docs/objects.md#packed-copies) for limits and recovery.
+
 ## Backups and recovery
 
 History grows in [pages of 2,048 events](docs/checkpoints.md#storage-and-recovery). Every save keeps its receipt, including saves that leave the head unchanged. Deleting a definition keeps its ID reserved. [Snapshot limits](docs/snapshots.md#implementation-limits) apply to each snapshot.
@@ -128,6 +140,8 @@ After building, `./build.sh --readable` prints the complete program with quoted 
 tools=$(./tools/installed.sh)
 ./build.sh --readable | APACE_AUTHOR_BUILD="$tools/lib" "$tools/lib/apace-author" focus - ac_commit
 ```
+
+Run `./tests/interoperability.sh FIRST_ACCORD SECOND_ACCORD` to exercise two independent installations on the same local stores.
 
 The standard suite [compares the length calculation](tests/key-parts.edit) with repeated division for every allowed file size. With `apace-author` on your path, you can also check its contract and the two hexadecimal conversions directly.
 
