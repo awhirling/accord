@@ -17,6 +17,35 @@
         (next (put part i (at pack (add base i))))
         (finish part)))))))
 
+(fn @21274c84893add9b0919bd7dfa84f8bc
+  (label ac_named)
+  (export)
+  (contract
+    (in (names (array u8 2097152)) (index u32) (text (array u8 8192)))
+    (out (array u8 8192))
+    (require true)
+    (ensure true))
+  (body
+    (use ac_path @1d157ab8f6e3e9abd91e96d66b0d3d32)
+    (use ac_len @e70ce6b80ebeb7bf542834e26edf0732)
+    (use sb_text @78240a323292650a608616a09d015622)
+    (let path (call ac_path names index)
+    (let n (call ac_len path)
+    (let plain
+      (loop
+        (ok true)
+        (i (range n))
+        (let c (at path i) (if (or (or (le c 31) (eq c 127)) (eq c 34)) (stop false) (next ok)))
+        (finish ok))
+      (if (not plain)
+        text
+        (first
+          (call sb_text
+            (call sb_text
+              (call sb_text (pair (bytes 8192 "\"") (u32 1)) path)
+              (bytes 8192 "\": "))
+            text))))))))
+
 (fn @22d4c3e55450e3f05d749f97d27eb9b1
   (label ac_big_id)
   (export)

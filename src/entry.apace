@@ -71,7 +71,9 @@
           (let made (call sn_build dir changed true)
             (if (gt (second made) (u32 74))
               (call ac_error
-                (bytes 8192 "Could not build a snapshot with the replacement.\n"))
+                (if (eq (at (first made) 0) 0)
+                  (bytes 8192 "Could not build a snapshot with the replacement.\n")
+                  (first made)))
               (call ac_show_key (first made) (second made))))))))))
 
 (fn @1f5e83767851190ce1b58c746df245b4

@@ -134,24 +134,35 @@
   (export)
   (contract
     (in (dir u32) (root (array u8 8192)))
-    (out (array u8 2097152))
+    (out (pair (array u8 8192) u32))
     (require true)
     (ensure true))
   (body
     (use io_argc @81c81d065365ea955a4a48b2085ec960)
-    (use fs_invalid @9fd3b00ac79877defd5c418601c76d96)
     (use io_open @8f8cc1f0a53e920baad2d8ed8a5d9f34)
     (use io_cwd @85788beb5c5886e4e8c148c22133308d)
     (use fs_prepare @defff599bcafc1d458794f1a4aaa4161)
     (use io_close @83e2a299af2cb9c3ea00f0f1c56d6e02)
+    (use ac_get @9cc677aa87ad5f5942c1a437bdd55c00)
+    (use sn_build @432fe52245e52d46cdb70398b66e1f33)
     (let argc (call io_argc)
       (if (or (or (gt (u32 4) argc) (gt argc (u32 2052))) (not (eq (rem argc (u32 2)) (u32 0))))
-        (call fs_invalid)
+        (pair
+          (bytes 8192 "Select at most 1,024 files with --source or --file.\n")
+          (u32 4294967295))
         (let fd (call io_open (call io_cwd) root (u32 1))
           (if (eq fd (u32 4294967295))
-            (call fs_invalid)
+            (pair
+              (bytes 8192 "Could not open the project directory.\n")
+              (u32 4294967295))
             (let packed (call fs_prepare fd dir root (div (sub argc (u32 4)) (u32 2)))
-              (if (call io_close fd) packed (call fs_invalid)))))))))
+              (if (not (call io_close fd))
+                (pair
+                  (bytes 8192 "Could not close the project directory.\n")
+                  (u32 4294967295))
+              (if (gt (call ac_get (first packed) (u32 0)) (u32 1024))
+                (pair (second packed) (u32 4294967295))
+                (call sn_build dir (first packed) true))))))))))
 
 (fn @149748afa6cccbd08b1f913481bd7f7e
   (label fs_collect)
@@ -164,7 +175,7 @@
       (names (array u8 2097152))
       (count u32)
       (indices (array u32 1024)))
-    (out (array u8 2097152))
+    (out (pair (array u8 2097152) (array u8 8192)))
     (require true)
     (ensure true))
   (body
@@ -181,56 +192,59 @@
     (use fs_version @101145c7466799debb666fbcd1e75ab5)
     (use io_stat @fdc0f635b7d28e170853aee9c9f48c63)
     (use io_close @83e2a299af2cb9c3ea00f0f1c56d6e02)
+    (use ac_get @9cc677aa87ad5f5942c1a437bdd55c00)
     (let last (sub count (u32 1))
     (let start (add (call ac_field names last (u32 0)) (call ac_field names last (u32 1)))
     (let inventory (call fs_inventory root objects names count indices start)
-      (if (not (second inventory))
-        (call fs_invalid)
-        (let originals (first inventory)
-        (let keys (call fs_assets root objects names count indices originals)
-          (if (eq (at keys 0) 255)
-            (call fs_invalid)
-            (loop
-              (state
-                (pair names
-                  (pair
-                    (pair (u32 0) start)
-                    (pair (pair (u32 4294967295) (u32 0)) (pair (u32 0) (u32 0))))))
-              (step (range (u32 4194304)))
-              (let cursor (second state)
-              (let i (first (first cursor))
-              (let pos (second (first cursor))
-              (let fd (first (first (second cursor)))
-              (let limit (second (first (second cursor)))
-              (let used (first (second (second cursor)))
-              (let size (second (second (second cursor)))
-                (if (eq i count)
-                  (if (call fs_recheck root objects root_name (first state) count originals)
-                    (stop (first state))
-                    (stop (call fs_invalid)))
-                (if (eq fd (u32 4294967295))
-                  (let index (at indices i)
-                  (let path_pos (call ac_field names index (u32 0))
-                  (let path_length (call ac_field names index (u32 1))
-                  (let source (eq (call ac_field names index (u32 4)) (u32 3))
-                  (let st (at originals i)
-                  (let opened
-                    (if source
-                      (call fs_reopen root objects (call ac_path names index) path_length st)
-                      (u32 4294967294))
-                    (if (eq opened (u32 4294967295))
-                      (stop (call fs_invalid))
-                      (let n
-                        (if source (field st size_lo) (convert u32 (at keys (mul i (u32 75)))))
-                      (let kind
-                        (if source
-                          (u32 3)
-                        (if (eq (band (field st mode) (u32 73)) (u32 0)) (u32 1) (u32 2)))
-                      (let base (add (u32 4) (mul i (u32 20)))
-                      (let row (call fs_record path_pos path_length pos n kind)
-                        (next
-                          (pair
-                            (put
+      (if (not (eq (at (second inventory) 0) 0))
+        (pair (call fs_invalid) (second inventory))
+        (let pack
+          (let originals (first inventory)
+          (let keys (call fs_assets root objects names count indices originals)
+            (if (eq (at keys 0) 255)
+              (call fs_invalid)
+              (loop
+                (state
+                  (pair names
+                    (pair
+                      (pair (u32 0) start)
+                      (pair (pair (u32 4294967295) (u32 0)) (pair (u32 0) (u32 0))))))
+                (step (range (u32 4194304)))
+                (let cursor (second state)
+                (let i (first (first cursor))
+                (let pos (second (first cursor))
+                (let fd (first (first (second cursor)))
+                (let limit (second (first (second cursor)))
+                (let used (first (second (second cursor)))
+                (let size (second (second (second cursor)))
+                  (if (eq i count)
+                    (if (call fs_recheck root objects root_name (first state) count originals)
+                      (stop (first state))
+                      (stop (call fs_invalid)))
+                  (if (eq fd (u32 4294967295))
+                    (let index (at indices i)
+                    (let path_pos (call ac_field names index (u32 0))
+                    (let path_length (call ac_field names index (u32 1))
+                    (let source (eq (call ac_field names index (u32 4)) (u32 3))
+                    (let st (at originals i)
+                    (let opened
+                      (if source
+                        (call fs_reopen root objects (call ac_path names index) path_length st)
+                        (u32 4294967294))
+                      (if (eq opened (u32 4294967295))
+                        (stop (call fs_invalid))
+                        (let n
+                          (if source
+                            (field st size_lo)
+                            (convert u32 (at keys (mul i (u32 75)))))
+                        (let kind
+                          (if source
+                            (u32 3)
+                          (if (eq (band (field st mode) (u32 73)) (u32 0)) (u32 1) (u32 2)))
+                        (let base (add (u32 4) (mul i (u32 20)))
+                        (let row (call fs_record path_pos path_length pos n kind)
+                          (next
+                            (pair
                               (put
                                 (put
                                   (put
@@ -242,69 +256,75 @@
                                               (put
                                                 (put
                                                   (put
-                                                    (first state)
-                                                    (add base (u32 0))
-                                                    (at row 0))
-                                                  (add base (u32 1))
-                                                  (at row 1))
-                                                (add base (u32 2))
-                                                (at row 2))
-                                              (add base (u32 4))
-                                              (at row 4))
-                                            (add base (u32 5))
-                                            (at row 5))
-                                          (add base (u32 8))
-                                          (at row 8))
-                                        (add base (u32 9))
-                                        (at row 9))
-                                      (add base (u32 10))
-                                      (at row 10))
-                                    (add base (u32 12))
-                                    (at row 12))
-                                  (add base (u32 13))
-                                  (at row 13))
-                                (add base (u32 14))
-                                (at row 14))
-                              (add base (u32 16))
-                              (at row 16))
-                            (pair
-                              (pair i pos)
+                                                    (put
+                                                      (first state)
+                                                      (add base (u32 0))
+                                                      (at row 0))
+                                                    (add base (u32 1))
+                                                    (at row 1))
+                                                  (add base (u32 2))
+                                                  (at row 2))
+                                                (add base (u32 4))
+                                                (at row 4))
+                                              (add base (u32 5))
+                                              (at row 5))
+                                            (add base (u32 8))
+                                            (at row 8))
+                                          (add base (u32 9))
+                                          (at row 9))
+                                        (add base (u32 10))
+                                        (at row 10))
+                                      (add base (u32 12))
+                                      (at row 12))
+                                    (add base (u32 13))
+                                    (at row 13))
+                                  (add base (u32 14))
+                                  (at row 14))
+                                (add base (u32 16))
+                                (at row 16))
                               (pair
-                                (pair opened (add pos n))
-                                (pair (u32 0) (if source (u32 0) n)))))))))))))))))
-                (if (gt size used)
-                  (let byte
-                    (if (eq fd (u32 4294967294))
-                      (at keys (add (mul i (u32 75)) (add used (u32 1))))
-                      (call fs_scratch root_name used))
-                    (next
-                      (pair
-                        (put (first state) pos byte)
-                        (pair
-                          (pair i (add pos (u32 1)))
-                          (pair (pair fd limit) (pair (add used (u32 1)) size))))))
-                  (let left (sub limit pos)
-                  (let got (if (eq fd (u32 4294967294)) (u32 0) (call fs_read_file fd left))
-                    (if (or (eq got (u32 0)) (gt got left))
-                      (let ok
-                        (and
-                          (and (eq left (u32 0)) (eq got (u32 0)))
-                          (or
-                            (eq fd (u32 4294967294))
-                            (call fs_version (at originals i) (call io_stat fd))))
-                        (if (not (and (or (eq fd (u32 4294967294)) (call io_close fd)) ok))
-                          (stop (call fs_invalid))
-                          (next
-                            (pair
-                              (first state)
-                              (pair
-                                (pair (add i (u32 1)) pos)
-                                (pair (pair (u32 4294967295) (u32 0)) (pair (u32 0) (u32 0))))))))
+                                (pair i pos)
+                                (pair
+                                  (pair opened (add pos n))
+                                  (pair (u32 0) (if source (u32 0) n)))))))))))))))))
+                  (if (gt size used)
+                    (let byte
+                      (if (eq fd (u32 4294967294))
+                        (at keys (add (mul i (u32 75)) (add used (u32 1))))
+                        (call fs_scratch root_name used))
                       (next
                         (pair
-                          (first state)
-                          (pair (pair i pos) (pair (pair fd limit) (pair (u32 0) got))))))))))))))))))
-              (finish (call fs_invalid))))))))))))
+                          (put (first state) pos byte)
+                          (pair
+                            (pair i (add pos (u32 1)))
+                            (pair (pair fd limit) (pair (add used (u32 1)) size))))))
+                    (let left (sub limit pos)
+                    (let got (if (eq fd (u32 4294967294)) (u32 0) (call fs_read_file fd left))
+                      (if (or (eq got (u32 0)) (gt got left))
+                        (let ok
+                          (and
+                            (and (eq left (u32 0)) (eq got (u32 0)))
+                            (or
+                              (eq fd (u32 4294967294))
+                              (call fs_version (at originals i) (call io_stat fd))))
+                          (if (not (and (or (eq fd (u32 4294967294)) (call io_close fd)) ok))
+                            (stop (call fs_invalid))
+                            (next
+                              (pair
+                                (first state)
+                                (pair
+                                  (pair (add i (u32 1)) pos)
+                                  (pair (pair (u32 4294967295) (u32 0)) (pair (u32 0) (u32 0))))))))
+                        (next
+                          (pair
+                            (first state)
+                            (pair (pair i pos) (pair (pair fd limit) (pair (u32 0) got))))))))))))))))))
+                (finish (call fs_invalid))))))
+          (if (eq (call ac_get pack (u32 0)) count)
+            (pair pack (fill u8 8192 0))
+            (pair
+              (call fs_invalid)
+              (bytes 8192 "Could not capture every file. Check that the files are stable and the store is writable.\n"))))))))))
 
 (fn @2a97f81ef1bd02bf9c53d2611bfdfb8d
   (label fs_same_file)
@@ -945,7 +965,7 @@
       (count u32)
       (indices (array u32 1024))
       (start u32))
-    (out (pair (array @173f4488784b64614ef2d6f811ae263b 1024) bool))
+    (out (pair (array @173f4488784b64614ef2d6f811ae263b 1024) (array u8 8192)))
     (require (and (le start (u32 2097152)) (le count (u32 1024))))
     (ensure true))
   (body
@@ -953,6 +973,7 @@
     (use ac_field @df321006f73e69e380b6568af2514dbc)
     (use fs_member @6d68a165f66dd4d4770e4804b1033ac2)
     (use ac_path @1d157ab8f6e3e9abd91e96d66b0d3d32)
+    (use ac_named @21274c84893add9b0919bd7dfa84f8bc)
     (use io_close @83e2a299af2cb9c3ea00f0f1c56d6e02)
     (use fs_regular @64d5ee19d9a9ad842c9967037c813a7a)
     (use fs_key_length @029da96341dab9b98e6fdcd7f34b9c1f)
@@ -973,22 +994,40 @@
           (call ac_field names index (u32 1))
           false)
         (if (eq fd (u32 4294967295))
-          (stop (pair (first state) false))
+          (stop
+            (pair
+              (first state)
+              (call ac_named names index
+                (bytes 8192 "Could not open this file. Check the path and access.\n"))))
           (let st (call io_stat fd)
             (if (not (and (call io_close fd) (call fs_regular st remaining source)))
-              (stop (pair (first state) false))
+              (stop
+                (pair
+                  (first state)
+                  (call ac_named names index
+                    (bytes 8192 "Check the file type, size and executable permissions.\n"))))
               (let n (field st size_lo)
-              (let code (if source (add n (u32 1)) (u32 0))
-              (let reserve (if source n (call fs_key_length n))
-                (if (or (gt code code_room) (gt reserve pack_room))
-                  (stop (pair (first state) false))
-                  (next
+                (if (and source (eq n (u32 0)))
+                  (stop
                     (pair
-                      (put (first state) i st)
-                      (pair
-                        (sub remaining n)
-                        (pair (sub code_room code) (sub pack_room reserve))))))))))))))))))
-      (finish (pair (first state) true)))))
+                      (first state)
+                      (call ac_named names index
+                        (bytes 8192 "Start each managed source file with (apace 0).\n"))))
+                  (let code (if source (add n (u32 1)) (u32 0))
+                  (let reserve (if source n (call fs_key_length n))
+                    (if (or (gt code code_room) (gt reserve pack_room))
+                      (stop
+                        (pair
+                          (first state)
+                          (call ac_named names index
+                            (bytes 8192 "This file would exceed the project size limits.\n"))))
+                      (next
+                        (pair
+                          (put (first state) i st)
+                          (pair
+                            (sub remaining n)
+                            (pair (sub code_room code) (sub pack_room reserve)))))))))))))))))))
+      (finish (pair (first state) (fill u8 8192 0))))))
 
 (fn @aa8fdb6bb9e85e7e4833db006b65ab8b
   (label fs_read_file)
@@ -1114,7 +1153,7 @@
   (export)
   (contract
     (in (fd u32) (dir u32) (root (array u8 8192)) (count u32))
-    (out (array u8 2097152))
+    (out (pair (array u8 2097152) (array u8 8192)))
     (require true)
     (ensure true))
   (body
@@ -1125,15 +1164,21 @@
     (use fs_indexes @0ed10e6e3a47617bf72692ed96aca681)
     (use fs_collect @149748afa6cccbd08b1f913481bd7f7e)
     (if (not (call fs_tree fd dir))
-      (call fs_invalid)
+      (pair
+        (call fs_invalid)
+        (bytes 8192 "Choose a project directory outside the object store.\n"))
       (let names (call fs_select count)
         (if (eq count (u32 0))
-          names
+          (pair names (fill u8 8192 0))
         (if (not (eq (call ac_get names (u32 0)) count))
-          (call fs_invalid)
+          (pair
+            (call fs_invalid)
+            (bytes 8192 "Use --source or --file with a relative path inside the project.\n"))
           (let indices (call fs_indexes names count)
             (if (eq (at indices 0) (u32 4294967295))
-              (call fs_invalid)
+              (pair
+                (call fs_invalid)
+                (bytes 8192 "Select each path only once and check for conflicting names.\n"))
               (call fs_collect fd dir root names count indices)))))))))
 
 (fn @e3306dfce2b7a3554ea5fb2b64732f19

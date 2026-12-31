@@ -10,6 +10,8 @@ Supply an existing store and project root. Each `--source` or `--file` selects o
 - **Ordinary files** keep every byte and the distinction between plain and executable. An example program can be ordinary data even if its IDs repeat those of the managed program. Empty files are preserved. Directories are implicit.
 - Use UTF-8 names, forward slashes and exact spelling. Absolute paths, drive prefixes, backslashes, empty components, `.`, `..`, symbolic links, multiply linked files, special files and paths inside the object directory are rejected. Choose trusted root and destination parent directories. Accord needs access to inspect their ancestors to check that the trees stay outside the store's object directory.
 
+If capture fails, read the diagnostic on standard error. For example, a missing header, a broken declaration or a second definition with the same ID can point to a specific file, even if several sources follow it. A missing binding can involve more than one file. Check the selection as well as the call. Accord omits names containing quotes or ASCII control characters from these messages.
+
 Accord checks the selection and sizes before saving any files. It reads each selected file into a buffer, checks its identity, size, mode and change time around the read and rechecks the selected names after the last read. A detected change aborts the operation. These checks rely on filesystem metadata. If another program is actively replacing files, capture a stable project view first.
 
 Accord saves ordinary file contents as [objects](objects.md) and keeps only their keys in the project buffer. This lets a project hold several large files while leaving room for the source text.

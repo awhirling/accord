@@ -213,6 +213,31 @@
       (let y (at data (add b i)) (if (eq x y) (next lower) (stop (gt y x)))))
       (finish lower))))
 
+(fn @23cc663730e8a3ab17a46ae81e024b12
+  (label sb_origin)
+  (export)
+  (contract
+    (in (data (array u8 1048576)) (n u32))
+    (out u32)
+    (require (le n (len data)))
+    (ensure true))
+  (body
+    (use scan @7434966edc3bff3696e7c53bc940d8a1)
+    (use catalog @d2e14e3d1021f856af4db3d765e7395b)
+    (let tokens (call scan data n)
+    (let state (second tokens)
+    (let last (field state count)
+    (let pos
+      (if (eq (field state err) 0)
+        (let info (second (call catalog data (first tokens) last))
+        (let i (field info i) (if (le i last) (field (at (first tokens) i) lo) n)))
+        (field state pos))
+      (loop
+        (file (u32 0))
+        (i (range pos))
+        (if (eq (at data i) 0) (next (add file (u32 1))) (next file))
+        (finish file))))))))
+
 (fn @26cf60d41ef463cd8d4bdc644e3aabfb
   (label sb_canonical)
   (export)
@@ -340,34 +365,29 @@
     (use sb_inputs @3d657b7e42570632014cd6436a428aee)
     (use sb_failure @f4c8eca126847da5a17c96aa88922023)
     (use sb_sources @166ea4c4f3adb4cada6b008e675293ff)
+    (use sb_issue @92357b5316c1f8c1724d0bc5178e3b2a)
     (use expand_literals @8f2f15fee55e2ada438573d93bd33daa)
-    (use project @6ac3bdea7a9f18867a1afbc533cc621a)
-    (use error_reply @9a10df9036100aaecd7dc99e564e3267)
-    (use sb_root @6cc5f3279a12b39d40aad52edddded0b)
+    (use sb_program @8c37b508a57e177be7b5ea13fa173c92)
     (let count (call ac_get pack (u32 0))
       (if (not (call sb_inputs pack count))
         (call sb_failure)
         (let input (call sb_sources pack count)
           (if (gt (second input) (u32 1048576))
-            (call sb_failure)
+            (call sb_issue 7)
             (let quoted
               (loop
                 (found false)
                 (i (range (second input)))
                 (if (eq (at (first input) i) 34) (stop true) (next found))
                 (finish found))
-            (let projection
               (if quoted
                 (let expanded (call expand_literals (first input) (second input))
                   (if (eq (first expanded) 0)
-                    (call project (first (second expanded)) (second (second expanded)))
-                    (call error_reply 1)))
-                (call project (first input) (second input)))
-              (if (not (eq (first projection) 0))
-                (call sb_failure)
-                (call sb_root dir publish pack count
-                  (first (second projection))
-                  (second (second projection))))))))))))
+                    (call sb_program dir publish pack count
+                      (first (second expanded))
+                      (second (second expanded)))
+                    (call sb_issue 8)))
+                (call sb_program dir publish pack count (first input) (second input))))))))))
 
 (fn @443c767d17d905b9dd061c9a69c4954c
   (label sb_large)
@@ -562,6 +582,47 @@
                         (total updated)))))))))))))))))
       (finish (pair (first s) (u32 4294967295))))))
 
+(fn @8c37b508a57e177be7b5ea13fa173c92
+  (label sb_program)
+  (export)
+  (contract
+    (in
+      (dir u32)
+      (publish bool)
+      (pack (array u8 2097152))
+      (count u32)
+      (data (array u8 1048576))
+      (n u32))
+    (out (pair (array u8 8192) u32))
+    (require (le n (len data)))
+    (ensure true))
+  (body
+    (use project @6ac3bdea7a9f18867a1afbc533cc621a)
+    (use sb_root @6cc5f3279a12b39d40aad52edddded0b)
+    (use sb_issue @92357b5316c1f8c1724d0bc5178e3b2a)
+    (use sb_origin @23cc663730e8a3ab17a46ae81e024b12)
+    (use ac_field @df321006f73e69e380b6568af2514dbc)
+    (use ac_named @21274c84893add9b0919bd7dfa84f8bc)
+    (let projection (call project data n)
+      (if (eq (first projection) 0)
+        (call sb_root dir publish pack count
+          (first (second projection))
+          (second (second projection)))
+        (let code (at (first (second projection)) 0)
+        (let failure (call sb_issue code)
+          (if (or (not publish) (gt code 5))
+            failure
+            (let target (call sb_origin data n)
+              (loop
+                (source (u32 0))
+                (i (range count))
+                (if (eq (call ac_field pack i (u32 4)) (u32 3))
+                  (if (eq target source)
+                    (stop (pair (call ac_named pack i (first failure)) (u32 4294967295)))
+                    (next (add source (u32 1))))
+                  (next source))
+                (finish failure))))))))))
+
 (fn @8c61c0df64e4e75173fbaa77aa781039
   (label sb_matches)
   (export)
@@ -585,6 +646,35 @@
       (let expected (if (and (not final) (eq c 10)) 32 c)
         (if (eq (at pack (add pos i)) expected) (next ok) (stop false))))))
       (finish ok))))
+
+(fn @92357b5316c1f8c1724d0bc5178e3b2a
+  (label sb_issue)
+  (export)
+  (contract
+    (in (code u8))
+    (out (pair (array u8 8192) u32))
+    (require true)
+    (ensure (eq (second result) (u32 4294967295))))
+  (body
+    (pair
+      (if (eq code 1)
+        (bytes 8192 "Check the spelling and parentheses in the managed sources.\n")
+      (if (eq code 2)
+        (bytes 8192 "The managed program exceeds the source or definition limits.\n")
+      (if (eq code 3)
+        (bytes 8192 "Start each managed source file with (apace 0).\n")
+      (if (eq code 4)
+        (bytes 8192 "Check the function and type declarations in the managed sources.\n")
+      (if (eq code 5)
+        (bytes 8192 "Two definitions share the same ID. Give each one a distinct ID.\n")
+      (if (eq code 6)
+        (bytes 8192 "Check that every reference and call has a matching definition and binding.\n")
+      (if (eq code 7)
+        (bytes 8192 "Managed sources must fit in 1 MiB together and contain no zero bytes.\n")
+      (if (eq code 8)
+        (bytes 8192 "Check quoted byte arrays and their expanded size.\n")
+        (bytes 8192 "Could not read the managed program.\n")))))))))
+      (u32 4294967295))))
 
 (fn @9524de7b9d17cdfe4970cb06f0dfc1e2
   (label sb_part_key)

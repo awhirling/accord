@@ -32,6 +32,7 @@
     (use ac_help @820f2236fea301eb07ff2e13fafe2845)
     (use io_arg @f4959dbe862690799e492d24ddb84d77)
     (use ac_mode @6c6f81ca0d4afc61ed0e67fc2d09d9ff)
+    (use ac_snapshot @4068eb8f7773a7389c2b0481117ec190)
     (use object_cli @e5b0373b973119a842f436c3e40cae3f)
     (use ac_history @46a249580f3ee800c3471ff65a2eb2ed)
     (use ac_id_command @78e1ce901dcec37731515cde078684a0)
@@ -45,6 +46,8 @@
         (call ac_help)
         (let arg (call io_arg (u32 1))
         (let mode (call ac_mode (first arg) (second arg) argc)
+          (if (eq mode 1)
+            (if (call ac_snapshot) 0 1)
           (if (eq mode 0)
             (let code (call object_cli)
               (if (eq code 2)
@@ -65,7 +68,7 @@
             (let warning
               (call ac_error
                 (bytes 8192 "Accord could not complete the request.\n"))
-              1)))))))))
+              1))))))))))
 
 (fn @39efa7aa9a7d3d2870130c2ea23fb58a
   (label ac_project)
@@ -76,62 +79,89 @@
     (require true)
     (ensure true))
   (body
-    (use fs_capture @124f59304a5284c6ae15ae4e70347841)
-    (use ac_get @9cc677aa87ad5f5942c1a437bdd55c00)
-    (use sn_build @432fe52245e52d46cdb70398b66e1f33)
-    (use ac_show_key @eaf5b149302f1c7b3ddeb37ec6d92491)
     (use ac_key @77ee7ccec5815f8484c115b0350816ef)
     (use io_arg @f4959dbe862690799e492d24ddb84d77)
     (use ac_matches @077ce591a3e161aa2a6b4d9f0048fb31)
     (use ac_diff @05fe1b55db73893334fa9a44326e45e3)
     (use sn_program @131afc7ba995a0d4d403f16859e8d0ec)
     (use sn_read_known @80efb78c64853435b1121de3dc412157)
+    (use ac_get @9cc677aa87ad5f5942c1a437bdd55c00)
     (use sn_files @02d101e5a6c4d8f9eafbc5baf08b5da2)
     (use rw_run @32a97444621852784532f138e62f0e5b)
+    (use ac_show_key @eaf5b149302f1c7b3ddeb37ec6d92491)
     (use ac_print_program @e23574b38e66b61fe1facdc72c73892b)
     (use sn_entry @bb17b3d6ab2276be067b1fd51a3b612e)
     (use fs_checkout @8c794b94ee6ef6ae56cf2afa4558a7d8)
-    (if (eq mode 1)
-      (let pack (call fs_capture dir arg)
-        (and
-          (le (call ac_get pack (u32 0)) (u32 1024))
-          (let made (call sn_build dir pack true) (call ac_show_key (first made) (second made)))))
-      (and
-        (and (le n (u32 74)) (eq (call ac_key arg (u32 0) n) n))
-        (if (eq mode 5)
-          (let after (call io_arg (u32 4))
-          (let json (eq argc (u32 6))
+    (and
+      (and (le n (u32 74)) (eq (call ac_key arg (u32 0) n) n))
+      (if (eq mode 5)
+        (let after (call io_arg (u32 4))
+        (let json (eq argc (u32 6))
+          (and
             (and
-              (and
-                (le (second after) (u32 74))
-                (eq (call ac_key (first after) (u32 0) (second after)) (second after)))
-            (and
-              (or
-                (not json)
-                (let option_arg (call io_arg (u32 5))
-                  (call ac_matches
-                    (first option_arg)
-                    (second option_arg)
-                    (bytes 8192 "--json"))))
-              (call ac_diff dir arg n (first after) (second after) json)))))
-          (let code (call sn_program dir arg n)
-          (let pack (call sn_read_known dir arg n (first code) (second code))
-            (and
-              (le (call ac_get pack (u32 0)) (u32 1024))
-              (if (eq mode 14)
-                (call sn_files pack)
-              (if (eq mode 13)
-                (call rw_run dir pack (first code) (second code))
-              (if (eq mode 2)
-                (call ac_show_key arg n)
-              (if (eq mode 3)
-                (call ac_print_program (first code) (second code))
-                (let dest (call io_arg (u32 4))
-                  (and
-                    (le (second dest) (u32 8191))
-                    (if (or (eq mode 11) (eq mode 12))
-                      (call sn_entry dir pack (first dest) (second dest) (eq mode 12))
-                      (call fs_checkout dir (first dest) pack))))))))))))))))
+              (le (second after) (u32 74))
+              (eq (call ac_key (first after) (u32 0) (second after)) (second after)))
+          (and
+            (or
+              (not json)
+              (let option_arg (call io_arg (u32 5))
+                (call ac_matches
+                  (first option_arg)
+                  (second option_arg)
+                  (bytes 8192 "--json"))))
+            (call ac_diff dir arg n (first after) (second after) json)))))
+        (let code (call sn_program dir arg n)
+        (let pack (call sn_read_known dir arg n (first code) (second code))
+          (and
+            (le (call ac_get pack (u32 0)) (u32 1024))
+            (if (eq mode 14)
+              (call sn_files pack)
+            (if (eq mode 13)
+              (call rw_run dir pack (first code) (second code))
+            (if (eq mode 2)
+              (call ac_show_key arg n)
+            (if (eq mode 3)
+              (call ac_print_program (first code) (second code))
+              (let dest (call io_arg (u32 4))
+                (and
+                  (le (second dest) (u32 8191))
+                  (if (or (eq mode 11) (eq mode 12))
+                    (call sn_entry dir pack (first dest) (second dest) (eq mode 12))
+                    (call fs_checkout dir (first dest) pack)))))))))))))))
+
+(fn @4068eb8f7773a7389c2b0481117ec190
+  (label ac_snapshot)
+  (export)
+  (contract (in) (out bool) (require true) (ensure true))
+  (body
+    (use io_arg @f4959dbe862690799e492d24ddb84d77)
+    (use ac_error @4f118c3d2097e2cd9cfbba7da46be7f9)
+    (use obj_dir @25656f081addab67e8c823725993fb35)
+    (use fs_capture @124f59304a5284c6ae15ae4e70347841)
+    (use io_close @83e2a299af2cb9c3ea00f0f1c56d6e02)
+    (use ac_show_key @eaf5b149302f1c7b3ddeb37ec6d92491)
+    (let root (call io_arg (u32 2))
+    (let arg (call io_arg (u32 3))
+      (if (or (gt (second root) (u32 8191)) (gt (second arg) (u32 8191)))
+        (call ac_error
+          (bytes 8192 "The store or project path is too long.\n"))
+        (let dir (call obj_dir (first root) true)
+          (if (eq dir (u32 4294967295))
+            (call ac_error
+              (bytes 8192 "Could not open or create the object store.\n"))
+            (let made (call fs_capture dir (first arg))
+              (if (not (call io_close dir))
+                (call ac_error
+                  (bytes 8192 "Could not close the object store.\n"))
+              (if (gt (second made) (u32 74))
+                (call ac_error
+                  (if (eq (at (first made) 0) 0)
+                    (bytes 8192 "Could not save the snapshot. Check the project limits and available storage.\n")
+                    (first made)))
+                (or
+                  (call ac_show_key (first made) (second made))
+                  (call ac_error
+                    (bytes 8192 "Could not print the snapshot key.\n")))))))))))))
 
 (fn @6c6f81ca0d4afc61ed0e67fc2d09d9ff
   (label ac_mode)
@@ -274,7 +304,7 @@
     (let arg (call io_arg (u32 3))
       (and
         (and (le (second root) (u32 8191)) (le (second arg) (u32 8191)))
-        (let dir (call obj_dir (first root) (eq mode 1))
+        (let dir (call obj_dir (first root) false)
           (and
             (not (eq dir (u32 4294967295)))
             (let ok (call ac_project dir mode (first arg) (second arg) argc)

@@ -105,6 +105,44 @@ reject snapshot "$db" "$root" --source bad
 sed 's/(body (bnot/(body (use unused @00000000000000000000000000000000) (bnot/' tests/flip.apace > "$root/bad"
 reject snapshot "$db" "$root" --source bad
 
+# Report one reason on stderr. Resolve the path in source order, even when
+# ordinary files or earlier source files come first in the saved file map.
+diagnose() {
+    expected=$1
+    shift
+    reject snapshot "$db" "$root" "$@"
+    test "$(wc -l < "$tmp/error")" -eq 1
+    grep -Fq "$expected" "$tmp/error"
+}
+tail -n +2 "$root/code/caller" > "$root/without header"
+printf '(apace 0)\n' > "$root/first"
+diagnose '"without header": Start each managed source file with (apace 0).' \
+    --source 'without header' --file local --source first --source helper.apace
+diagnose '"not here": Could not open' --file 'not here' --file local
+diagnose 'Select each path only once' --file local --file local
+diagnose 'relative path' --file ../local
+diagnose 'matching definition' --source code/caller
+diagnose 'same ID' --source data.apace --source helper.apace
+: > "$root/bad"
+diagnose '"bad": Start each managed' --source bad
+printf '(apace 0) (' > "$root/bad"
+diagnose '"bad": Check the spelling' --source bad
+printf '(apace 0) (fn broken)' > "$root/bad"
+diagnose '"bad": Check the function' --source bad
+printf '(apace 0) "broken"' > "$root/bad"
+diagnose 'quoted byte arrays' --source bad
+printf '(apace 0)\000' > "$root/bad"
+diagnose 'zero bytes' --source bad
+# A file name cannot inject an extra diagnostic.
+multiline='misleading
+text'
+printf 'bad' > "$root/$multiline"
+diagnose 'Check the spelling' --source "$multiline"
+if grep -q misleading "$tmp/error"; then exit 1; fi
+reject replace "$db" "$snapshot" code/caller "$root/without header"
+grep -Fq '"code/caller": Start each managed source file' "$tmp/error"
+test "$(./accord verify-snapshot "$db" "$snapshot")" = "$snapshot"
+
 # Empty selection, empty sources, UTF-8 names and arbitrary ordinary data.
 empty=$(./accord snapshot "$db" "$root")
 test "$(./accord files "$db" "$empty")" = '[]'
