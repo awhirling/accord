@@ -65,6 +65,12 @@ On Apple silicon, two files of 2 MiB and 16 MiB and a second version of each too
 
 Over five trials, the median time to store the edited 16 MiB file rose from 782 to 1,522 ms. Reading it took 1,474 ms, up from 776 ms. A full audit of all four versions took 2,455 ms, up from 1,709 ms. Copying them with `compact` took 2,533 ms, down from 3,553 ms. These timings include a check of the entire base even where the new version overwrites it. The [large file tests](../tests/wide.sh) exercise the size savings and check that a damaged base prevents reading its dependents.
 
+### Edits spread across a file
+
+On Apple silicon, replacing the first and last byte of a 2 MiB object previously cost another 2 MiB. The [sparse writer](objects.md#above-1-mib) stored the same change in 105 bytes. In five paired runs, median write time rose from 123 to 209 ms and read time rose from 100 to 194 ms. An edit at one quarter and three quarters of the file went from 1,048,668 bytes to 105 bytes. Those writes took 229 and 219 ms and reads took 185 and 194 ms respectively.
+
+A separate 16 MiB exercise replaced 25 evenly spaced bytes including both ends. It stored 312 bytes. With 1,013 replacements the result was 9,204 bytes. Beyond that count the final run includes any remaining gaps, so cost depends on their size. [The regression test](../tests/sparse.sh) crosses the table limit and checks a complete recovery.
+
 ### Reconstructing a file map
 
 Full replay of those 66 Apace revisions took a median of 8.74 seconds before staging short entries and 3.18 seconds after. The packed copy took 9.68 and 4.10 seconds respectively. These were five interleaved runs of `verify-history --full` on Apple silicon with the same compiler and store. Each replay returned the same counts and head. Cached verification already skips reconstruction of previously verified maps.

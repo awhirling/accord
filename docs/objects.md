@@ -40,9 +40,14 @@ Each instruction starts with a byte. Bit 7 selects copy from the base when set o
 
 ### Above 1 MiB
 
-The [large object writer](../src/wide.apace) keeps a hint for a recent whole base in each size range. The boundaries are 1.5, 3, 6 and 12 MiB. It finds the longest common prefix, then the longest common suffix without overlap. Only the bytes between those regions need storage. A one-byte replacement takes 92 bytes. Changes near opposite ends can leave too little in common to save space. Reads of a difference may take longer because they also check the base.
+The [large object writer](../src/wide.apace) keeps a hint for a recent whole base in each size range. The boundaries are 1.5, 3, 6 and 12 MiB. It finds the longest common prefix, then the longest common suffix without overlap. One replacement byte takes 92 bytes of storage. If the two files are the same length, Accord can also keep several separate runs of changed bytes. Replacing the first and last byte then takes 105 bytes. Both forms use one verified whole base. A read can take longer because Accord checks the base and the result.
 
-A large difference starts with `ACCORDW1`, a one-byte key length and a zero-padded 74-byte base key. Two little-endian 32-bit counts give the common prefix and suffix lengths in bytes. All remaining bytes are the literal middle, which can be empty. The 91-byte header, base length and target length determine the exact required file length. Both objects must exceed 1 MiB.
+Both formats start with an eight-byte tag, a one-byte key length and a zero-padded 74-byte base key. Both objects must exceed 1 MiB. All counts and positions below are little-endian 32-bit integers.
+
+- **Single edit** (`ACCORDW1`). Two counts give the common prefix and suffix lengths in bytes. The remaining bytes are the literal middle, which can be empty. The 91-byte header, base length and target length determine the exact file length. This format handles insertions and deletions too.
+- **Separate edits** (`ACCORDS1`). A count from 2 through 1,013 precedes a table of byte positions and lengths, followed by the literal bytes for each run in order. Every run is nonempty, fits the result and starts and ends on a differing byte. Bytes outside the runs come from the same position in the base.
+
+A table entry takes eight bytes, so the writer keeps gaps of up to eight identical bytes inside a run. It splits at longer gaps until the table fills. The final run then extends to the last differing byte. The table and fixed fields together take at most 8,191 bytes. The writer chooses separate edits only when they beat a single edit and save at least 16 bytes over a whole file. The reader checks the exact table and payload length and rebuilds the run boundaries before returning the result.
 
 ## Publication
 
@@ -108,4 +113,4 @@ The same object and project limits apply as for compaction. The audit keeps the 
 
 ## Checks
 
-Run `./tests/run.sh` from the checkout. For larger binary edits, also run [`./tests/wide.sh .build/accord`](../tests/wide.sh). The [suite](../tests/run.sh) checks digest vectors against `sha256sum` or `shasum`, binary round trips, competing writers, damaged objects, invalid names, size limits and an interrupted staging write. The [planner fixture](repository-examples.md#replay-the-records) exercises the same store with known keys for parts, definitions, file maps, snapshots and revisions.
+Run `./tests/run.sh` from the checkout. For larger binary edits, also run [`./tests/wide.sh .build/accord`](../tests/wide.sh) and [`./tests/sparse.sh .build/accord`](../tests/sparse.sh). The [suite](../tests/run.sh) checks digest vectors against `sha256sum` or `shasum`, binary round trips, competing writers, damaged objects, invalid names, size limits and an interrupted staging write. The [planner fixture](repository-examples.md#replay-the-records) exercises the same store with known keys for parts, definitions, file maps, snapshots and revisions.

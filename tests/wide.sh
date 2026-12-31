@@ -152,9 +152,8 @@ cmp fallback "archive/objects/$whole"
 # 16 bytes. One byte less must remain whole, even with valid copy lengths.
 mkdir threshold
 "$ac" put threshold original > reference
-cp original marginal
-printf x | dd of=marginal bs=1 seek=107 conv=notrunc 2>/dev/null
-printf y | dd of=marginal bs=1 seek=1048584 conv=notrunc 2>/dev/null
+# Change every byte after the prefix so a sparse encoding cannot win.
+{ head -c 107 original; tail -c +108 original | tr '\000Z' xy; } > marginal
 small=$("$ac" put threshold marginal)
 test "$(wc -c < "threshold/objects/$small")" -eq 1048569
 check threshold "$small" marginal

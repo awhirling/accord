@@ -21,6 +21,24 @@
           (stop (u32 4294967295))))))
       (finish (u32 4294967295)))))
 
+(fn @1f16c98e90a9d4f96ce21708ea2be58e
+  (label wd_run)
+  (export)
+  (contract
+    (in (prior (array u8 16777292)) (data (array u8 16777292)) (start u32) (end u32))
+    (out (pair u32 u32))
+    (require (and (le start end) (le end (u32 16777216))))
+    (ensure true))
+  (body
+    (loop
+      (last start)
+      (i (range (sub end start)))
+      (let pos (add start i)
+        (if (eq (at prior pos) (at data pos))
+          (next last)
+        (if (gt pos (add last (u32 8))) (stop (pair last pos)) (next (add pos (u32 1))))))
+      (finish (pair last end)))))
+
 (fn @3b117a1a9b3d1d508431ba54ab8f89ee
   (label wd_keyed)
   (export)
@@ -37,6 +55,50 @@
       (and (and (gt n (u32 1048576)) (le n (u32 16777216))) (eq n (call ac_size key kn)))
       (let actual (call obj_compute raw n)
         (and (eq kn (second actual)) (call obj_equal key (first actual) kn))))))
+
+(fn @5471bd1c1b4698b25a9bc157aefbb6e6
+  (label wd_spliced)
+  (export)
+  (contract
+    (in
+      (prior (array u8 16777292))
+      (raw (array u8 16777292))
+      (header (array u8 8192))
+      (size u32)
+      (count u32)
+      (n u32))
+    (out (pair bool (array u8 16777292)))
+    (require
+      (and
+        (and (le (u32 2) count) (le count (u32 1013)))
+      (and (le n (u32 16777216)) (le size n))))
+    (ensure true))
+  (body
+    (use wd_patch @83084dbdc821f9d80b4dccb2a499e086)
+    (use px_get @cfb8dbbdcf9565c352423a2a1a152d01)
+    (use wd_header @c8c0a1ce54c7b2cd8b92b6ba4fe2d23d)
+    (use ac_slice @a916201d98fd1fa1cd31c4e836642709)
+    (use ac_eq @7f9b626c092baf6eb191e48bd42d95ba)
+    (use wd_sparse @93c734acc8b65171a7a18aa757a8840b)
+    (let data (call wd_patch prior raw header size count)
+    (let lead (call px_get header (u32 87))
+    (let last (add (u32 79) (mul count (u32 8)))
+    (let after (add (call px_get header last) (call px_get header (add last (u32 4))))
+    (let tail (sub n after)
+    (let single
+      (call wd_header
+        (call ac_slice header (u32 9) (u32 74))
+        (convert u32 (at header 8))
+        lead tail)
+    (let ok
+      (and
+        (not (eq (at data lead) (at prior lead)))
+      (and
+        (not (eq (at data (sub after (u32 1))) (at prior (sub after (u32 1)))))
+        (call ac_eq header
+          (call wd_sparse prior data n single)
+          (add (u32 87) (mul count (u32 8))))))
+      (pair ok data))))))))))
 
 (fn @5832f2e862c8bcd2ded73f2cefb59754
   (label wd_hint)
@@ -81,6 +143,64 @@
         (call wd_keyed key kn data n)
         (or (eq dest (u32 4294967295)) (call obj_send dest data (u32 0) n))))))
 
+(fn @662f26bb36d3856a1571e219b4c9d7ec
+  (label wd_layout)
+  (export)
+  (contract
+    (in (h (array u8 8192)) (count u32) (size u32) (n u32))
+    (out bool)
+    (require (and (and (le (u32 2) count) (le count (u32 1013))) (le n (u32 16777216))))
+    (ensure true))
+  (body
+    (use px_get @cfb8dbbdcf9565c352423a2a1a152d01)
+    (let bytes (add (u32 87) (mul count (u32 8)))
+      (and
+        (le bytes size)
+        (loop
+          (s (pair bytes (u32 0)))
+          (i (range count))
+          (let row (add (u32 87) (mul i (u32 8)))
+          (let pos (call px_get h row)
+          (let length (call px_get h (add row (u32 4)))
+            (if
+              (and
+                (or (eq i (u32 0)) (gt pos (add (second s) (u32 8))))
+              (and
+                (and (le pos n) (gt length (u32 0)))
+              (and (le length (sub n pos)) (le length (sub size (first s))))))
+              (next (pair (add (first s) length) (add pos length)))
+              (stop false)))))
+          (finish
+            (and
+              (eq (first s) size)
+              (gt (add (u32 91) (sub (second s) (call px_get h (u32 87)))) size))))))))
+
+(fn @713f6b6ac587516afd3135a1df3ca295
+  (label wd_segments)
+  (export)
+  (contract
+    (in (fd u32) (header (array u8 8192)) (data (array u8 16777292)) (count u32))
+    (out bool)
+    (require (le count (u32 1013)))
+    (ensure true))
+  (body
+    (use io_write @d6e8d024efe18688765e0d8fb2bbbfc2)
+    (use obj_send @92660215cc67bcd611a61a3342fbcb0b)
+    (use px_get @cfb8dbbdcf9565c352423a2a1a152d01)
+    (and
+      (call io_write fd header (add (u32 87) (mul count (u32 8))))
+      (loop
+        (ok true)
+        (i (range count))
+        (let pos (add (u32 87) (mul i (u32 8)))
+          (if
+            (call obj_send fd data
+              (call px_get header pos)
+              (call px_get header (add pos (u32 4))))
+            (next ok)
+            (stop false)))
+        (finish ok)))))
+
 (fn @7741fd89f69e2dedf20eada00d176359
   (label wd_copy)
   (export)
@@ -111,6 +231,39 @@
               (and (and saved (eq size n)) (call ad_remember dest (call wd_hint n) key kn))
               saved))))))))))
 
+(fn @83084dbdc821f9d80b4dccb2a499e086
+  (label wd_patch)
+  (export)
+  (contract
+    (in
+      (prior (array u8 16777292))
+      (raw (array u8 16777292))
+      (header (array u8 8192))
+      (size u32)
+      (count u32))
+    (out (array u8 16777292))
+    (require
+      (and
+        (le count (u32 1013))
+      (and (le (add (u32 87) (mul count (u32 8))) size) (le size (u32 16777216)))))
+    (ensure true))
+  (body
+    (use px_get @cfb8dbbdcf9565c352423a2a1a152d01)
+    (let start (add (u32 87) (mul count (u32 8)))
+      (loop
+        (s (pair prior (pair (u32 87) (pair (u32 0) (u32 0)))))
+        (i (range (sub size start)))
+        (let row (first (second s))
+        (let old (second (second s))
+        (let move (eq (second old) (u32 0))
+        (let pos (if move (call px_get header row) (first old))
+        (let left (if move (call px_get header (add row (u32 4))) (second old))
+          (next
+            (pair
+              (put (first s) pos (at raw (add start i)))
+              (pair (if move (add row (u32 8)) row) (pair (add pos (u32 1)) (sub left (u32 1)))))))))))
+        (finish (first s))))))
+
 (fn @86487a742df53f06a7685d78fe98d8f8
   (label wd_write)
   (export)
@@ -122,16 +275,19 @@
   (body
     (use obj_send @92660215cc67bcd611a61a3342fbcb0b)
     (use px_get @cfb8dbbdcf9565c352423a2a1a152d01)
+    (use wd_segments @713f6b6ac587516afd3135a1df3ca295)
     (use io_write @d6e8d024efe18688765e0d8fb2bbbfc2)
     (if (eq (at header 0) 0)
       (call obj_send fd data (u32 0) n)
       (let lead (call px_get header (u32 83))
-      (let tail (call px_get header (u32 87))
-        (and
-          (and (le lead n) (le tail (sub n lead)))
-        (and
-          (call io_write fd header (u32 91))
-          (call obj_send fd data lead (sub (sub n lead) tail)))))))))
+        (if (eq (at header 6) 83)
+          (call wd_segments fd header data lead)
+          (let tail (call px_get header (u32 87))
+            (and
+              (and (le lead n) (le tail (sub n lead)))
+            (and
+              (call io_write fd header (u32 91))
+              (call obj_send fd data lead (sub (sub n lead) tail))))))))))
 
 (fn @922001882790408121f045ca3c42bbf3
   (label wd_open)
@@ -150,6 +306,40 @@
       (if (and (and (gt n (u32 1048576)) (le n (u32 16777216))) (call obj_valid key kn))
         (call obj_regular dir (call obj_prefix key kn))
         (u32 4294967295)))))
+
+(fn @93c734acc8b65171a7a18aa757a8840b
+  (label wd_sparse)
+  (export)
+  (contract
+    (in (prior (array u8 16777292)) (data (array u8 16777292)) (n u32) (single (array u8 8192)))
+    (out (array u8 8192))
+    (require (le n (u32 16777216)))
+    (ensure true))
+  (body
+    (use px_get @cfb8dbbdcf9565c352423a2a1a152d01)
+    (use wd_run @1f16c98e90a9d4f96ce21708ea2be58e)
+    (use px_put @9e0cef7b913c653d18f8ea5470ce7186)
+    (let lead (call px_get single (u32 83))
+    (let tail (call px_get single (u32 87))
+    (let end (sub n tail)
+    (let plain (add (u32 91) (sub end lead))
+      (loop
+        (s (pair single (pair lead (u32 87))))
+        (i (range (u32 1013)))
+        (let start (first (second s))
+        (let span (if (eq i (u32 1012)) (pair end end) (call wd_run prior data start end))
+        (let length (sub (first span) start)
+        (let at_pos (add (u32 87) (mul i (u32 8)))
+        (let saved
+          (call px_put (call px_put (first s) at_pos start) (add at_pos (u32 4)) length)
+        (let cost (add (second (second s)) (add (u32 8) length))
+          (if (eq (second span) end)
+            (stop
+              (if (and (gt plain cost) (le (add cost (u32 16)) n))
+                (call px_put (put saved 6 83) (u32 83) (add i (u32 1)))
+                single))
+            (next (pair saved (pair (second span) cost))))))))))
+        (finish single))))))))
 
 (fn @a20b473d15034772814fd5f46c3ce664
   (label wd_publish)
@@ -235,14 +425,16 @@
     (use px_get @cfb8dbbdcf9565c352423a2a1a152d01)
     (use ac_eq @7f9b626c092baf6eb191e48bd42d95ba)
     (use wd_header @c8c0a1ce54c7b2cd8b92b6ba4fe2d23d)
+    (use wd_layout @662f26bb36d3856a1571e219b4c9d7ec)
     (use wd_open @922001882790408121f045ca3c42bbf3)
     (use wd_input @d815a5ca583680257bd7232a2d908e3b)
     (use wd_keyed @3b117a1a9b3d1d508431ba54ab8f89ee)
+    (use wd_spliced @5471bd1c1b4698b25a9bc157aefbb6e6)
     (use wd_consume @5ab3bb154456763db95b39f293da4dac)
     (let h
       (loop
         (header (fill u8 8192 0))
-        (i (range (u32 91)))
+        (i (range (u32 8192)))
         (next (put header i (at raw i)))
         (finish header))
     (let width (convert u32 (at h 8))
@@ -251,37 +443,51 @@
     (let lead (call px_get h (u32 83))
     (let tail (call px_get h (u32 87))
     (let span (if (gt n bn) bn n)
+    (let sparse (eq (at h 6) 83)
       (and
-        (and
-          (and (le width (u32 74)) (and (le lead span) (le tail (sub span lead))))
-        (and
-          (eq size (add (u32 91) (sub (sub n lead) tail)))
-          (call ac_eq h (call wd_header base width lead tail) (u32 91))))
+        (if sparse
+          (and
+            (and (le width (u32 74)) (eq bn n))
+          (and
+            (and (le (u32 2) lead) (le lead (u32 1013)))
+          (and
+            (call ac_eq h (put (call wd_header base width lead (u32 0)) 6 83) (u32 87))
+            (call wd_layout h lead size n))))
+          (and
+            (and (le width (u32 74)) (and (le lead span) (le tail (sub span lead))))
+          (and
+            (eq size (add (u32 91) (sub (sub n lead) tail)))
+            (call ac_eq h (call wd_header base width lead tail) (u32 91)))))
         (let fd (call wd_open dir base width)
           (and
             (not (eq fd (u32 4294967295)))
             (let prior (call wd_input fd true bn)
               (and
                 (call wd_keyed base width (first prior) (second prior))
-                (loop
-                  (data (fill u8 16777292 0))
-                  (i (range n))
-                  (next
-                    (put data i
-                      (if (gt lead i)
-                        (at (first prior) i)
-                      (if (gt (sub n tail) i)
-                        (at raw (add (u32 91) (sub i lead)))
-                        (at (first prior) (sub bn (sub n i)))))))
-                  (finish
+                (if sparse
+                  (let patched (call wd_spliced (first prior) raw h size lead n)
                     (and
-                      (or (eq lead span) (not (eq (at data lead) (at (first prior) lead))))
-                    (and
-                      (or
-                        (eq tail (sub span lead))
-                        (let j (add tail (u32 1))
-                          (not (eq (at data (sub n j)) (at (first prior) (sub bn j))))))
-                      (call wd_consume key kn dest duplicate expected data n)))))))))))))))))))
+                      (first patched)
+                      (call wd_consume key kn dest duplicate expected (second patched) n)))
+                  (loop
+                    (data (fill u8 16777292 0))
+                    (i (range n))
+                    (next
+                      (put data i
+                        (if (gt lead i)
+                          (at (first prior) i)
+                        (if (gt (sub n tail) i)
+                          (at raw (add (u32 91) (sub i lead)))
+                          (at (first prior) (sub bn (sub n i)))))))
+                    (finish
+                      (and
+                        (or (eq lead span) (not (eq (at data lead) (at (first prior) lead))))
+                      (and
+                        (or
+                          (eq tail (sub span lead))
+                          (let j (add tail (u32 1))
+                            (not (eq (at data (sub n j)) (at (first prior) (sub bn j))))))
+                        (call wd_consume key kn dest duplicate expected data n)))))))))))))))))))))
 
 (fn @d815a5ca583680257bd7232a2d908e3b
   (label wd_input)
@@ -382,8 +588,9 @@
     (use wd_open @922001882790408121f045ca3c42bbf3)
     (use wd_input @d815a5ca583680257bd7232a2d908e3b)
     (use ac_size @7427fb4637827b1d2f5e5a8a644ccfdf)
-    (use wd_keyed @3b117a1a9b3d1d508431ba54ab8f89ee)
     (use wd_header @c8c0a1ce54c7b2cd8b92b6ba4fe2d23d)
+    (use wd_sparse @93c734acc8b65171a7a18aa757a8840b)
+    (use wd_keyed @3b117a1a9b3d1d508431ba54ab8f89ee)
     (let missing (fill u8 8192 0)
     (let candidate (call obj_small_file dir hint)
     (let name (first candidate)
@@ -415,10 +622,16 @@
                         (next j)
                         (stop length)))
                     (finish length))
+                (let single (call wd_header name kn lead tail)
+                (let chosen
+                  (if (and (eq bn n) (gt (sub n tail) (add lead (u32 14))))
+                    (call wd_sparse (first raw) data n single)
+                    single)
                   (if
-                    (and (le (u32 107) (add lead tail)) (call wd_keyed name kn (first raw) bn))
-                    (call wd_header name kn lead tail)
-                    missing))))))))))))))))
+                    (and
+                      (or (eq (at chosen 6) 83) (le (u32 107) (add lead tail)))
+                      (call wd_keyed name kn (first raw) bn))
+                    chosen missing))))))))))))))))))
 
 (fn @efcd44fbd3314e567c38ae7192f93c68
   (label wd_check)
