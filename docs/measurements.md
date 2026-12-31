@@ -133,6 +133,8 @@ On the 1,048,577-event synthetic store above, one cached check took 54.4 seconds
 
 Subsequent full checks leave an existing private index of the expected size alone. On a separate 16,385-event store under Linux x86-64 emulation, the first full check took 7.33 seconds including index creation. Three alternating pairs gave medians of 5.65 seconds for a repeat full check and 1.27 seconds for a cached read, compared with 5.41 and 4.34 seconds before indexing. The [replay test](../tests/resume.sh) counts expanded records and checks that a full replay still visits every one.
 
+A separate 32,769-event packed history under Linux x86-64 emulation compared `94f68c8` with `15695a5`. Three alternating pairs gave median cached checks of 8.67 and 2.46 seconds. Peak resident memory during those checks fell from about 197 to 182 MiB as reported by the emulator. One timed read of the latest four revisions took 8.75 and 2.44 seconds. The initial full checks took 10.63 and 13.84 seconds, including index creation in the second build. Both builds returned the expected head, counts and recent revisions.
+
 ### Histories before compaction
 
 An 8,193-event history with each object stored separately took a median of 1.94 seconds on a cached check before indexing and 1.38 seconds afterward. The first full check went from 2.40 to 3.13 seconds and the median repeat full check from 2.26 to 2.45 seconds. This was a separate Linux x86-64 emulation run with three alternating pairs. The index held six loose keys per 512-byte row. Each check still opened the referenced loose objects and verified their bytes.
