@@ -62,3 +62,9 @@ On Apple silicon, the cached check for Apace took a median of 4.14 seconds with 
 On Apple silicon, two files of 2 MiB and 16 MiB and a second version of each took 37,748,736 object bytes when stored whole. With automatic differences they took 18,874,552 bytes. Each file contained the byte values 0 through 255 repeated. Its second version changed one byte a third of the way through.
 
 Over five trials, the median time to store the edited 16 MiB file rose from 782 to 1,522 ms. Reading it took 1,474 ms, up from 776 ms. A full audit of all four versions took 2,455 ms, up from 1,709 ms. Copying them with `compact` took 2,533 ms, down from 3,553 ms. These timings include a check of the entire base even where the new version overwrites it. The [large file tests](../tests/wide.sh) exercise the size savings and check that a damaged base prevents reading its dependents.
+
+### Reconstructing a file map
+
+Full replay of those 66 Apace revisions took a median of 8.74 seconds before staging short entries and 3.18 seconds after. The packed copy took 9.68 and 4.10 seconds respectively. These were five interleaved runs of `verify-history --full` on Apple silicon with the same compiler and store. Each replay returned the same counts and head. Cached verification already skips reconstruction of previously verified maps.
+
+The [reader](../src/recover.apace) copies an ordinary file’s key straight from the map. When the decoded path and key fit in 170 bytes, it can update the 2 MiB project buffer in place. A batch holds 192 writes, including two count bytes and a 20-byte table row. Unused writes set the third count byte to zero, as the file count cannot exceed 1,024. Longer entries and managed sources use the general insertion routine. The [snapshot tests](../tests/snapshots.sh) cross both the batch boundary and the first carry in the file count.

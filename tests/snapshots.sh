@@ -98,6 +98,32 @@ plain=$(./accord snapshot "$db" "$root" --file café --source header)
 cmp "$tmp/plain/header" "$root/header"
 test -f "$tmp/plain/café" && test ! -s "$tmp/plain/café"
 
+# Exercise the short-entry limit on both sides and carry the file count
+# through 255. A one-byte object's key is 67 bytes, leaving 103 for its path.
+many="$tmp/many"
+mkdir "$many"
+cp "$root/header" "$many/code"
+set -- --source code
+for n in 102 103 104; do
+    name=$(printf '%0*d' "$n" "$n")
+    printf x > "$many/$name"
+    chmod 700 "$many/$name"
+    set -- "$@" --file "$name"
+done
+i=0
+while [ "$i" -lt 256 ]; do
+    printf '%s' "$i" > "$many/part-$i"
+    set -- "$@" --file "part-$i"
+    i=$((i + 1))
+done
+mixed=$(./accord snapshot "$db" "$many" "$@")
+./accord checkout "$db" "$mixed" "$tmp/all"
+diff -r "$many" "$tmp/all"
+for n in 102 103 104; do
+    test -x "$tmp/all/$(printf '%0*d' "$n" "$n")"
+done
+test ! -x "$tmp/all/part-255"
+
 # Deliberately store malformed, but correctly hashed, records.
 graph=$(put '(graph 0 (apace 0))')
 blob=$(put 'payload')
