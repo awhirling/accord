@@ -118,6 +118,23 @@ ln -s "$db/objects" "$tmp/bad/objects"
 reject put "$tmp/bad" store.apace
 reject get "$tmp/bad" "$empty"
 
+# A short object may require a base one byte beyond the small reader.
+# Check the same bytes as a whole object and as a difference.
+mkdir "$tmp/tiny" "$tmp/shortdelta"
+{ printf ACCORDD1; dd if=/dev/zero bs=8184 count=1 2>/dev/null; } > "$tmp/block"
+{ cat "$tmp/block"; printf x; } > "$tmp/larger"
+large=$(./accord put "$tmp/shortdelta" "$tmp/larger")
+small=$(./accord put "$tmp/shortdelta" "$tmp/block")
+test "$(wc -c < "$tmp/shortdelta/objects/$small")" -lt 8192
+test "$(./accord put "$tmp/tiny" "$tmp/block")" = "$small"
+for copy in tiny shortdelta; do
+    ./accord get "$tmp/$copy" "$small" > "$tmp/output"
+    cmp "$tmp/block" "$tmp/output"
+done
+chmod 600 "$tmp/shortdelta/objects/$large"
+printf y | dd of="$tmp/shortdelta/objects/$large" bs=1 seek=8192 conv=notrunc 2>/dev/null
+reject get "$tmp/shortdelta" "$small"
+
 # Force a partial staging write. No key or partial object can escape.
 limited="$tmp/limited"
 mkdir "$limited"
@@ -193,15 +210,18 @@ tools/compile.sh "$tools" "$tmp/two"
             {
                 printf 'ACCORDIX\001\000\000\000\003\000\000\000'
                 printf '%056d' 0 | tr 0 '\000'
-                for c in a b; do
-                    printf '\377\377\377%s' "$c"
-                    printf '%052d' 0 | tr 0 '\000'
-                done
+                printf '\377\377\377a'
+                printf '%052d' 0 | tr 0 '\000'
+                # A matching delta row has nonzero fields after its key.
+                printf '\377\377\377b'
+                printf '%028d' 0 | tr 0 '\000'
+                printf '\001\000\001\000\002\200\000\000\002\000\000\000'
+                printf '\001\000\000\000\001\002\003\000\000\000\000\000'
             } > "$tmp/index/objects/.pack-index"
             : > "$tmp/index/objects/.pack-data"
             end=$(printf '%056d' 0)
             "$tmp/$probe" "$tmp/index" "0 h00000000$end" "0 hffffff61$end" \
-                "0 hffffff62$end" "0 hffffff63$end"
+                "65537 hffffff62$end" "0 hffffff63$end"
             echo 'Packed index prefix matches, misses and release passed.'
         elif [ "$probe" = path-order ]; then
             # Check selection independently of directory lookups. A file and a

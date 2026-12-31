@@ -520,31 +520,18 @@
     (require true)
     (ensure true))
   (body
-    (use obj_valid @0ac083edd5ad72c64a156d508b5ee744)
     (use ac_size @7427fb4637827b1d2f5e5a8a644ccfdf)
-    (use obj_small_file @199e198c89623cd6cb25f5d6eaa70fa3)
-    (use obj_prefix @6039bf571f058a3f23b01b488032fc89)
-    (use obj_key @f4c6803b5f5e86c17905eb57a8648391)
-    (use obj_equal @4822ca10a412c465e25388a2646aeb88)
     (use short_obj_load_large @3fb744e8c0fe4b16a2453c095e675d42)
     (use obj_load_large @9230684c6b469b6b3cf0422f3bbcf658)
     (use obj_narrow @3922a6c8295302f21a14753b3053c15b)
-    (let invalid (pair (fill u8 8192 0) (u32 4294967295))
-      (if (not (call obj_valid key n))
-        invalid
-        (let size (call ac_size key n)
-          (if (gt size (u32 8192))
-            invalid
-            (let captured (call obj_small_file dir (call obj_prefix key n))
-              (if (eq (second captured) size)
-                (let actual (call obj_key (first captured) size)
-                  (if (and (eq n (second actual)) (call obj_equal key (first actual) n))
-                    captured invalid))
-                (let block (call short_obj_load_large dir key n)
-                  (if (eq (second block) size)
-                    block
-                    (let payload (call obj_load_large dir key n)
-                      (call obj_narrow (first payload) (second payload)))))))))))))
+    (let size (call ac_size key n)
+      (if (gt size (u32 8192))
+        (pair (fill u8 8192 0) (u32 4294967295))
+        (let block (call short_obj_load_large dir key n)
+          (if (eq (second block) size)
+            block
+            (let payload (call obj_load_large dir key n)
+              (call obj_narrow (first payload) (second payload)))))))))
 
 (fn @7d289ebb86e4509a78126832de058fe7
   (label obj_publish)

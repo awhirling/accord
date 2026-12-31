@@ -41,7 +41,7 @@
     (use fs_key_length @029da96341dab9b98e6fdcd7f34b9c1f)
     (use ev_decimal @405676a94971a09bf21207ec9f2fc61a)
     (use ac_digit @817c4e902aa7ffe883faaa1b8894d956)
-    (use px_put @9e0cef7b913c653d18f8ea5470ce7186)
+    (use px_fields @7f69526942ab39935f216ac2ad526633)
     (let size (call px_get data (u32 32))
     (let stored (call px_get data (u32 36))
     (let base (call px_get data (u32 40))
@@ -71,12 +71,7 @@
                   (add pos (u32 1))
                   (call ac_digit (band c 15))))))
             (finish s))
-        (let with_depth (put key (u32 75) (convert u8 depth))
-        (let with_size (call px_put with_depth (u32 76) stored)
-        (let with_base (call px_put with_size (u32 80) base)
-        (let with_low (call px_put with_base (u32 84) low)
-        (let with_high (call px_put with_low (u32 88) high)
-          (call px_put with_high (u32 92) ordinal))))))))))))))))))))
+          (call px_fields key data ordinal)))))))))))))))
 
 (fn @391ddb39f617563b77febb11ca1bd835
   (label px_scratch_word)
@@ -174,6 +169,25 @@
         (u32 1))
       (u32 12)
       count)))
+
+(fn @7f69526942ab39935f216ac2ad526633
+  (label px_fields)
+  (export)
+  (contract
+    (in (key (array u8 8192)) (data (array u8 8192)) (ordinal u32))
+    (out (array u8 8192))
+    (require true)
+    (ensure true))
+  (body
+    (use px_put @9e0cef7b913c653d18f8ea5470ce7186)
+    (let row
+      (loop
+        (buf (put key (u32 75) (at data (u32 44))))
+        (i (range (u32 16)))
+        (let pos (add i (if (gt (u32 8) i) (u32 36) (u32 40)))
+          (next (put buf (add (u32 76) i) (at data pos))))
+        (finish buf))
+      (call px_put row (u32 92) ordinal))))
 
 (fn @8b208acb6f99d3ee697995abc87c360a
   (label px_prefix)
@@ -416,7 +430,8 @@
     (use px_read @ef59f628aec6b3c11d913bfaefffc80f)
     (use px_raw_compare @112438300273f63783cb51b1d0f2b56d)
     (use px_compare @9ea76920ca2b6cd33e5d434a203f3854)
-    (use px_decode @2c11a0717fc2e35dfd27c53666032bb1)
+    (use px_fields @7f69526942ab39935f216ac2ad526633)
+    (use obj_prefix @6039bf571f058a3f23b01b488032fc89)
     (use io_capture @0b1ae670a8998ae4361179f7fced2b0d)
     (use io_poke_with @e60f0102f953d3fb68e55c360c51bbc2)
     (let empty (fill u8 8192 0)
@@ -467,9 +482,10 @@
                           (if (eq order 1)
                             (stop
                               (if full
-                                (call px_decode
+                                (call px_fields
+                                  (call obj_prefix key n)
                                   (first (call io_capture (u32 56)))
-                                  count ordinal)
+                                  ordinal)
                                 retry))
                             (let saved
                               (and

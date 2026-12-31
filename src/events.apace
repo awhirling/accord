@@ -277,7 +277,7 @@
             (add action_pos (if (eq action 1) (u32 5) (u32 4))))
         (let note_pos (add action_end (u32 14))
         (let note_len (call ev_width data note_pos n)
-        (let event
+        (let row
           (put
             (put
               (put
@@ -287,7 +287,7 @@
                       (call ev_copy
                         (call ev_copy
                           (call ev_copy
-                            (call ev_copy (fill u8 8192 0) (u32 0) data parent_pos parent_len)
+                            (call ev_copy (fill u8 512 0) (u32 0) data parent_pos parent_len)
                             (u32 75)
                             data
                             (if restoring target_pos snapshot_pos)
@@ -312,8 +312,10 @@
               action)
             (u32 486)
             (if unchanged 1 0))
+        (let event
+          (loop (s invalid) (i (range (len row))) (next (put s i (at row i))) (finish s))
         (let line (call hr_encode project event)
-          (if (and (eq (second line) n) (call ac_eq (first line) data n)) event invalid))))))))))))))))))))
+          (if (and (eq (second line) n) (call ac_eq (first line) data n)) event invalid)))))))))))))))))))))
         invalid))))
 
 (fn @59f9c4c677e32d66b5aeffcc0c17c216
@@ -331,8 +333,8 @@
   (label ev_copy)
   (export)
   (contract
-    (in (dst (array u8 8192)) (at_pos u32) (data (array u8 8192)) (pos u32) (n u32))
-    (out (array u8 8192))
+    (in (dst (array u8 512)) (at_pos u32) (data (array u8 8192)) (pos u32) (n u32))
+    (out (array u8 512))
     (require (and (le n (u32 74)) (and (le at_pos (u32 410)) (le pos (u32 1024)))))
     (ensure true))
   (body
@@ -503,7 +505,7 @@
     (use ev_statistics @0183a607c43e73c93d9db0ae0f663a0c)
     (use ev_size @de17ba36df98c1645464718f70ee2421)
     (loop
-      (state (pair (fill u8 8192 0) (u32 0)))
+      (state (pair (fill u8 1360 0) (u32 0)))
       (step (range (if (le op 2) 17 11)))
       (let part
         (if (eq op 0)
@@ -523,4 +525,11 @@
               (next (put dst (add written j) (at part j)))
               (finish dst))
             (add written size))))))
-      (finish state))))
+      (finish
+        (pair
+          (loop
+            (s (fill u8 8192 0))
+            (i (range (second state)))
+            (next (put s i (at (first state) i)))
+            (finish s))
+          (second state))))))
