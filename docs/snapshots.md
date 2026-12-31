@@ -20,11 +20,12 @@ Managed sources can use [quoted byte arrays](https://github.com/awhirling/apace/
 
 ## Recovery
 
-`verify-snapshot`, `program` and `checkout` all walk the complete set of references, including ordinary files. A missing or damaged object blocks recovery. A valid digest alone cannot establish that an object is a function body or that a particular layout belongs to the selected graph.
+`verify-snapshot`, `program`, `read` and `checkout` all walk the complete set of references, including ordinary files. A missing or damaged object blocks recovery. A valid digest alone cannot establish that an object is a function body or that a particular layout belongs to the selected graph.
 
 The reader checks record forms and ordering, follows each part reference and places every definition in exactly one source file. It parses the recovered presentations together and compares their ordered IDs and canonical parts with the graph. This also catches a verbatim file containing an older implementation.
 
 - `program` emits one header followed by definitions sorted by ID. An ordinary-file-only project produces just the header. Structural validation covers the source envelopes, parts and bindings. Type checking, compilation and behavioral verification are separate.
+- `./accord read STORE SNAPSHOT PATH` writes one file to standard output after verifying the snapshot. Use the exact stored path, such as `src/main.apace`. You get the original source text or binary contents with no extra newline. This command does not create a directory or apply executable permissions.
 - `checkout` requires a new destination with an existing parent. It creates a private sibling directory, checks for spelling collisions as it creates entries and writes plain files with mode 0600, executable files with mode 0700 and directories with mode 0700. For each ordinary file it verifies the bytes again before writing them to the staging directory. It publishes the completed directory with an exclusive rename. An existing path wins any race. On failure Accord attempts to clean up the staged files. A killed process can leave a hidden staging directory.
 
 A checkout never runs the recovered files, selects a history head or grants an approval. Treat a lost reply as uncertain and inspect the destination before retrying.

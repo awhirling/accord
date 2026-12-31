@@ -622,26 +622,11 @@
     (require true)
     (ensure true))
   (body
-    (use io_write @d6e8d024efe18688765e0d8fb2bbbfc2)
-    (use fs_chunk @7a0bd98ad4fb5d655eff7a315ea42926)
-    (use obj_copy_file @8a9d25e07da6a8d8ecd12224949ab55c)
+    (use fs_emit_file @ac51096480a69a0d351589b51a152a9a)
     (use io_chmod @03d3c67bd6e41a31054c05aaa6f7e742)
     (use io_sync @4e2b1f59fb27d63b438815066561f1e4)
     (use ac_error @4f118c3d2097e2cd9cfbba7da46be7f9)
-    (let written
-      (if (eq kind (u32 3))
-        (loop
-          (offset (u32 0))
-          (i (range (u32 128)))
-          (let left (sub n offset)
-          (let count (if (gt left (u32 8192)) (u32 8192) left)
-            (if (eq count (u32 0))
-              (stop true)
-            (if (call io_write fd (call fs_chunk pack (add start offset) count) count)
-              (next (add offset count))
-              (stop false)))))
-          (finish (eq offset n)))
-        (call obj_copy_file objects (call fs_chunk pack start n) n fd))
+    (let written (call fs_emit_file fd objects pack start n kind)
       (if written
         (and (call io_chmod fd (if (eq kind (u32 2)) (u32 448) (u32 384))) (call io_sync fd))
         (call ac_error

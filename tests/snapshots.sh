@@ -41,6 +41,14 @@ test "$(./accord verify-snapshot "$db" "$snapshot")" = "$snapshot"
 cmp tests/flip.apace "$tmp/program"
 ./accord checkout "$db" "$snapshot" "$dest"
 test ! -e "$dest/local"
+for name in 'some bytes' helper.apace code/caller code/run data.apace; do
+    ./accord read "$db" "$snapshot" "$name" > "$tmp/file"
+    cmp "$tmp/file" "$root/$name"
+done
+for name in '' local code Code/run ./code/run ../code/run code//run; do
+    reject read "$db" "$snapshot" "$name"
+    grep -Fq 'No such file' "$tmp/error"
+done
 test -x "$dest/code/run"
 test ! -x "$dest/some bytes"
 cmp "$root/helper.apace" "$dest/helper.apace"
@@ -97,6 +105,8 @@ plain=$(./accord snapshot "$db" "$root" --file café --source header)
 ./accord checkout "$db" "$plain" "$tmp/plain"
 cmp "$tmp/plain/header" "$root/header"
 test -f "$tmp/plain/café" && test ! -s "$tmp/plain/café"
+./accord read "$db" "$plain" café > "$tmp/file"
+test ! -s "$tmp/file"
 
 # Exercise the short-entry limit on both sides and carry the file count
 # through 255. A one-byte object's key is 67 bytes, leaving 103 for its path.
@@ -165,7 +175,10 @@ chmod 600 "$db/objects/$asset"
 printf 'oops' > "$db/objects/$asset"
 reject program "$db" "$snapshot"
 bad_tree "$snapshot"
+reject read "$db" "$snapshot" code/caller
 rm "$db/objects/$asset"
+reject read "$db" "$snapshot" helper.apace
+grep -Fq "$asset" "$tmp/error"
 reject verify-snapshot "$db" "$snapshot"
 grep -Fq "$asset" "$tmp/error"
 bad_tree "$snapshot"

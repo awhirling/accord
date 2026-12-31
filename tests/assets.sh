@@ -36,6 +36,8 @@ graph=$(put '(graph 0 (apace 0))')
 rows="(file p61 plain $file) (file p62 plain $file) (file p63 plain $file) (file p64 executable $file)"
 map=$(put "(files 0 $rows)")
 test "$key" = "$(put "(snapshot 0 (graph $graph) (files $map))")"
+"$ac" read "$db" "$key" d > "$work/one"
+cmp "$tree/d" "$work/one"
 "$ac" checkout "$db" "$key" "$work/recovered"
 for name in a b c d; do cmp "$tree/$name" "$work/recovered/$name"; done
 test -x "$work/recovered/d"

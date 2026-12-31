@@ -58,7 +58,9 @@
               (call pr_command)
             (if (eq mode 10)
               (call au_command)
-            (if (le 8 mode) (call cp_command mode) (call ac_file_command mode argc)))))
+            (if (or (eq mode 8) (eq mode 9))
+              (call cp_command mode)
+              (call ac_file_command mode argc)))))
             0
             (let warning
               (call ac_error
@@ -85,6 +87,7 @@
     (use sn_program @131afc7ba995a0d4d403f16859e8d0ec)
     (use sn_read_known @80efb78c64853435b1121de3dc412157)
     (use ac_print_program @e23574b38e66b61fe1facdc72c73892b)
+    (use sn_entry @bb17b3d6ab2276be067b1fd51a3b612e)
     (use fs_checkout @8c794b94ee6ef6ae56cf2afa4558a7d8)
     (if (eq mode 1)
       (let pack (call fs_capture dir arg)
@@ -118,7 +121,11 @@
               (if (eq mode 3)
                 (call ac_print_program (first code) (second code))
                 (let dest (call io_arg (u32 4))
-                  (and (le (second dest) (u32 8191)) (call fs_checkout dir (first dest) pack)))))))))))))
+                  (and
+                    (le (second dest) (u32 8191))
+                    (if (eq mode 11)
+                      (call sn_entry dir pack (first dest) (second dest))
+                      (call fs_checkout dir (first dest) pack))))))))))))))
 
 (fn @6c6f81ca0d4afc61ed0e67fc2d09d9ff
   (label ac_mode)
@@ -127,6 +134,11 @@
   (body
     (use ac_matches @077ce591a3e161aa2a6b4d9f0048fb31)
     (use mf_mode @997b7f7761e84eb87051b1ecd766e767)
+    (if
+      (and
+        (eq argc (u32 5))
+        (call ac_matches op n (bytes 8192 "read")))
+      11
     (if
       (and
         (call ac_matches op n
@@ -181,7 +193,7 @@
         (eq argc (u32 3))
         (call ac_matches op n
           (bytes 8192 "projects")))
-      7 0))))))))))))
+      7 0)))))))))))))
 
 (fn @78e1ce901dcec37731515cde078684a0
   (label ac_id_command)
@@ -216,7 +228,7 @@
     (use ac_error @4f118c3d2097e2cd9cfbba7da46be7f9)
     (let warning
       (call ac_error
-        (bytes 8192 "Usage: accord COMMAND [ARGUMENTS]\nObjects: key put get verify verify-store usage compact\nProjects: snapshot verify-snapshot program checkout diff\nHistory: projects id checkpoint restore head log resolve receipt verify-history\n"))
+        (bytes 8192 "Usage: accord COMMAND [ARGUMENTS]\nObjects: key put get verify verify-store usage compact\nProjects: snapshot verify-snapshot program checkout read diff\nHistory: projects id checkpoint restore head log resolve receipt verify-history\n"))
       2)))
 
 (fn @90f07b311ce51149ddb64542e61cb921

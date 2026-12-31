@@ -47,6 +47,7 @@ cmp readme.md "$store/recovered/readme.md"
 | `./accord snapshot STORE ROOT [--source PATH] [--file PATH] …` | Save the selected paths relative to `ROOT` and print one snapshot key. |
 | `./accord verify-snapshot STORE 'KEY'` | Check all referenced objects, source bindings and file layouts. Print the key on success. |
 | `./accord diff STORE 'BEFORE' 'AFTER' [--json]` | Show which definitions and files changed between two snapshots. |
+| `./accord read STORE 'KEY' PATH` | Write one file's exact bytes to standard output. |
 | `./accord checkout STORE 'KEY' DEST` | Recover exact files and executable modes into a new directory. Its parent must exist. |
 | `./accord program STORE 'KEY'` | Emit one canonical program in definition ID order after verifying the whole snapshot. |
 
