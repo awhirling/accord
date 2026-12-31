@@ -143,3 +143,16 @@ The [identity table](../src/identities.apace) grows independently. Deleting a de
 An interrupted writer can leave unreferenced objects or staging directories. They cannot elect a head. A lost reply or a failed sync after the rename can leave a complete new catalog. Check the receipt or retry the exact request. If verification fails, preserve the store and recover damaged objects from an independent copy. Accord never skips a damaged revision. Detecting loss or rollback of an entire project directory requires independent records.
 
 The [planner fixture](repository-examples.md) checks the revision keys. [History tests](../tests/history.sh) cover competing writers and offline recovery. [Interruption tests](../tests/recovery.sh) stop a disposable Apace build during publication and check the result from a new process. They cover process interruption only. Persistence after power loss depends on the filesystem and storage device. [Incremental tests](../tests/incremental.sh) compare independent installations and exercise marker loss and object damage. The [long history test](../tests/long.sh) checks 8,193 events across five pages, exact retries and restores across page boundaries, damage to sealed ancestors and a sequence of 129 revisions.
+
+## Test concurrent saves
+
+Run the [endurance test](../tests/endurance.sh) after building Accord. It creates a temporary store, submits each checkpoint or restore through the native command and checks every receipt against a journal of successful replies.
+
+```sh
+./tests/endurance.sh .build/accord
+./tests/endurance.sh .build/accord 2140
+```
+
+The default run makes 64 saves. The longer run crosses the first page boundary and starts a concurrent compaction at the rollover. The test also races duplicate requests and reads against publication, tries a different note under an existing event ID and retries the first event on a packed copy. A reader or concurrent copy must see a complete history from just before or just after the save. The test checks event counts even when an unchanged save leaves the head in place.
+
+Allow several minutes for the longer run. Each save verifies the history accumulated so far. Doubling the number of saves can roughly quadruple the work. Use the [long history test](../tests/long.sh) for a quicker check of multiple page boundaries.
