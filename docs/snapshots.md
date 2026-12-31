@@ -66,7 +66,7 @@ Comparison describes direct changes. It grants no write permission and does not 
 | Combined managed source | 1 MiB before and after expanding byte literals, including one separator byte per source file |
 | Canonical program, file map, graph or individual source part | 1 MiB each |
 | Combined path bytes, ordinary file keys and original source bytes | 2,076,668 bytes |
-| Graph reader | 131,060 tokens counting atoms, parentheses and separators between source files, 256 nested lists, 128 bytes per atom and 256 bindings per body |
+| Graph reader | 262,132 tokens counting atoms, parentheses and separators between source files, 256 nested lists, 128 bytes per atom and 256 bindings per body |
 
 All limits apply together. A project of small files with long names can fill its file map before reaching the file count limit. The [large file test](../tests/assets.sh) checks the exact file and project limits and rejects a stored map that exceeds the total.
 

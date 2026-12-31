@@ -171,7 +171,7 @@
   (label separator)
   (export)
   (contract
-    (in (ts (array @9ca0e482b670fb6dc110b1bf20b3d184 131072)) (i u32))
+    (in (ts (array @9ca0e482b670fb6dc110b1bf20b3d184 262144)) (i u32))
     (out u8)
     (require (gt i (u32 0)))
     (ensure true))
@@ -197,7 +197,7 @@
   (contract
     (in
       (data (array u8 1048576))
-      (ts (array @9ca0e482b670fb6dc110b1bf20b3d184 131072))
+      (ts (array @9ca0e482b670fb6dc110b1bf20b3d184 262144))
       (defs (array u32 1024))
       (count u32)
       (last u32))
@@ -253,7 +253,7 @@
   (contract
     (in
       (data (array u8 1048576))
-      (ts (array @9ca0e482b670fb6dc110b1bf20b3d184 131072))
+      (ts (array @9ca0e482b670fb6dc110b1bf20b3d184 262144))
       (root u32))
     (out bool)
     (require true)
@@ -342,7 +342,7 @@
   (contract
     (in (data (array u8 1048576)) (used u32))
     (out
-      (pair (array @9ca0e482b670fb6dc110b1bf20b3d184 131072) @bce2444b63ad04f10b97ae455fa97140))
+      (pair (array @9ca0e482b670fb6dc110b1bf20b3d184 262144) @bce2444b63ad04f10b97ae455fa97140))
     (require true)
     (ensure true))
   (body
@@ -352,7 +352,7 @@
     (loop
       (s
         (pair
-          (fill @9ca0e482b670fb6dc110b1bf20b3d184 131072
+          (fill @9ca0e482b670fb6dc110b1bf20b3d184 262144
             (make @9ca0e482b670fb6dc110b1bf20b3d184
               (lo (u32 0))
               (hi (u32 0))
@@ -373,7 +373,7 @@
       (let depth (field st depth)
         (if (eq pos used)
           (stop s)
-        (if (gt n (u32 131060))
+        (if (gt n (u32 262132))
           (stop
             (pair
               (first s)
@@ -530,7 +530,7 @@
   (label fields_ok)
   (export)
   (contract
-    (in (ts (array @9ca0e482b670fb6dc110b1bf20b3d184 131072)) (i u32))
+    (in (ts (array @9ca0e482b670fb6dc110b1bf20b3d184 262144)) (i u32))
     (out bool)
     (require true)
     (ensure true))
@@ -579,7 +579,7 @@
   (label body_form)
   (export)
   (contract
-    (in (data (array u8 1048576)) (ts (array @9ca0e482b670fb6dc110b1bf20b3d184 131072)) (i u32))
+    (in (data (array u8 1048576)) (ts (array @9ca0e482b670fb6dc110b1bf20b3d184 262144)) (i u32))
     (out bool)
     (require true)
     (ensure true))
@@ -627,7 +627,7 @@
   (contract
     (in
       (data (array u8 1048576))
-      (ts (array @9ca0e482b670fb6dc110b1bf20b3d184 131072))
+      (ts (array @9ca0e482b670fb6dc110b1bf20b3d184 262144))
       (body_pos u32)
       (before u32)
       (alias u32))
@@ -685,7 +685,7 @@
   (label contract_ok)
   (export)
   (contract
-    (in (ts (array @9ca0e482b670fb6dc110b1bf20b3d184 131072)) (i u32))
+    (in (ts (array @9ca0e482b670fb6dc110b1bf20b3d184 262144)) (i u32))
     (out bool)
     (require true)
     (ensure true))
@@ -740,7 +740,7 @@
   (contract
     (in
       (data (array u8 1048576))
-      (ts (array @9ca0e482b670fb6dc110b1bf20b3d184 131072))
+      (ts (array @9ca0e482b670fb6dc110b1bf20b3d184 262144))
       (last u32))
     (out (pair (array u32 1024) @8f897a50c36999f58323a91e442a7a6f))
     (require true)
@@ -823,7 +823,7 @@
   (contract
     (in
       (data (array u8 1048576))
-      (ts (array @9ca0e482b670fb6dc110b1bf20b3d184 131072))
+      (ts (array @9ca0e482b670fb6dc110b1bf20b3d184 262144))
       (a u32)
       (b u32))
     (out bool)
@@ -847,7 +847,7 @@
   (contract
     (in
       (data (array u8 1048576))
-      (ts (array @9ca0e482b670fb6dc110b1bf20b3d184 131072))
+      (ts (array @9ca0e482b670fb6dc110b1bf20b3d184 262144))
       (defs (array u32 1024))
       (count u32)
       (id u32))
@@ -875,7 +875,7 @@
   (contract
     (in
       (data (array u8 1048576))
-      (ts (array @9ca0e482b670fb6dc110b1bf20b3d184 131072))
+      (ts (array @9ca0e482b670fb6dc110b1bf20b3d184 262144))
       (last u32))
     (out (pair u8 (pair (array u8 2097152) u32)))
     (require true)
@@ -906,7 +906,7 @@
   (label form)
   (export)
   (contract
-    (in (ts (array @9ca0e482b670fb6dc110b1bf20b3d184 131072)) (i u32) (k u8))
+    (in (ts (array @9ca0e482b670fb6dc110b1bf20b3d184 262144)) (i u32) (k u8))
     (out bool)
     (require true)
     (ensure true))

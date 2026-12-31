@@ -161,13 +161,22 @@ tools/compile.sh "$tools" "$tmp/two"
 (
     export APACE_AUTHOR_BUILD="$tools/lib"
     author=$tools/lib/apace-author
+    # Compile the independent codec test with only the codec and entry.
+    # Its full-size test vectors each need a separate 1 MiB buffer.
+    {
+        echo '(apace 0)'
+        cat "$tools/lib/library.apace" src/pack-delta.apace
+    } > "$tmp/codec.apace"
     for probe in identities delta; do
-        "$author" focus "$tmp/all.apace" ac_main > "$tmp/slot"
+        program=$tmp/all.apace
+        entry=hist_binding_slot
+        if [ "$probe" = delta ]; then program=$tmp/codec.apace; entry=pd_encode; fi
+        "$author" focus "$program" "$entry" > "$tmp/slot"
         {
             printf '(change %s\n' "$(awk 'NR == 1 {print $2}' "$tmp/slot")"
             cat "tests/$probe.edit"
             printf ')\n'
-        } | "$author" change "$tmp/all.apace" > "$tmp/$probe.apace"
+        } | "$author" change "$program" > "$tmp/$probe.apace"
         "$tools/apace-process" --canonical "$tmp/$probe.apace" "$tmp/$probe"
         "$tmp/$probe"
     done
