@@ -25,7 +25,7 @@ check() {
 }
 
 cat < "$1" > "$work/input"
-check "$work/input" 7d50a9ba2d0d6f5b5761f9d2a2ce2795c388907dc9bf77fea78a3593fadcc0f6 'store source'
+check "$work/input" 4823ba285827d815de74f92c81aa2578d7420447f5d696285c3a3d073c2b7151 'store source'
 sed '1d;s/(export run)/(export)/' "$work/input" > "$work/full"
 
 # Only five definitions need different array types. Keep the original key
@@ -54,5 +54,5 @@ sed '
     s/@199e6330121a066e0165de36ca3ea787/@dae9db8d9c2e1534b6fe9324e08e5a73/g
 ' "$work/selected" > "$work/large"
 sort "$work/full" "$work/small" "$work/large" > "$work/combined"
-check "$work/combined" 12576302c138b3a71b76292af190b493d082b84a013ce69e53a9a875323f46ae 'store bindings'
+check "$work/combined" fa58a62ff5728fc6c50c363157438e673b2093a2f0648e088b252edbffbe64c4 'store bindings'
 cat "$work/combined"

@@ -194,7 +194,10 @@
   (label plus)
   (export)
   (contract (in (x u32) (y u32)) (out u32) (require true) (ensure true))
-  (body (if (gt y (bnot x)) (sub (sub y (bnot x)) (u32 1)) (add x y))))
+  (body
+    (bxor
+      (add (band x (u32 2147483647)) (band y (u32 2147483647)))
+      (band (bxor x y) (u32 2147483648)))))
 
 (fn @96b0bd7d91547457d4a4c34c6dae07df
   (label rotate)

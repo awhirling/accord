@@ -78,3 +78,15 @@ A snapshot of 1,024 five-byte files with a common 53-byte filename prefix took 2
 A read covered by a verified prefix can use the membership workspace for snapshot lookups. One test saved 1,024 revisions cycling through 17 one-file snapshots, with the same note on every revision. A list of 16 recent snapshots had to reopen every map. With the [new lookup](../src/replay.apace), median verification time over five interleaved warm runs on Apple silicon fell from 632 to 86 ms. For a packed copy it fell from 612 to 95 ms.
 
 A second test alternated two snapshots for 2,048 revisions. The same comparison took 158 and 151 ms for loose objects, 169 and 164 ms for packed objects. This change helps most when revisions revisit many earlier snapshots. A lookup must match the entire snapshot key. The [incremental tests](../tests/incremental.sh) check that two keys selecting the same slot cannot hide a missing file.
+
+### Verifying stored bytes
+
+The [object worker](../store.apace) needs a sum that wraps at 32 bits. Apace checks for overflow on ordinary addition. The helper now adds the low 31 bits of each input and combines that sum with the two original high bits using exclusive OR. This keeps the carry from the low bits and avoids a branch for every sum. The largest checked sum is 4,294,967,294.
+
+Apace’s scalar checker established the same result and no faults across all 2⁶⁴ input pairs on Apple silicon and Linux x86-64. To repeat the comparison from the Accord checkout with the [Apace tools](https://github.com/awhirling/apace#use-apace-in-another-project) on your path, run the following.
+
+```sh
+git show adcb34f:store.apace | apace-author scalar - plus store.apace
+```
+
+With the same pack reader on both sides, cached replay of the 66 Apace revisions above took a median of 1.85 seconds before and 1.52 seconds after this change. For the 28 Accord revisions the corresponding times were 541 and 435 ms. These were five interleaved runs after warm-up on Apple silicon while other tests were running.
