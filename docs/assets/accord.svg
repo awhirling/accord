@@ -1,12 +1,6 @@
-<svg xmlns="http://www.w3.org/2000/svg" width="512" height="512" viewBox="-32 -32 576 576" role="img" aria-label="Accord">
-  <style>
-    @media (prefers-color-scheme: dark) {
-      rect { fill: #000 }
-      g { fill: #fff }
-    }
-  </style>
-  <rect x="-32" y="-32" width="576" height="576" rx="112" fill="#fff"/>
-  <g fill="#000">
+<svg xmlns="http://www.w3.org/2000/svg" width="512" height="512" viewBox="-32 -32 576 576" role="img" aria-label="Accord" color="#000">
+  <style>@media (prefers-color-scheme: dark) { svg { color: #fff } }</style>
+  <g fill="currentColor">
     <path d="
       M115 332 C63 365 38 319 66 277 C86 246 49 229 30 274 C8 327 41 375 122 376 Z"/>
     <path d="
