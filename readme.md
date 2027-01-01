@@ -1,4 +1,8 @@
-# Accord
+<p align="center">
+  <img src="docs/assets/accord.svg" width="128" alt="">
+</p>
+
+<h1 align="center">Accord</h1>
 
 Accord is a local version control system under development for [Apace](https://github.com/awhirling/apace) projects. The goal is for people and agents to work from independent snapshots and combine verified changes without managing branches by hand.
 
