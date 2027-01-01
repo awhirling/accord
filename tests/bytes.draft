@@ -1,0 +1,179 @@
+(apace 0)
+
+(fn literal (export)
+  (contract (in) (out (array u8 8192)) (require true) (ensure true))
+  (body (bytes 8192 "(bytes 12 \"))\\\"\\\\ \\x00\\r\\n\\t(\")")))
+
+(fn text_part (export)
+  (contract (in (expr (array u8 8192))) (out (array u8 8192)) (require true) (ensure true))
+  (body
+    (call t_cat3
+      (bytes 8192 "(fn @10000000000000000000000000000001 (label text) (export) (contract (in) (out (array u8 12)) (require true) (ensure true)) (body ")
+      expr (bytes 8192 "))\n"))))
+
+(fn tail_part (export)
+  (contract (in (expr (array u8 8192))) (out (array u8 8192)) (require true) (ensure true))
+  (body
+    (call t_cat3
+      (bytes 8192 "(fn @10000000000000000000000000000002 (label tail) (export) (contract (in) (out (array u8 4)) (require true) (ensure true)) (body ")
+      expr (bytes 8192 "))\n"))))
+
+(fn source (export)
+  (contract (in (text (array u8 8192)) (tail (array u8 8192)))
+    (out (array u8 8192)) (require true) (ensure true))
+  (body (call t_cat3 (bytes 8192 "(apace 0)\n") (call text_part text) (call tail_part tail))))
+
+(fn expanded (export)
+  (contract (in) (out (array u8 8192)) (require true) (ensure true))
+  (body
+    (call source
+      (bytes 8192 "(put (put (put (put (put (put (put (put (put (fill u8 12 0) 0 41) 1 41) 2 34) 3 92) 4 32) 6 13) 7 10) 8 9) 9 40)")
+      (bytes 8192 "(put (fill u8 4 0) 0 113)"))))
+
+(fn snapshot (export)
+  (contract (in (dir (array u8 8192))) (out (pair (array u8 8192) u32)) (require true) (ensure true))
+  (body
+    (call t_cmd5 (call t_ac) (bytes 8192 "snapshot") (bytes 8192 "store") dir (bytes 8192 "--source") (bytes 8192 "code"))))
+
+(fn check_program (export)
+  (contract (in (key (array u8 8192))) (out bool) (require true) (ensure true))
+  (body
+    (and (call t_ok (call t_cmd3 (call t_ac) (bytes 8192 "program") (bytes 8192 "store") key))
+         (call t_is (call t_out) (call expanded)))))
+
+(fn recover (export)
+  (contract (in (base (array u8 8192))) (out bool) (require true) (ensure true))
+  (body
+    (let ac (call t_ac)
+    (let db (bytes 8192 "store")
+    (let recovered (bytes 8192 "recovered")
+      (and (call t_check (call cli_eq base (call t_get (call t_cmd3 ac (bytes 8192 "verify-snapshot") db base)))
+             (bytes 8192 "Unexpected key at verification."))
+      (and (call t_ok (call t_cmd4 ac (bytes 8192 "checkout") db base recovered))
+      (and (call t_same (bytes 8192 "source/code") (bytes 8192 "recovered/code"))
+      (and (call t_check (call cli_eq base (call t_get (call snapshot recovered)))
+             (bytes 8192 "Recovered bytes did not reproduce the snapshot."))
+           (call check_program base))))))))))
+
+(fn compare (export)
+  (contract (in (base (array u8 8192)) (code (array u8 8192)) (expected (array u8 8192)) (check_json bool))
+    (out bool) (require true) (ensure true))
+  (body
+    (let written (call t_write (bytes 8192 "source/code") code)
+    (let key (call t_get (call snapshot (bytes 8192 "source")))
+    (let cmd (call t_cmd4 (call t_ac) (bytes 8192 "diff") (bytes 8192 "store") base key)
+      (and (call t_context expected)
+      (and (call t_ok cmd)
+      (and (call t_is (call t_out) expected)
+        (or (not check_json)
+          (and (call t_ok (call cli_add cmd (bytes 8192 "--json")))
+          (and (call t_has (call t_out) (bytes 8192 "\"definitions\":[]"))
+               (call t_has (call t_out) (bytes 8192 "\"changes\":[\"layout\",\"bytes\"]")))))))))))))
+
+(fn comparisons (export)
+  (contract (in (base (array u8 8192)) (tail (array u8 8192))) (out bool) (require true) (ensure true))
+  (body
+    (let other (bytes 8192 "(bytes 12 \"((\\\"\\\\ \\x00\\r\\n\\t)\")")
+    (let first_change (bytes 8192 "~ fn text.body @10000000000000000000000000000001\n")
+    (let second_change (bytes 8192 "~ fn tail.body @10000000000000000000000000000002\n")
+    (let changed (bytes 8192 "~ source \"code\" bytes\n")
+      (and (call compare base (call expanded) (bytes 8192 "~ source \"code\" layout verbatim -> canonical bytes\n") true)
+      (and (call compare base (call source other tail) (call cli_cat first_change changed) false)
+      (and (call compare base (call source (call literal) (bytes 8192 "(bytes 4 \"r\")"))
+             (call cli_cat second_change changed) false)
+      (and (call compare base (call source other (bytes 8192 "(bytes  4 \"\\x71\")"))
+             (call cli_cat first_change (bytes 8192 "~ source \"code\" layout bytes\n")) false)
+           (call t_context (bytes 8192 ""))))))))))))
+
+(fn substitute (export)
+  (contract (in (obj (array u8 8192)) (old (array u8 8192)) (new (array u8 8192)))
+    (out (array u8 8192)) (require true) (ensure true))
+  (body
+    (let changed (call cli_replace obj old new)
+    (let valid (call t_check (not (call cli_eq changed obj)) (bytes 8192 "Missing reference in fixture."))
+    (let stored (call t_input (call t_cmd2 (call t_ac) (bytes 8192 "put") (bytes 8192 "store")) changed (u32 0))
+      (call t_result))))))
+
+(fn reject_mismatched_layout (export)
+  (contract (in (base (array u8 8192))) (out bool) (require true) (ensure true))
+  (body
+    (let ac (call t_ac)
+    (let db (bytes 8192 "store")
+    (let layout (call t_get (call t_cmd2 ac (bytes 8192 "key") (bytes 8192 "recovered/code")))
+    (let changed (call t_get (call t_cmd2 ac (bytes 8192 "key") (bytes 8192 "source/code")))
+    (let read_root (call t_ok (call t_cmd3 ac (bytes 8192 "get") db base))
+    (let root (call t_read (call t_out))
+    (let tag (bytes 8192 "(files ")
+    (let start (add (call cli_find root tag) (call cli_len tag))
+    (let files (call cli_slice root start (sub (call cli_find root (bytes 8192 "))\n")) start))
+    (let read_files (call t_ok (call t_cmd3 ac (bytes 8192 "get") db files))
+    (let replacement (call substitute (call t_read (call t_out)) layout changed)
+    (let bad (call substitute root files replacement)
+    (let dest (bytes 8192 "failed")
+      (and (call t_reject (call t_cmd3 ac (bytes 8192 "verify-snapshot") db bad))
+      (and (call t_reject (call t_cmd3 ac (bytes 8192 "program") db bad))
+      (and (call t_reject (call t_cmd4 ac (bytes 8192 "checkout") db bad dest))
+           (call t_check (not (call cli_exists dest)) (bytes 8192 "Checkout created a directory."))))))))))))))))))))
+
+(fn split_sources (export)
+  (contract (in (tail (array u8 8192))) (out bool) (require true) (ensure true))
+  (body
+    (let header (bytes 8192 "(apace 0)\n")
+    (let code (bytes 8192 "source/code")
+    (let extra (bytes 8192 "source/extra")
+    (let cmd (call t_cmd5 (call t_ac) (bytes 8192 "snapshot") (bytes 8192 "store") (bytes 8192 "source")
+      (bytes 8192 "--source") (bytes 8192 "extra"))
+      (and (call t_write code (call cli_cat header (call text_part (call literal))))
+      (and (call t_write extra (call cli_cat header (call tail_part tail)))
+        (let key (call t_get (call t_add2 cmd (bytes 8192 "--source") (bytes 8192 "code")))
+          (and (call check_program key)
+          (and (call t_ok (call t_cmd4 (call t_ac) (bytes 8192 "checkout") (bytes 8192 "store") key (bytes 8192 "split")))
+          (and (call t_same code (bytes 8192 "split/code"))
+               (call t_same extra (bytes 8192 "split/extra"))))))))))))))
+
+(fn expansion_limit (export)
+  (contract (in) (out bool) (require true) (ensure true))
+  (body
+    (let code (bytes 8192 "source/code")
+    (let original (call t_read (bytes 8192 "recovered/code"))
+    (let padding (sub (u32 1048575) (call cli_len (call expanded)))
+    (let cmd (call snapshot (bytes 8192 "source"))
+      (and (call t_fill code 32 (add (call cli_len original) padding))
+      (and (call t_patch code (u32 0) original (call cli_len original))
+      (and (call check_program (call t_get cmd))
+      (and (call t_append code (bytes 8192 " "))
+           (call t_reject cmd)))))))))))
+
+(fn invalid (export)
+  (contract (in (expr (array u8 8192)) (tail (array u8 8192))) (out bool) (require true) (ensure true))
+  (body
+    (and (call t_context expr)
+    (and (call t_write (bytes 8192 "source/code") (call source expr tail))
+         (call t_reject (call snapshot (bytes 8192 "source")))))))
+
+(fn invalid_literals (export)
+  (contract (in (tail (array u8 8192))) (out bool) (require true) (ensure true))
+  (body
+    (and (call invalid (bytes 8192 "(bytes 1 \"ab\")") tail)
+    (and (call invalid (bytes 8192 "(bytes 2 \"\\z\")") tail)
+    (and (call invalid (bytes 8192 "(bytes 1 \"\\x4\")") tail)
+    (and (call invalid (bytes 8192 "(bytes 2 \"a\" \"b\")") tail)
+    (and (call invalid (bytes 8192 "(bytes 12 \"unclosed)") tail)
+    (and (call invalid (bytes 8192 "(bytes 01 \"q\")") tail)
+         (call invalid (bytes 8192 "\"stray\"") tail)))))))))
+
+(fn suite (export)
+  (contract (in) (out bool) (require true) (ensure true))
+  (body
+    (let tail (bytes 8192 "(bytes 4 \"q\")")
+      (and (call io_chdir (call t_path (bytes 8192 "")))
+      (and (call t_mkdir (bytes 8192 "store"))
+      (and (call t_mkdir (bytes 8192 "source"))
+      (and (call t_write (bytes 8192 "source/code") (call source (call literal) tail))
+        (let base (call t_get (call snapshot (bytes 8192 "source")))
+          (and (call recover base)
+          (and (call comparisons base tail)
+          (and (call reject_mismatched_layout base)
+          (and (call split_sources tail)
+          (and (call expansion_limit)
+               (call invalid_literals tail))))))))))))))

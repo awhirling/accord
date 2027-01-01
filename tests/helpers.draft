@@ -1,0 +1,207 @@
+(fn t_root (export)
+  (contract (in) (out (array u8 8192)) (require true) (ensure true))
+  (body (call cli_env (bytes 8192 "ACCORD_ROOT"))))
+
+(fn t_repo (export)
+  (contract (in (name (array u8 8192))) (out (array u8 8192)) (require true) (ensure true))
+  (body (call cli_join (call t_root) name)))
+
+(fn t_ac (export)
+  (contract (in) (out (array u8 8192)) (require true) (ensure true))
+  (body (call t_repo (bytes 8192 ".build/accord"))))
+
+(fn t_mkdir (export)
+  (contract (in (path (array u8 8192))) (out bool) (require true) (ensure true))
+  (body (call t_check (call io_mkdir (call io_cwd) path (u32 448)) path)))
+
+(fn t_copy (export)
+  (contract (in (src (array u8 8192)) (dst (array u8 8192))) (out bool) (require true) (ensure true))
+  (body (and (call t_clear dst) (call t_check (call cli_copy src dst) src))))
+
+(fn t_move (export)
+  (contract (in (src (array u8 8192)) (dst (array u8 8192))) (out bool) (require true) (ensure true))
+  (body (call t_check (call io_move (call io_cwd) src (call io_cwd) dst (u32 1)) src)))
+
+(fn t_chmod (export)
+  (contract (in (path (array u8 8192)) (mode u32)) (out bool) (require true) (ensure true))
+  (body
+    (let fd (call t_open path)
+    (let changed (call io_chmod fd mode)
+      (call t_check (and (call io_close fd) changed) path)))))
+
+(fn t_patch (export)
+  (contract (in (path (array u8 8192)) (offset u32) (data (array u8 8192)) (count u32))
+    (out bool) (require true) (ensure true))
+  (body
+    (let fd (call io_open (call io_cwd) path (u32 3))
+    (let sent (and (call io_seek fd offset (u32 0)) (call io_write fd data count))
+      (call t_check (and (call io_close fd) sent) path)))))
+
+(fn t_append (export)
+  (contract (in (path (array u8 8192)) (text (array u8 8192))) (out bool) (require true) (ensure true))
+  (body
+    (call t_patch path (if (call cli_exists path) (call t_size path) (u32 0)) text (call cli_len text))))
+
+(fn t_fill (export)
+  (contract (in (path (array u8 8192)) (byte u8) (count u32)) (out bool) (require true) (ensure true))
+  (body
+    (let cleared (call t_clear path)
+    (let fd (call io_open (call io_cwd) path (u32 2))
+    (let block (fill u8 8192 byte)
+    (let sent
+      (loop (left count) (i (range (div count (len block))))
+        (if (call io_write fd block (len block)) (next (sub left (len block))) (stop false))
+        (finish (call io_write fd block left)))
+      (call t_check (and (call io_close fd) sent) path)))))))
+
+(fn t_trim (export)
+  (contract (in (text (array u8 8192))) (out (array u8 8192)) (require true) (ensure true))
+  (body
+    (let n (call cli_len text)
+      (loop (size n) (i (range n))
+        (if (eq (at text (sub size (u32 1))) 10)
+          (next (sub size (u32 1))) (stop (call cli_slice text (u32 0) size)))
+        (finish (fill u8 8192 0))))))
+
+(fn t_result (export)
+  (contract (in) (out (array u8 8192)) (require true) (ensure true))
+  (body
+    (let path (call t_out)
+    (let data (call t_read path)
+    (let size (call t_size path)
+    (let ok (call t_check (and (gt (len data) size) (eq size (call cli_len data))) path)
+      (call t_trim data)))))))
+
+(fn t_ok (export)
+  (contract (in (cmd (pair (array u8 8192) u32))) (out bool) (require true) (ensure true))
+  (body (call t_run cmd (u32 0))))
+
+(fn t_get (export)
+  (contract (in (cmd (pair (array u8 8192) u32))) (out (array u8 8192)) (require true) (ensure true))
+  (body (let ok (call t_ok cmd) (call t_result))))
+
+(fn t_reject (export)
+  (contract (in (cmd (pair (array u8 8192) u32))) (out bool) (require true) (ensure true))
+  (body
+    (and (call t_run cmd (u32 1))
+      (call t_check (and (eq (call t_size (call t_out)) (u32 0)) (gt (call t_size (call t_err)) (u32 0)))
+        (call t_command cmd)))))
+
+(fn t_id (export)
+  (contract (in) (out (array u8 8192)) (require true) (ensure true))
+  (body (call t_get (call t_cmd1 (call t_ac) (bytes 8192 "id")))))
+
+(fn t_cat3 (export)
+  (contract (in (a (array u8 8192)) (b (array u8 8192)) (c (array u8 8192)))
+    (out (array u8 8192)) (require true) (ensure true))
+  (body (call cli_cat (call cli_cat a b) c)))
+
+(fn t_cmd1 (export)
+  (contract (in (exe (array u8 8192))
+      (a (array u8 8192)))
+    (out (pair (array u8 8192) u32)) (require true) (ensure true))
+  (body (call cli_add (call cli_cmd exe) a)))
+
+(fn t_cmd2 (export)
+  (contract (in (exe (array u8 8192))
+      (a (array u8 8192)) (b (array u8 8192)))
+    (out (pair (array u8 8192) u32)) (require true) (ensure true))
+  (body (call cli_add (call t_cmd1 exe a) b)))
+
+(fn t_cmd3 (export)
+  (contract (in (exe (array u8 8192))
+      (a (array u8 8192)) (b (array u8 8192)) (c (array u8 8192)))
+    (out (pair (array u8 8192) u32)) (require true) (ensure true))
+  (body (call cli_add (call t_cmd2 exe a b) c)))
+
+(fn t_cmd4 (export)
+  (contract (in (exe (array u8 8192))
+      (a (array u8 8192)) (b (array u8 8192)) (c (array u8 8192))
+      (d (array u8 8192)))
+    (out (pair (array u8 8192) u32)) (require true) (ensure true))
+  (body (call cli_add (call t_cmd3 exe a b c) d)))
+
+(fn t_cmd5 (export)
+  (contract (in (exe (array u8 8192))
+      (a (array u8 8192)) (b (array u8 8192)) (c (array u8 8192))
+      (d (array u8 8192)) (e (array u8 8192)))
+    (out (pair (array u8 8192) u32)) (require true) (ensure true))
+  (body (call cli_add (call t_cmd4 exe a b c d) e)))
+
+(fn t_cmd6 (export)
+  (contract (in (exe (array u8 8192))
+      (a (array u8 8192)) (b (array u8 8192)) (c (array u8 8192))
+      (d (array u8 8192)) (e (array u8 8192)) (f (array u8 8192)))
+    (out (pair (array u8 8192) u32)) (require true) (ensure true))
+  (body (call cli_add (call t_cmd5 exe a b c d e) f)))
+
+(fn t_add2 (export)
+  (contract (in (cmd (pair (array u8 8192) u32))
+      (a (array u8 8192)) (b (array u8 8192)))
+    (out (pair (array u8 8192) u32)) (require true) (ensure true))
+  (body (call cli_add (call cli_add cmd a) b)))
+
+(fn t_add3 (export)
+  (contract (in (cmd (pair (array u8 8192) u32))
+      (a (array u8 8192)) (b (array u8 8192)) (c (array u8 8192)))
+    (out (pair (array u8 8192) u32)) (require true) (ensure true))
+  (body (call cli_add (call t_add2 cmd a b) c)))
+
+(fn t_add4 (export)
+  (contract (in (cmd (pair (array u8 8192) u32))
+      (a (array u8 8192)) (b (array u8 8192)) (c (array u8 8192))
+      (d (array u8 8192)))
+    (out (pair (array u8 8192) u32)) (require true) (ensure true))
+  (body (call cli_add (call t_add3 cmd a b c) d)))
+
+(fn t_save (export)
+  (contract
+    (in (exe (array u8 8192)) (db (array u8 8192)) (project (array u8 8192))
+        (snap (array u8 8192)) (parent (array u8 8192)) (author (array u8 8192)) (event (array u8 8192)))
+    (out (pair (array u8 8192) u32)) (require true) (ensure true))
+  (body
+    (let cmd (call t_cmd6 exe (bytes 8192 "checkpoint") db project snap (bytes 8192 "--parent") parent)
+      (call t_add4 cmd (bytes 8192 "--author") author (bytes 8192 "--event") event))))
+
+(fn t_capture (export)
+  (contract (in (pipe u32) (path (array u8 8192))) (out bool) (require true) (ensure true))
+  (body
+    (let ready (call t_clear path)
+    (let fd (call io_open (call io_cwd) path (u32 2))
+    (let saved (call cli_stream pipe fd)
+    (let closed (call io_close pipe)
+      (call t_check (and (call io_close fd) (and closed saved)) path)))))))
+
+(fn t_limited (export)
+  (contract (in (cmd (pair (array u8 8192) u32)) (src (array u8 8192)) (limit u32) (status u32))
+    (out bool) (require true) (ensure true))
+  (body
+    (let input (call t_open src)
+    (let output (call io_pipe)
+    (let err (call io_pipe)
+    (let limited (call t_check (call io_file_limit limit) (bytes 8192 "Set file size limit"))
+    (let pid (call io_spawn (first cmd) (second cmd) input (second output) (second err))
+    (let restored (call t_check (call io_file_limit (u32 4294967295)) (bytes 8192 "Restore file size limit"))
+    (let ready (and (call io_close input) (and (call io_close (second output)) (call io_close (second err))))
+    (let saved (call t_capture (first output) (call t_out))
+    (let reported (call t_capture (first err) (call t_err))
+    (let code (call io_wait pid)
+      (and (call t_check ready (call t_command cmd))
+           (call t_status cmd code status))))))))))))))
+
+(fn t_timed (export)
+  (contract (in (cmd (pair (array u8 8192) u32)) (caption (array u8 8192))) (out bool)
+    (require true) (ensure true))
+  (body
+    (let begin (call io_clock)
+    (let ran (call t_ok cmd)
+    (let end (call io_clock)
+    (let billion (u32 1000000000)
+    (let valid (call t_check (and (gt billion (second begin)) (gt billion (second end)))
+                              (bytes 8192 "Could not read the clock."))
+    (let elapsed (sub (add billion (second end)) (second begin))
+    (let seconds (sub (sub (first end) (first begin)) (if (gt billion elapsed) (u32 1) (u32 0)))
+    (let ms (div (rem elapsed billion) (u32 1000000))
+    (let fraction (call cli_slice (call cli_num (add (u32 1000) ms)) (u32 1) (u32 3))
+      (call cli_print (u32 1) (call t_cat3 caption (call cli_num seconds)
+                                (call t_cat3 (bytes 8192 ".") fraction (bytes 8192 "\n")))))))))))))))

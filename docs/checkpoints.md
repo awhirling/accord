@@ -27,20 +27,12 @@ The note is an ordinary [object](objects.md) of up to 16 MiB. Omit it for an emp
 
 Use `--with-head` to look up both versions during one verified pass through the history. The three lines give the requested snapshot, the current revision and the current snapshot, in that order. This also works after a restore or an unchanged save.
 
-```sh
-set -eu
-pair=$(./accord resolve "$store" "$project" "$revision" --with-head)
-{
-    IFS= read -r base
-    IFS= read -r parent
-    IFS= read -r current
-} <<EOF
-$pair
-EOF
-./accord diff "$store" "$base" "$current"
+```text
+./accord resolve STORE PROJECT 'REVISION' --with-head
+./accord diff STORE 'REQUESTED_SNAPSHOT' 'CURRENT_SNAPSHOT'
 ```
 
-Use `--parent "$parent"` when saving a change based on the current snapshot. Another writer can advance the head after the read. If the save fails with a stale parent, repeat the comparison before trying again.
+Use the second line from `resolve` for `--parent` when saving a change based on the current snapshot. Another writer can advance the head after the read. If the save fails with a stale parent, repeat the comparison before trying again.
 
 ## Page through history
 
@@ -48,18 +40,18 @@ Use `--limit` to bound the number of revisions printed. To continue, pass the la
 
 For example, print the ten revisions just before the current head of a project with at least one checkpoint.
 
-```sh
-current=$(./accord head "$store" "$project")
-./accord log "$store" "$project" --before "$current" --limit 10
+```text
+./accord head STORE PROJECT
+./accord log STORE PROJECT --before 'HEAD' --limit 10
 ```
 
 Without `--limit`, the log includes all remaining revisions. An empty page prints `[]`. The limit must be a decimal integer from 1 through 4,294,967,295 without leading zeros. Use each option at most once, in either order. A cursor must name a revision in this project. Accord still verifies the entire history before printing a page.
 
 To recover several replies at once, use `receipts`. It returns a JSON array with the same fields as individual `receipt` lookups. Every item reports the head at the time of this read. The `revision` field still identifies the result of the original save. Several events can have the same revision. Pass the last **event ID** as the next cursor, including when the save left the head unchanged.
 
-```sh
-./accord receipts "$store" "$project" --limit 10
-./accord receipts "$store" "$project" --before "$event" --limit 10
+```text
+./accord receipts STORE PROJECT --limit 10
+./accord receipts STORE PROJECT --before EVENT --limit 10
 ```
 
 Each page requires one verification pass. If another writer publishes between pages, older events retain their order and the reported head can advance.
@@ -74,26 +66,22 @@ For a consistent inventory, stop writers or use an idle copy. Discovery and each
 
 ## Read or restore
 
-Continuing the example, inspect the first revision and compare it with the current one before restoring.
+Continuing the example, inspect the first revision and compare it with the current one before restoring. Use the three lines from `resolve` for `ORIGINAL`, `CURRENT` and `BEFORE`, in that order.
 
-```sh
-current=$(./accord head "$store" "$project")
-before=$(./accord resolve "$store" "$project" "$current")
-original=$(./accord resolve "$store" "$project" "$first")
-./accord diff "$store" "$before" "$original"
-./accord checkout "$store" "$original" "$store/first-copy"
+```text
+./accord resolve STORE PROJECT 'FIRST' --with-head
+./accord diff STORE 'BEFORE' 'ORIGINAL'
+./accord checkout STORE 'ORIGINAL' STORE/first-copy
 ```
 
-These reads leave the head alone. To record a restore, use the same parent you just inspected.
+These reads leave the head alone. To record a restore, use the same parent you just inspected. Generate a fresh `RESTORE_EVENT` with `./accord id`.
 
-```sh
-restore_event=$(./accord id)
-./accord restore "$store" "$project" "$first" \
-    --parent "$current" --author "$author" --event "$restore_event"
-./accord log "$store" "$project"
+```text
+./accord restore STORE PROJECT 'FIRST' --parent 'CURRENT' --author AUTHOR --event RESTORE_EVENT
+./accord log STORE PROJECT
 ```
 
-The restore adds a child of `current` that selects the whole project from `first`. Every intervening revision stays readable. Working files are untouched. A restore requires a strict ancestor in this project. It can recover a retired definition ID from that revision. An ordinary edit cannot reuse a deleted ID or change the kind of an existing definition.
+The restore adds a child of `CURRENT` that selects the whole project from `FIRST`. Every intervening revision stays readable. Working files are untouched. A restore requires a strict ancestor in this project. It can recover a retired definition ID from that revision. An ordinary edit cannot reuse a deleted ID or change the kind of an existing definition.
 
 ## Retries and conflicts
 
@@ -107,9 +95,9 @@ Choose the event ID **before** issuing a save and keep it with the exact request
 
 Accord can reuse decisions for the initial sequence of events already verified by this installation. If another installation added two events, Accord can replay just those two. It matches the exact order of record keys, including unchanged receipts. Two catalogs with the same head can contain different receipts.
 
-```sh
-./accord verify-history "$store" "$project"
-./accord verify-history "$store" "$project" --full
+```text
+./accord verify-history STORE PROJECT
+./accord verify-history STORE PROJECT --full
 ```
 
 Both commands report `head`, `events`, `revisions`, `reused` and `replayed`. An unchanged save counts as one event and zero new revisions. The last two counts add up to `events`. Use `--full` to replay every transition from the root. A successful full replay can create a missing index. If a private index of the expected size already exists, Accord leaves it in place. Ordinary reads check each page they use.
@@ -152,17 +140,17 @@ The [identity table](../src/identities.apace) grows independently. Deleting a de
 
 An interrupted writer can leave unreferenced objects or staging directories. They cannot elect a head. A lost reply or a failed sync after the rename can leave a complete new catalog. Check the receipt or retry the exact request. If verification fails, preserve the store and recover damaged objects from an independent copy. Accord never skips a damaged revision. Detecting loss or rollback of an entire project directory requires independent records.
 
-The [planner fixture](repository-examples.md) checks the revision keys. [History tests](../tests/history.sh) cover competing writers and offline recovery. [Interruption tests](../tests/recovery.sh) stop a disposable Apace build during publication and check the result from a new process. They cover process interruption only. Persistence after power loss depends on the filesystem and storage device. [Incremental tests](../tests/incremental.sh) compare independent installations and exercise marker loss and object damage. The [long history test](../tests/long.sh) checks 8,193 events across five pages, exact retries and restores across page boundaries, damage to sealed ancestors and a sequence of 129 revisions.
+The [planner fixture](repository-examples.md) checks the revision keys. [History tests](../tests/history.draft) cover competing writers and offline recovery. [Interruption tests](../tests/recovery.draft) stop a disposable Apace build during publication and check the result from a new process. They cover process interruption only. Persistence after power loss depends on the filesystem and storage device. [Incremental tests](../tests/incremental.draft) compare independent installations and exercise marker loss and object damage. The [long history test](../tests/long.draft) checks 8,193 events across five pages, exact retries and restores across page boundaries, damage to sealed ancestors and a sequence of 129 revisions.
 
 ## Test concurrent saves
 
-Run the [endurance test](../tests/endurance.sh) after building Accord. It creates a temporary store, submits each checkpoint or restore through the native command and checks every receipt against a journal of successful replies.
+Run the [endurance test](../tests/endurance.draft) after building Accord. It creates a temporary store, submits each checkpoint or restore through the native command and checks every receipt against a journal of successful replies.
 
-```sh
-./tests/endurance.sh .build/accord
-./tests/endurance.sh .build/accord 2140
+```text
+.build/build --test endurance
+.build/build --test endurance 2140
 ```
 
 The default run makes 64 saves. The longer run crosses the first page boundary and starts a concurrent compaction at the rollover. The test also races duplicate requests and reads against publication, tries a different note under an existing event ID and retries the first event on a packed copy. A reader or concurrent copy must see a complete history from just before or just after the save. The test checks event counts even when an unchanged save leaves the head in place.
 
-Allow several minutes for the longer run. Each save verifies the history accumulated so far. Doubling the number of saves can roughly quadruple the work. Use the [long history test](../tests/long.sh) for a quicker check of multiple page boundaries.
+Allow several minutes for the longer run. Each save verifies the history accumulated so far. Doubling the number of saves can roughly quadruple the work. Use the [long history test](../tests/long.draft) for a quicker check of multiple page boundaries.

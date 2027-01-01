@@ -1,12 +1,12 @@
 # Measuring Accord storage and replay
 
-Run the [local benchmark](../tests/measure.sh) after building Accord.
+Run the [local benchmark](../tests/measure.draft) after building Accord.
 
-```sh
-./tests/measure.sh .build/accord
+```text
+.build/build --test measure
 ```
 
-The script builds a temporary store, changes one label in a program with 32 definitions across 32 revisions and keeps 32 ordinary files unchanged. It creates a packed copy, checks the head, prints `usage` for each store and times three pairs of full and cached checks. Read each pair of `real` times in that order. It verifies the cache counts and removes its scratch data. The script requires an installation with a working private verification cache.
+The benchmark builds a temporary store, changes one label in a program with 32 definitions across 32 revisions and keeps 32 ordinary files unchanged. It creates a packed copy, checks the head, prints `usage` for each store and times three pairs of full and cached checks. The `full real` and `cached real` lines report elapsed seconds. It verifies the cache counts and removes its scratch data. The benchmark requires an installation with a working private verification cache.
 
 An Apple silicon run stored 191,492 logical bytes in 87,170 object bytes on ordinary writes. The packed copy used 72,304 payload bytes and a 14,408-byte index. Most of the space benefit of packing this project came from replacing hundreds of separate files with two files. File sizes alone miss that effect. The median warm check took about 90 ms on the original and 100 ms on the copy. Workload, available memory, filesystem and CPU affect these results.
 
@@ -63,19 +63,19 @@ The [pack writer](../src/pack-write.apace) now samples ordinary objects beyond t
 
 On Apple silicon, two files of 2 MiB and 16 MiB and a second version of each took 37,748,736 object bytes when stored whole. With automatic differences they took 18,874,552 bytes. Each file contained the byte values 0 through 255 repeated. Its second version changed one byte a third of the way through.
 
-Over five trials, the median time to store the edited 16 MiB file rose from 782 to 1,522 ms. Reading it took 1,474 ms, up from 776 ms. A full audit of all four versions took 2,455 ms, up from 1,709 ms. Copying them with `compact` took 2,533 ms, down from 3,553 ms. These timings include a check of the entire base even where the new version overwrites it. The [large file tests](../tests/wide.sh) exercise the size savings and check that a damaged base prevents reading its dependents.
+Over five trials, the median time to store the edited 16 MiB file rose from 782 to 1,522 ms. Reading it took 1,474 ms, up from 776 ms. A full audit of all four versions took 2,455 ms, up from 1,709 ms. Copying them with `compact` took 2,533 ms, down from 3,553 ms. These timings include a check of the entire base even where the new version overwrites it. The [large file tests](../tests/wide.draft) exercise the size savings and check that a damaged base prevents reading its dependents.
 
 ### Edits spread across a file
 
 On Apple silicon, replacing the first and last byte of a 2 MiB object previously cost another 2 MiB. The [sparse writer](objects.md#above-1-mib) stored the same change in 105 bytes. In five paired runs, median write time rose from 123 to 209 ms and read time rose from 100 to 194 ms. An edit at one quarter and three quarters of the file went from 1,048,668 bytes to 105 bytes. Those writes took 229 and 219 ms and reads took 185 and 194 ms respectively.
 
-A separate 16 MiB exercise replaced 25 evenly spaced bytes including both ends. It stored 312 bytes. With 1,013 replacements the result was 9,204 bytes. Beyond that count the final run includes any remaining gaps, so cost depends on their size. [The regression test](../tests/sparse.sh) crosses the table limit and checks a complete recovery.
+A separate 16 MiB exercise replaced 25 evenly spaced bytes including both ends. It stored 312 bytes. With 1,013 replacements the result was 9,204 bytes. Beyond that count the final run includes any remaining gaps, so cost depends on their size. [The regression test](../tests/sparse.draft) crosses the table limit and checks a complete recovery.
 
 ### Reconstructing a file map
 
 Full replay of those 66 Apace revisions took a median of 8.74 seconds before staging short entries and 3.18 seconds after. The packed copy took 9.68 and 4.10 seconds respectively. These were five interleaved runs of `verify-history --full` on Apple silicon with the same compiler and store. Each replay returned the same counts and head. Cached verification already skips reconstruction of previously verified maps.
 
-The [reader](../src/recover.apace) copies an ordinary file’s key straight from the map. When the decoded path and key fit in 170 bytes, it can update the 2 MiB project buffer in place. A batch holds 192 writes, including two count bytes and a 20-byte table row. Unused writes set the third count byte to zero, as the file count cannot exceed 1,024. Longer entries and managed sources use the general insertion routine. The [snapshot tests](../tests/snapshots.sh) cross both the batch boundary and the first carry in the file count.
+The [reader](../src/recover.apace) copies an ordinary file’s key straight from the map. When the decoded path and key fit in 170 bytes, it can update the 2 MiB project buffer in place. A batch holds 192 writes, including two count bytes and a 20-byte table row. Unused writes set the third count byte to zero, as the file count cannot exceed 1,024. Longer entries and managed sources use the general insertion routine. The [snapshot tests](../tests/snapshots.draft) cross both the batch boundary and the first carry in the file count.
 
 ### Selecting many paths
 
@@ -85,7 +85,7 @@ A snapshot of 1,024 five-byte files with a common 53-byte filename prefix took 2
 
 A read covered by a verified prefix can use the membership workspace for snapshot lookups. One test saved 1,024 revisions cycling through 17 one-file snapshots, with the same note on every revision. A list of 16 recent snapshots had to reopen every map. With the [new lookup](../src/replay.apace), median verification time over five interleaved warm runs on Apple silicon fell from 632 to 86 ms. For a packed copy it fell from 612 to 95 ms.
 
-A second test alternated two snapshots for 2,048 revisions. The same comparison took 158 and 151 ms for loose objects, 169 and 164 ms for packed objects. This change helps most when revisions revisit many earlier snapshots. A lookup must match the entire snapshot key. The [incremental tests](../tests/incremental.sh) check that two keys selecting the same slot cannot hide a missing file.
+A second test alternated two snapshots for 2,048 revisions. The same comparison took 158 and 151 ms for loose objects, 169 and 164 ms for packed objects. This change helps most when revisions revisit many earlier snapshots. A lookup must match the entire snapshot key. The [incremental tests](../tests/incremental.draft) check that two keys selecting the same slot cannot hide a missing file.
 
 ### Verifying stored bytes
 
@@ -93,7 +93,7 @@ The [object worker](../store.apace) needs a sum that wraps at 32 bits. Apace che
 
 Apace’s scalar checker established the same result and no faults across all 2⁶⁴ input pairs on Apple silicon and Linux x86-64. To repeat the comparison from the Accord checkout with the [Apace tools](https://github.com/awhirling/apace#use-apace-in-another-project) on your path, run the following.
 
-```sh
+```text
 git show adcb34f:store.apace | apace-author scalar - plus store.apace
 ```
 
@@ -125,13 +125,13 @@ The [search hints](objects.md) now grow with the pack. On the million-event stor
 
 ### Reusing a packed history
 
-Run `./tests/packed-history.sh .build/accord /path/to/other/accord` to compare two installations. The script alternates which executable goes first and checks every result. With a single executable it runs the correctness tests without timing them.
+Run `.build/build --test packed-history /path/to/other/accord` to compare two installations. The benchmark alternates which executable goes first and checks every result. Omit the final path to check correctness without timing a second installation.
 
 On Apple silicon, three pairs of runs on 2,049 events gave median times of 100 ms for both a cached check and a head lookup before the [packed index](checkpoints.md#incremental-verification), and 10 ms for each with it. Each run of the revision log still had to visit 2,047 unchanged receipts to find the first revision. That took 110 and 80 ms respectively. The timer reports hundredths of a second.
 
 On the 1,048,577-event synthetic store above, one cached check took 54.4 seconds before the change and 17.2 seconds with the index. Reading the latest four revisions took 52.9 and 17.3 seconds. The first full check went from 67.6 to 88.3 seconds, including the cost of fingerprinting the pack and writing a 20.2 MiB index. These were single runs of the previous build and the initial implementation on the same machine. The packed reader still scans 516 MiB of data and index bytes on each command. Neither experiment measures an ordinary loose store.
 
-Subsequent full checks leave an existing private index of the expected size alone. On a separate 16,385-event store under Linux x86-64 emulation, the first full check took 7.33 seconds including index creation. Three alternating pairs gave medians of 5.65 seconds for a repeat full check and 1.27 seconds for a cached read, compared with 5.41 and 4.34 seconds before indexing. The [replay test](../tests/resume.sh) counts expanded records and checks that a full replay still visits every one.
+Subsequent full checks leave an existing private index of the expected size alone. On a separate 16,385-event store under Linux x86-64 emulation, the first full check took 7.33 seconds including index creation. Three alternating pairs gave medians of 5.65 seconds for a repeat full check and 1.27 seconds for a cached read, compared with 5.41 and 4.34 seconds before indexing. The [replay test](../tests/resume.draft) counts expanded records and checks that a full replay still visits every one.
 
 A separate 32,769-event packed history under Linux x86-64 emulation compared `94f68c8` with `15695a5`. Three alternating pairs gave median cached checks of 8.67 and 2.46 seconds. Peak resident memory during those checks fell from about 197 to 182 MiB as reported by the emulator. One timed read of the latest four revisions took 8.75 and 2.44 seconds. The initial full checks took 10.63 and 13.84 seconds, including index creation in the second build. Both builds returned the expected head, counts and recent revisions.
 
@@ -145,19 +145,19 @@ With 32,769 loose events the history already needs more than the index can hold.
 
 On the 1,048,577-event synthetic store, three alternating pairs on Apple silicon gave a median cached check of 17.20 seconds with whole-pack digests and 0.741 seconds with [file versions](replay-index.md#recognizing-an-unchanged-pack). The first full checks took 85.80 and 72.12 seconds in one run each. The second build could record the file versions after replay without an additional scan. These results apply to a read-only pack on the same volume as its private index.
 
-The [instrumented reader](../tests/pack-reads.sh) counts bytes returned to Accord. With the digest binding, a cached check read 58,749,520 bytes from the pack index and 482,796,026 from the data file. With file versions it read 72 and 390 bytes respectively. That covers the header, one index row and the head revision. Both checks returned the same head, 699,052 revisions and 1,048,577 reused events. These figures exclude the catalog and the separate 21,173,760-byte private index. They measure application reads, independent of filesystem caching and disk block size.
+The [instrumented reader](../tests/pack-reads.draft) counts bytes returned to Accord. With the digest binding, a cached check read 58,749,520 bytes from the pack index and 482,796,026 from the data file. With file versions it read 72 and 390 bytes respectively. That covers the header, one index row and the head revision. Both checks returned the same head, 699,052 revisions and 1,048,577 reused events. These figures exclude the catalog and the separate 21,173,760-byte private index. They measure application reads, independent of filesystem caching and disk block size.
 
 ### Reading the private index once
 
 Previously, the verifier read the private index to compute its digest, then read it again to restore the tables. Checking the rows during loading reduced private index reads from 42,347,520 to 21,173,760 bytes on the same million-event store. Across the pack pair and this index together, the original reader consumed 583,893,066 bytes per cached check. Reusing the pack and loading the index in one pass brought that to 21,174,222 bytes. The catalog is separate.
 
-Three more alternating pairs on Apple silicon compared the original reader (`cd2cb26`) with both changes together. Median cached verification took 17.464 and 0.731 seconds. The first full check of the final build took 73.01 seconds. The timings come from uninstrumented executables. The [read-count test](../tests/pack-reads.sh) separately checks the private index byte count, bounds pack reads after a newer loose save and confirms full replay still visits the historical attachment.
+Three more alternating pairs on Apple silicon compared the original reader (`cd2cb26`) with both changes together. Median cached verification took 17.464 and 0.731 seconds. The first full check of the final build took 73.01 seconds. The timings come from uninstrumented executables. The [read-count test](../tests/pack-reads.draft) separately checks the private index byte count, bounds pack reads after a newer loose save and confirms full replay still visits the historical attachment.
 
 ### Reading only the index pages a command needs
 
 On the same 1,048,577-event synthetic workload, three alternating pairs on Apple silicon compared `ed6b50c` with the [paged reader](replay-index.md#checking-a-page). Median cached verification fell from 749 ms to 6 ms. Peak resident memory during those checks fell from 37.0 to 16.8 MiB. The first full checks took 70.04 and 70.73 seconds in one run each, including creation of the index. Both readers reported the expected head and 699,052 revisions.
 
-The [instrumented reader](../tests/pack-reads.sh) counted bytes returned by reads of the private file separately from those of the two pack files. The catalog is separate. The previous build read all 21,173,760 private bytes for each command. The new file adds 166,752 bytes of checksums (0.79%).
+The [instrumented reader](../tests/pack-reads.draft) counted bytes returned by reads of the private file separately from those of the two pack files. The catalog is separate. The previous build read all 21,173,760 private bytes for each command. The new file adds 166,752 bytes of checksums (0.79%).
 
 | Command | Private index bytes | Pack index bytes | Pack data bytes |
 | --- | ---: | ---: | ---: |

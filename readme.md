@@ -10,41 +10,41 @@ Accord is a local version control system under development for [Apace](https://g
 
 ## Build
 
-All commands run in one Apace program. Use [Apace compiler C2](https://github.com/awhirling/apace/blob/main/compiler/c/readme.md#build-and-use-c2) for Apple silicon or Linux x86-64. The [process target](https://github.com/awhirling/apace/blob/main/compiler/process/readme.md) uses Apple's command line tools on macOS, or a native C compiler, assembler and linker with glibc on Linux.
+Accord, its build command and its tests are written in Apace. Use Apple silicon with Apple’s command line tools or Linux x86-64 with a native C compiler, assembler, linker and glibc. The [Apace process target](https://github.com/awhirling/apace/blob/main/compiler/process/readme.md) provides the platform runtime.
 
-With a [portable Apace installation](https://github.com/awhirling/apace#use-apace-in-another-project), pass the directory created by `.build/build-tools`. You can build and test Accord without an Apace checkout.
+Start at the root of a fresh Accord checkout. Put a [portable Apace installation](https://github.com/awhirling/apace#use-apace-in-another-project) on your path. Replace `APACE_TOOLS` below with the directory containing its `bin` and `lib` directories.
 
-```sh
-./build.sh --tools "$HOME/apace-tools"
-./tests/run.sh
+```text
+mkdir -m 700 .build
+cat tools/build.draft tools/assemble.draft tools/tests.draft tools/cli.draft | apace-process --init - > .build/build.apace
+apace-process .build/build.apace .build/build
+.build/build --tools APACE_TOOLS
+.build/build --test
 ```
 
-To build directly from a sibling Apace checkout, first [build C2 and the native tools](https://github.com/awhirling/apace#build-the-tools) there. Accord uses Apace’s `.build/build-process` to prepare its own copy of the tools.
+Alternatively, in a [built Apace checkout](https://github.com/awhirling/apace#build-the-tools), run `.build/build-process .build/c2 PROCESS_TOOLS` with a new absolute directory. Use `PROCESS_TOOLS/apace-process` for the two compiler commands above and `.build/build --process PROCESS_TOOLS` to install Accord.
 
-```sh
-./build.sh ../apace/.build/c2
-./tests/run.sh
-```
+For later builds, run **`.build/build`**. It keeps a private copy of the matching tools and switches `./accord` to the new executable only after a successful build. Rebuild after moving the installation so the [private cache](docs/checkpoints.md#incremental-verification) uses the new location. The executable runs without the tools, Git, network access or an Apace checkout.
 
-Otherwise run `./build.sh PATH_TO_COMPILER_C PATH_TO_APACE_CHECKOUT`. The second argument defaults to `../apace`. The [launcher](accord) runs `.build/accord`. The executable needs no compiler, other Accord programs, Git, network or Apace checkout at runtime. Rebuild after moving the installation so its [private cache](docs/checkpoints.md#incremental-verification) uses the new location.
-
-**Start with a disposable local store.** For a store created by an earlier build, [check a copy first](#using-an-existing-store).
+**Start with a disposable local store.** For a store created by an earlier build, [check a copy first](#backups-and-recovery).
 
 ## Save and recover a project
 
-From the Accord checkout, save the object store source and this guide. Keep keys quoted, including the space inside each one.
+From the Accord checkout, run `mktemp -d` and use the directory it prints for `STORE`. Save the object store source and this guide.
 
-```sh
-set -eu
-umask 077
-store=$(mktemp -d)
-snapshot=$(./accord snapshot "$store" . --source store.apace --file readme.md)
-./accord verify-snapshot "$store" "$snapshot"
-./accord files "$store" "$snapshot"
-./accord checkout "$store" "$snapshot" "$store/recovered"
-cmp store.apace "$store/recovered/store.apace"
-cmp readme.md "$store/recovered/readme.md"
-./accord program "$store" "$snapshot" > "$store/canonical.apace"
+```text
+./accord snapshot STORE . --source store.apace --file readme.md
+```
+
+Use the returned key for `SNAPSHOT`. Keep the whole key in quotes, including its space.
+
+```text
+./accord verify-snapshot STORE 'SNAPSHOT'
+./accord files STORE 'SNAPSHOT'
+./accord checkout STORE 'SNAPSHOT' STORE/recovered
+cmp store.apace STORE/recovered/store.apace
+cmp readme.md STORE/recovered/readme.md
+./accord program STORE 'SNAPSHOT' > STORE/canonical.apace
 ```
 
 | Command | Result |
@@ -63,49 +63,46 @@ Repeat `--source` for files belonging to one program and `--file` for everything
 
 ## Compare snapshots
 
-Continuing the example above, edit the recovered copy of the guide and save the project again.
+Add a line to `STORE/recovered/readme.md` and save the recovered project again. Use the second snapshot key for `NEXT`.
 
-```sh
-printf '\nLocal edit.\n' >> "$store/recovered/readme.md"
-next=$(./accord snapshot "$store" "$store/recovered" --source store.apace --file readme.md)
-./accord diff "$store" "$snapshot" "$next"
+```text
+./accord snapshot STORE STORE/recovered --source store.apace --file readme.md
+./accord diff STORE 'SNAPSHOT' 'NEXT'
 ```
 
 This prints `~ file "readme.md" bytes`. An Apace body edit also names the function and its stable ID. Use [`--json`](docs/snapshots.md#comparison) for the old and new keys of each changed part, file details and ordered source members.
 
 ## Keep local history
 
-Start a project with the two snapshots from the example above. Keep the project and author IDs for future sessions. Choose a fresh event before each new save.
+Run `./accord id` four times to generate separate IDs for `PROJECT`, `AUTHOR`, `EVENT` and `EDIT`. Keep the project and author IDs for future sessions. Use each event ID for just one save.
 
-```sh
-project=$(./accord id)
-author=$(./accord id)
-event=$(./accord id)
-./accord checkpoint "$store" "$project" "$snapshot" --parent none --author "$author" --event "$event"
-first=$(./accord head "$store" "$project")
-
-edit=$(./accord id)
-printf 'Update the guide.\n' | ./accord checkpoint "$store" "$project" "$next" \
-    --parent "$first" --author "$author" --event "$edit" --note -
-./accord log "$store" "$project"
+```text
+./accord checkpoint STORE PROJECT 'SNAPSHOT' --parent none --author AUTHOR --event EVENT
+./accord head STORE PROJECT
 ```
 
-Each save checks the revision you started from. If you lose the reply, use `./accord receipt "$store" "$project" "$edit"`. To recover several replies together, run `./accord receipts "$store" "$project" --limit 10`. See [local checkpoints](docs/checkpoints.md) for retries, restore and offline recovery.
+Use the revision key printed by `head` for `FIRST`. To include a note, add `--note FILE` to the checkpoint command.
+
+```text
+./accord checkpoint STORE PROJECT 'NEXT' --parent 'FIRST' --author AUTHOR --event EDIT
+./accord log STORE PROJECT
+```
+
+Each save checks the revision you started from. If you lose the reply, use `./accord receipt STORE PROJECT EDIT`. To recover several replies together, run `./accord receipts STORE PROJECT --limit 10`. See [local checkpoints](docs/checkpoints.md) for retries, restore and offline recovery.
 
 Use [`./accord projects STORE`](docs/checkpoints.md#find-a-project) to find a project by its ID or head. It verifies every published history and returns a list with event and revision counts.
 
-Commands for a single project automatically reuse verified events. Accord can replay just the newer saves. After compaction it can usually read only the records it needs from an unchanged, read-only pack. Run `./accord verify-history "$store" "$project"` to see how many events were reused and replayed. Append `--full` to [reread the history and check every transition](docs/checkpoints.md#incremental-verification).
+Commands for a single project automatically reuse verified events. Accord can replay just the newer saves. After compaction it can usually read only the records it needs from an unchanged, read-only pack. Run `./accord verify-history STORE PROJECT` to see how many events were reused and replayed. Append `--full` to [reread the history and check every transition](docs/checkpoints.md#incremental-verification).
 
 ## Store and recover a file
 
-```sh
-set -eu
-umask 077
-store=$(mktemp -d)
-key=$(./accord put "$store" store.apace)
-./accord verify "$store" "$key"
-./accord get "$store" "$key" > "$store/recovered.apace"
-cmp store.apace "$store/recovered.apace"
+Use the directory from the earlier example or create a new one with `mktemp -d`. Use the key printed by `put` for `KEY`.
+
+```text
+./accord put STORE store.apace
+./accord verify STORE 'KEY'
+./accord get STORE 'KEY' > STORE/recovered.apace
+cmp store.apace STORE/recovered.apace
 ```
 
 Keep the full key, including the space. Quote it as one argument. Save recovered files to a fresh path, since a shell redirect truncates an existing file before Accord runs.
@@ -123,9 +120,9 @@ Use a regular file, or omit `FILE` or pass `-` to read standard input. The limit
 
 Accord automatically stores differences when a similar object is available and the savings cover the extra information needed to read it. Identical objects share a key. Keep using `get` and `checkout` to retrieve the original bytes.
 
-```sh
-./accord usage "$store"
-./accord compact "$store" ./packed-copy
+```text
+./accord usage STORE
+./accord compact STORE ./packed-copy
 ./accord usage ./packed-copy
 ./accord verify-store ./packed-copy
 ```
@@ -142,42 +139,47 @@ History grows in [pages of 2,048 events](docs/checkpoints.md#storage-and-recover
 
 ## Development
 
-The [build](build.sh) assembles the root Apace programs and [source files](src) into one program. Apace supplies the [platform assembly](https://github.com/awhirling/apace/blob/main/compiler/process/readme.md#implementation-and-tests) for operating system calls. The build keeps the matching compilers and a copy of [`apace-author`](https://github.com/awhirling/apace/blob/main/apps/author/readme.md). The [portable build test](tests/portable.sh) moves the original tools and checks that a failed rebuild leaves the installed command and stored snapshots usable.
+The [build command](tools/build.draft) [assembles](tools/assemble.draft) the four root programs, the Apace process library and [source files](src) into one native program. `./accord` links to `.build/accord`. Run `.build/build --compile NEW_DIRECTORY` to compile a separate installation without switching the link. This checks the full program against the process target. The ordinary compiler behind `apace-author check` has a smaller storage limit.
 
-After building with the current Apace tools, use `./build.sh --author` to work on [the source directory](src). It includes the process library, standalone programs and generated readers as read-only context. For example, inspect checkpoint publication or try an equivalent comparison in a draft.
+After editing the build command itself, repeat the two compiler commands in [Build](#build) with a fresh executable path such as `.build/new-build`. After compilation succeeds, run `mv .build/new-build .build/build`. The build reads [the short reader generator](tools/short.draft) and [test suites](tests) afresh each time.
 
-```sh
-set -eu
-./build.sh --author focus ac_commit --outline
-work=$(mktemp -d)
-./build.sh --author focus px_less --body > "$work/view"
-cat "$work/view"
-read -r _ base _ < "$work/view"
-echo '(eq 0 (call px_compare a b))' |
-    ./build.sh --author replace px_less 0 "$base" --out "$work/src"
-diff -ru src "$work/src" || test "$?" = 1
+### Edit the source directory
+
+Use `.build/build --author` to work on [the source directory](src). It includes the process library, standalone programs and generated readers as read-only context. For example, inspect checkpoint publication or try an equivalent comparison in a draft.
+
+```text
+.build/build --author focus ac_commit --outline
+.build/build --author focus px_less --body
 ```
 
-Use `./build.sh --author change --out NEW_DIR` for a proposal affecting several definitions. Append `--into NAME.apace` for additions. Each draft contains the checked `src/*.apace` files. The build [regenerates the short readers](tools/short.draft) and checks the whole process before returning the draft. Compare it with the current files before applying changes, then run the relevant tests.
+Copy the snapshot starting with `s` from the second view. Save `(eq 0 (call px_compare a b))` in a new file named `expression`, then use the snapshot in place of `BASE`.
 
-`./build.sh --readable` prints the complete program with quoted messages and command names. Use `./build.sh --source` for the canonical form. Both omit the installation-specific cache path.
-
-For a full compile check of the current sources, run `./tools/compile.sh "$(./tools/installed.sh)" NEW_DIRECTORY` with an unused output path. This checks the complete program against the process target and leaves the installed version untouched. The ordinary compiler used by `apace-author check` has a smaller storage limit.
-
-Run `./tests/interoperability.sh FIRST_ACCORD SECOND_ACCORD` to exercise two independent installations on the same local stores.
-
-The standard suite [compares the length calculation](tests/key-parts.edit) with repeated division for every allowed file size. With `apace-author` on your path, you can also check its contract and the two hexadecimal conversions directly.
-
-```sh
-for name in fs_key_length ac_digit ac_hex; do
-    ./build.sh --source | apace-author scalar - "$name"
-done
+```text
+.build/build --author replace px_less 0 BASE --out proposed < expression
+diff -ru src proposed
 ```
 
-Run `./tests/assets.sh .build/accord`, `./tests/wide.sh .build/accord`, `./tests/sparse.sh .build/accord`, `./tests/long.sh .build/accord` and `./tests/packed-history.sh .build/accord` for the larger file and history cases. The long history test needs a working private cache. Run [the concurrent save test](docs/checkpoints.md#test-concurrent-saves) to exercise live writers and readers. The test suites use `sha256sum` or `shasum`.
+Use `.build/build --author change --out NEW_DIR` for a proposal affecting several definitions. Append `--into NAME.apace` for additions. The build regenerates the short readers and checks the whole program before returning the draft. Compare the checked files with `src` before applying changes, then run the relevant tests.
+
+`.build/build --readable` prints the complete program with quoted messages and command names. Use `.build/build --source` for the canonical form. Both omit the installation-specific cache path.
+
+### Run tests
+
+The [test runner](tools/tests.draft) compiles and runs the standard suites with `.build/build --test`. To repeat one suite, add its name, for example `.build/build --test history`. Build and test commands invoke standard Unix utilities directly. Tests use `sha256sum` or `shasum` for independent checksums and `xargs -0` for long argument lists.
+
+| Additional test | Command |
+|---|---|
+| [Move the tools and recover after a failed rebuild](tests/portable.draft) | `.build/build --test portable APACE_TOOLS` |
+| [Share stores between two installations](tests/interoperability.draft) | `.build/build --test interoperability FIRST_ACCORD SECOND_ACCORD` |
+| [Large files](tests/assets.draft), [large edits](tests/wide.draft) and [sparse edits](tests/sparse.draft) | `.build/build --test assets`, `.build/build --test wide`, `.build/build --test sparse` |
+| [Long histories](tests/long.draft) and [packed copies](tests/packed-history.draft) | `.build/build --test long`, `.build/build --test packed-history` |
+| [Concurrent saves](docs/checkpoints.md#test-concurrent-saves) | `.build/build --test endurance` |
+| [Storage and replay time](docs/measurements.md) | `.build/build --test measure` |
+
+The long history test needs a working private cache. The standard suite [compares the length calculation](tests/key-parts.edit) with repeated division for every allowed file size. To check its contract and both hexadecimal conversions directly, save the output of `.build/build --source` in `program.apace` and run `apace-author scalar program.apace NAME` for `fs_key_length`, `ac_digit` and `ac_hex`.
 
 - [Object storage](docs/objects.md) describes identity, publication and failure handling.
 - [Repository design](docs/repository.md) describes how definitions, files and history fit together.
 - [Planner example](docs/repository-examples.md) follows a body edit, a binary asset change and a restore through four checkpoints.
 
-The planner examples are adapted from [Apace's write planner](https://github.com/awhirling/apace/blob/main/docs/graph-examples.md). [License](license.md)
+The [command helpers](tools/cli.draft) and [test support](tests/support.draft) adapt [Apace’s command](https://github.com/awhirling/apace/blob/main/apps/cli.draft) and [test helpers](https://github.com/awhirling/apace/blob/main/tests/support.draft) for Accord under [Apace’s license](https://github.com/awhirling/apace/blob/main/license.md). The planner examples are adapted from [Apace's write planner](https://github.com/awhirling/apace/blob/main/docs/graph-examples.md). [License](license.md)

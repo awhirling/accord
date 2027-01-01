@@ -1,0 +1,624 @@
+(apace 0)
+
+(type history_project
+  (shape (record (project (array u8 8192)) (author (array u8 8192)))))
+
+(fn valid_id (export)
+  (contract (in (id (array u8 8192))) (out bool) (require true) (ensure true))
+  (body
+    (call t_check
+      (and (eq (call cli_len id) (u32 33))
+      (and (eq (at id 0) 64)
+        (loop (ok true) (i (range (u32 32)))
+          (let c (at id (add i (u32 1)))
+            (if (or (and (le 48 c) (le c 57)) (and (le 97 c) (le c 102)))
+              (next ok) (stop false)))
+          (finish ok))))
+      (bytes 8192 "Expected @ followed by 32 lowercase hexadecimal digits."))))
+
+(fn history_db (export)
+  (contract
+    (in)
+    (out (array u8 8192)) (require true) (ensure true))
+  (body
+    (bytes 8192 "local store")))
+
+(fn new_project (export)
+  (contract
+    (in (author (array u8 8192)))
+    (out $history_project) (require true) (ensure true))
+  (body
+    (make $history_project (project (call t_id)) (author author))))
+
+(fn history_cmd (export)
+  (contract
+    (in (p $history_project) (action (array u8 8192)))
+    (out (pair (array u8 8192) u32)) (require true) (ensure true))
+  (body
+    (call t_cmd3 (call t_ac) action (call history_db) (field p project))))
+
+(fn head_key (export)
+  (contract
+    (in (p $history_project))
+    (out (array u8 8192)) (require true) (ensure true))
+  (body
+    (call t_get (call history_cmd p (bytes 8192 "head")))))
+
+(fn save (export)
+  (contract
+    (in (p $history_project) (snapshot (array u8 8192)) (parent (array u8 8192))
+        (event (array u8 8192)))
+    (out (pair (array u8 8192) u32)) (require true) (ensure true))
+  (body
+    (call t_save (call t_ac) (call history_db) (field p project) snapshot parent (field p author) event)))
+
+(fn restore (export)
+  (contract
+    (in (p $history_project) (target (array u8 8192)) (parent (array u8 8192))
+        (event (array u8 8192)))
+    (out (pair (array u8 8192) u32)) (require true) (ensure true))
+  (body
+    (let cmd (call cli_add (call history_cmd p (bytes 8192 "restore")) target)
+    (let args (call t_add4 cmd (bytes 8192 "--author") (field p author) (bytes 8192 "--parent") parent)
+      (call t_add2 args (bytes 8192 "--event") event)))))
+
+(fn noted (export)
+  (contract
+    (in (cmd (pair (array u8 8192) u32)))
+    (out (pair (array u8 8192) u32)) (require true) (ensure true))
+  (body
+    (call t_add2 cmd (bytes 8192 "--note") (bytes 8192 "note"))))
+
+(fn start_request (export)
+  (contract
+    (in (p $history_project) (snapshot (array u8 8192)) (event (array u8 8192)))
+    (out (pair (array u8 8192) u32)) (require true) (ensure true))
+  (body
+    (let cmd (call cli_add (call history_cmd p (bytes 8192 "checkpoint")) snapshot)
+    (let args (call t_add4 cmd (bytes 8192 "--event") event (bytes 8192 "--author") (field p author))
+      (call t_add2 args (bytes 8192 "--parent") (bytes 8192 "none"))))))
+
+(fn expect_output (export)
+  (contract
+    (in (cmd (pair (array u8 8192) u32)) (expected (array u8 8192)))
+    (out bool) (require true) (ensure true))
+  (body
+    (and (call t_ok cmd)
+      (call t_is (call t_out) (call cli_cat expected (bytes 8192 "\n"))))))
+
+(fn different (export)
+  (contract
+    (in (left (array u8 8192)) (right (array u8 8192)))
+    (out bool) (require true) (ensure true))
+  (body
+    (call t_check (not (call cli_eq left right))
+      (call cli_cat (bytes 8192 "Expected different keys, both were ") left))))
+
+(fn closed_stdout (export)
+  (contract
+    (in (cmd (pair (array u8 8192) u32)))
+    (out bool) (require true) (ensure true))
+  (body
+    (let err (call t_err)
+    (and (call t_clear err)
+    (let fd (call io_open (call io_cwd) err (u32 2))
+    (let status (call io_run (first cmd) (second cmd) (u32 0) (call io_closed) fd)
+    (and (call io_close fd)
+      (call t_status cmd status (u32 1)))))))))
+
+(fn initial_state (export)
+  (contract
+    (in (p $history_project))
+    (out bool) (require true) (ensure true))
+  (body
+    (let log (call history_cmd p (bytes 8192 "log"))
+    (and (call expect_output (call history_cmd p (bytes 8192 "head")) (bytes 8192 "none"))
+    (and (call expect_output log (bytes 8192 "[]"))
+    (and (call expect_output (call t_add2 log (bytes 8192 "--limit") (bytes 8192 "1")) (bytes 8192 "[]"))
+    (and (call expect_output (call history_cmd p (bytes 8192 "receipts")) (bytes 8192 "[]"))
+      (call t_check (not (call cli_exists (bytes 8192 "local store/objects")))
+        (bytes 8192 "Empty reads created a store.")))))))))
+
+(fn bad_requests (export)
+  (contract
+    (in (p $history_project) (s1 (array u8 8192)) (note (array u8 8192)))
+    (out bool) (require true) (ensure true))
+  (body
+    (let cmd (call cli_add (call history_cmd p (bytes 8192 "checkpoint")) s1)
+    (let args
+      (call t_add4 cmd (bytes 8192 "--author") (field p author) (bytes 8192 "--parent") (bytes 8192 "none"))
+    (and (call expect_output (call history_cmd p (bytes 8192 "head")) (bytes 8192 "none"))
+    (and (call expect_output (call history_cmd p (bytes 8192 "log")) (bytes 8192 "[]"))
+    (and
+      (call t_reject
+        (call t_cmd3 (call t_ac) (bytes 8192 "head") (call history_db) (bytes 8192 "../project")))
+    (and (call t_reject (call save p s1 (bytes 8192 "none") (bytes 8192 "@BAD")))
+    (and (call t_reject (call t_add2 args (bytes 8192 "--parent") (bytes 8192 "none")))
+    (and (call t_reject (call save p note (bytes 8192 "none") (call t_id)))
+    (and (call t_reject (call restore p s1 (bytes 8192 "none") (call t_id)))
+    (and (call t_run (call cli_add (call history_cmd p (bytes 8192 "accept")) s1) (u32 2))
+    (and (call t_is (call t_out) (bytes 8192 ""))
+    (and (call t_check (gt (call t_size (call t_err)) (u32 0)) (bytes 8192 "Missing usage message."))
+      (call expect_output (call history_cmd p (bytes 8192 "head")) (bytes 8192 "none"))))))))))))))))
+
+(fn start_log (export)
+  (contract
+    (in (p $history_project) (rev (array u8 8192)) (snap (array u8 8192)) (event (array u8 8192))
+        (note (array u8 8192)))
+    (out (array u8 8192)) (require true) (ensure true))
+  (body
+    (let a
+      (call t_cat3 (bytes 8192 "[{\"revision\":\"") rev (bytes 8192 "\",\"parent\":\"none\",\"snapshot\":\""))
+    (let b (call t_cat3 a snap (bytes 8192 "\",\"action\":\"start\",\"event\":\""))
+    (let c (call t_cat3 b event (bytes 8192 "\",\"author\":\""))
+    (let d (call t_cat3 c (field p author) (bytes 8192 "\",\"note\":\""))
+      (call t_cat3 d note (bytes 8192 "\"}]"))))))))
+
+(fn retry_fields (export)
+  (contract
+    (in (p $history_project) (other $history_project) (s1 (array u8 8192)) (s2 (array u8 8192))
+        (r1 (array u8 8192)) (start (array u8 8192)) (note (array u8 8192)))
+    (out bool) (require true) (ensure true))
+  (body
+    (let wrong_author (make $history_project (project (field p project)) (author (field other project)))
+    (and (call expect_output (call history_cmd p (bytes 8192 "log")) (call start_log p r1 s1 start note))
+    (and (call t_ok (call t_cmd3 (call t_ac) (bytes 8192 "get") (call history_db) note))
+    (and (call t_same (bytes 8192 "note") (call t_out))
+    (and (call t_ok (call cli_add (call history_cmd p (bytes 8192 "receipt")) start))
+    (and (call t_same (bytes 8192 "receipt") (call t_out))
+    (and (call t_reject (call restore p r1 r1 (call t_id)))
+    (and (call t_reject (call save p s1 (bytes 8192 "none") (call t_id)))
+    (and (call t_has (call t_err) (bytes 8192 "stale parent"))
+    (and (call t_reject (call save p s1 (bytes 8192 "none") start))
+    (and (call t_has (call t_err) (bytes 8192 "different request"))
+    (and (call t_reject (call noted (call save wrong_author s1 (bytes 8192 "none") start)))
+    (and (call t_reject (call noted (call save p s1 r1 start)))
+    (and (call t_reject (call noted (call save p s2 (bytes 8192 "none") start)))
+      (call t_reject (call noted (call restore p s1 (bytes 8192 "none") start)))))))))))))))))))
+
+(fn foreign_revisions (export)
+  (contract
+    (in (p $history_project) (other $history_project) (s1 (array u8 8192)) (r1 (array u8 8192))
+        (start (array u8 8192)))
+    (out bool) (require true) (ensure true))
+  (body
+    (let resolve (call history_cmd p (bytes 8192 "resolve"))
+    (let log (call history_cmd p (bytes 8192 "log"))
+    (let with_head (bytes 8192 "--with-head")
+    (and (call t_ok (call start_request other s1 start))
+    (let foreign (call head_key other)
+    (and (call different foreign r1)
+    (and (call t_reject (call restore p foreign r1 (call t_id)))
+    (and (call t_reject (call cli_add resolve foreign))
+    (and (call t_reject (call t_add2 resolve foreign with_head))
+    (and
+      (call t_reject
+        (call t_cmd5 (call t_ac) (bytes 8192 "resolve") (call history_db) (call t_id) r1 with_head))
+    (and (call t_reject (call t_add3 resolve r1 with_head with_head))
+    (and (call t_reject (call t_add2 resolve r1 (bytes 8192 "--full")))
+    (and (call t_reject (call t_add2 resolve with_head r1))
+    (and (call t_reject (call t_add2 resolve s1 with_head))
+    (and (call t_reject (call t_add2 (call history_cmd p (bytes 8192 "receipt")) start with_head))
+    (and (call t_reject (call t_add2 log (bytes 8192 "--before") foreign))
+    (and (call t_has (call t_err) (bytes 8192 "unknown checkpoint revision"))
+    (and
+      (call t_reject (call t_add4 log (bytes 8192 "--limit") (bytes 8192 "1") (bytes 8192 "--before") s1))
+      (call t_reject
+        (call t_cmd5 (call t_ac) (bytes 8192 "log") (call history_db) (call t_id) (bytes 8192 "--before") r1))))))))))))))))))))))
+
+(fn bad_page_options (export)
+  (contract
+    (in (p $history_project) (r1 (array u8 8192)) (start (array u8 8192)))
+    (out bool) (require true) (ensure true))
+  (body
+    (let log (call history_cmd p (bytes 8192 "log"))
+    (let limit (call cli_add log (bytes 8192 "--limit"))
+    (let before (call cli_add log (bytes 8192 "--before"))
+    (and (call t_reject (call cli_add limit (bytes 8192 "")))
+    (and (call t_reject (call cli_add limit (bytes 8192 "0")))
+    (and (call t_reject (call cli_add limit (bytes 8192 "01")))
+    (and (call t_reject (call cli_add limit (bytes 8192 "-1")))
+    (and (call t_reject (call cli_add limit (bytes 8192 "+1")))
+    (and (call t_reject (call cli_add limit (bytes 8192 "1 ")))
+    (and (call t_reject (call cli_add limit (bytes 8192 " 1")))
+    (and (call t_reject (call cli_add limit (bytes 8192 "1.1")))
+    (and (call t_reject (call cli_add limit (bytes 8192 "1x")))
+    (and (call t_reject (call cli_add limit (bytes 8192 "4294967296")))
+    (and (call t_reject (call cli_add limit (bytes 8192 "9999999999")))
+    (and (call t_reject (call cli_add limit (bytes 8192 "42949672950")))
+    (and (call t_reject before)
+    (and (call t_reject (call cli_add before start))
+    (and (call t_reject limit)
+    (and (call t_has (call t_err) (bytes 8192 "log STORE PROJECT [--limit N] [--before REVISION]"))
+    (and (call t_reject (call t_add3 limit (bytes 8192 "1") (bytes 8192 "--limit") (bytes 8192 "2")))
+    (and (call t_reject (call t_add3 before r1 (bytes 8192 "--before") r1))
+    (and
+      (call t_reject
+        (call t_add2 (call t_add3 limit (bytes 8192 "1") (bytes 8192 "--before") r1)
+          (bytes 8192 "--limit") (bytes 8192 "2")))
+      (call t_reject (call t_add2 log (bytes 8192 "--after") r1))))))))))))))))))))))))))
+
+(fn unchanged_receipt (export)
+  (contract
+    (in (event (array u8 8192)) (revision (array u8 8192)) (snapshot (array u8 8192))
+        (head (array u8 8192)))
+    (out (array u8 8192)) (require true) (ensure true))
+  (body
+    (let a
+      (call t_cat3 (bytes 8192 "{\"event\":\"") event
+        (bytes 8192 "\",\"status\":\"unchanged\",\"revision\":\""))
+    (let b (call t_cat3 a revision (bytes 8192 "\",\"snapshot\":\""))
+    (let c (call t_cat3 b snapshot (bytes 8192 "\",\"head\":\""))
+      (call t_cat3 c head (bytes 8192 "\"}")))))))
+
+(fn resolve_pairs (export)
+  (contract
+    (in (p $history_project) (s1 (array u8 8192)) (s2 (array u8 8192)) (r1 (array u8 8192))
+        (r2 (array u8 8192)) (r3 (array u8 8192)))
+    (out bool) (require true) (ensure true))
+  (body
+    (let resolve (call history_cmd p (bytes 8192 "resolve"))
+    (let suffix (call t_cat3 (bytes 8192 "\n") r3 (call cli_cat (bytes 8192 "\n") s1))
+    (and
+      (call expect_output (call t_add2 resolve r2 (bytes 8192 "--with-head")) (call cli_cat s2 suffix))
+    (and
+      (call expect_output (call t_add2 resolve r3 (bytes 8192 "--with-head")) (call cli_cat s1 suffix))
+      (call closed_stdout (call t_add2 resolve r1 (bytes 8192 "--with-head")))))))))
+
+(fn as_array (export)
+  (contract
+    (in (items (array u8 8192)))
+    (out (array u8 8192)) (require true) (ensure true))
+  (body
+    (call t_cat3 (bytes 8192 "[") items (bytes 8192 "]"))))
+
+(fn combine (export)
+  (contract
+    (in (left (array u8 8192)) (right (array u8 8192)))
+    (out (array u8 8192)) (require true) (ensure true))
+  (body
+    (call t_cat3 left (bytes 8192 ",\n") right)))
+
+(fn receipt_pages (export)
+  (contract
+    (in (p $history_project) (other $history_project) (start (array u8 8192))
+        (noop (array u8 8192)) (edit (array u8 8192)) (back (array u8 8192))
+        (again (array u8 8192)) (r2 (array u8 8192)))
+    (out bool) (require true) (ensure true))
+  (body
+    (let full_page (call history_cmd p (bytes 8192 "receipts"))
+    (let one (call history_cmd p (bytes 8192 "receipt"))
+    (let latest (call t_get (call cli_add one again))
+    (let prior (call t_get (call cli_add one back))
+    (let changed (call t_get (call cli_add one edit))
+    (let unchanged (call t_get (call cli_add one noop))
+    (let initial (call t_get (call cli_add one start))
+    (let tail (call combine changed (call combine unchanged initial))
+    (and (call expect_output full_page (call as_array (call combine latest (call combine prior tail))))
+    (and
+      (call expect_output (call t_add2 full_page (bytes 8192 "--limit") (bytes 8192 "1")) (call as_array latest))
+    (and
+      (call expect_output
+        (call t_add4 full_page (bytes 8192 "--before") edit (bytes 8192 "--limit")
+          (bytes 8192 "1")) (call as_array unchanged))
+    (and
+      (call expect_output
+        (call t_add4 full_page (bytes 8192 "--limit") (bytes 8192 "1") (bytes 8192 "--before")
+          noop) (call as_array initial))
+    (and (call expect_output (call t_add2 full_page (bytes 8192 "--before") start) (bytes 8192 "[]"))
+    (and (call t_reject (call t_add2 full_page (bytes 8192 "--before") r2))
+    (and (call t_reject (call t_add2 full_page (bytes 8192 "--before") (call t_id)))
+    (and
+      (call t_reject
+        (call t_add2 (call history_cmd other (bytes 8192 "receipts")) (bytes 8192 "--before") again))
+    (and (call t_reject (call t_add2 full_page (bytes 8192 "--limit") (bytes 8192 "0")))
+    (and
+      (call t_reject
+        (call t_add4 full_page (bytes 8192 "--limit") (bytes 8192 "2") (bytes 8192 "--limit") (bytes 8192 "3")))
+    (and (call t_reject (call t_add4 full_page (bytes 8192 "--before") start (bytes 8192 "--before") edit))
+      (call closed_stdout full_page))))))))))))))))))))))
+
+(fn page_item (export)
+  (contract
+    (in (text (array u8 8192)))
+    (out (array u8 8192)) (require true) (ensure true))
+  (body
+    (let n (call cli_len text)
+    (let valid
+      (call t_check (and (gt n (u32 2)) (and (eq (at text 0) 91) (eq (at text (sub n (u32 1))) 93))) text)
+    (let item (call cli_slice text (u32 1) (sub n (u32 2)))
+    (let single
+      (call t_check (not (call cli_contains item (bytes 8192 "\n")))
+        (bytes 8192 "Expected one revision per page."))
+      item))))))
+
+(fn revision_pages (export)
+  (contract
+    (in (p $history_project) (r1 (array u8 8192)) (r2 (array u8 8192)) (r3 (array u8 8192))
+        (oldest (array u8 8192)) (middle (array u8 8192)))
+    (out bool) (require true) (ensure true))
+  (body
+    (let log (call history_cmd p (bytes 8192 "log"))
+    (let before (bytes 8192 "--before")
+    (let limit (bytes 8192 "--limit")
+    (let one (bytes 8192 "1")
+    (let newest (call t_get (call t_add2 log limit one))
+    (let prior (call combine (call page_item middle) (call page_item oldest))
+    (let full_page (call as_array (call combine (call page_item newest) prior))
+    (and (call expect_output (call t_add4 log before r3 limit one) middle)
+    (and (call expect_output (call t_add4 log limit one before r2) oldest)
+    (and (call expect_output (call t_add2 log before r1) (bytes 8192 "[]"))
+    (and (call expect_output (call t_add4 log before r1 limit one) (bytes 8192 "[]"))
+    (and (call expect_output log full_page)
+    (and (call t_has (call t_out) (call t_cat3 (bytes 8192 "\"target\":\"") r1 (bytes 8192 "\"")))
+    (and (call t_copy (call t_out) (bytes 8192 "log"))
+    (and (call expect_output (call t_add2 log limit (bytes 8192 "4294967295")) full_page)
+    (and (call expect_output (call t_add2 log before r3) (call as_array prior))
+      (call expect_output (call t_add4 log limit (bytes 8192 "2") before r3) (call as_array prior))))))))))))))))))))
+
+(fn offline_history (export)
+  (contract
+    (in (p $history_project) (r2 (array u8 8192)))
+    (out bool) (require true) (ensure true))
+  (body
+    (let offline (bytes 8192 "offline")
+    (let file (bytes 8192 "recovered/a")
+    (and (call t_clear (bytes 8192 "source/a"))
+    (and (call t_ok (call t_cmd3 (bytes 8192 "cp") (bytes 8192 "-R") (call history_db) offline))
+    (let snap (call t_get (call t_cmd4 (call t_ac) (bytes 8192 "resolve") offline (field p project) r2))
+    (and
+      (call t_ok (call t_cmd4 (call t_ac) (bytes 8192 "checkout") offline snap (bytes 8192 "recovered")))
+    (let info (call io_lookup (call io_cwd) file)
+    (and
+      (call t_check (gt (band (field info mode) (u32 64)) (u32 0))
+        (bytes 8192 "Recovered file lost execute permission."))
+    (and (call t_is file (bytes 8192 "two\n"))
+    (and (call t_ok (call t_cmd3 (call t_ac) (bytes 8192 "log") offline (field p project)))
+      (call t_same (call t_out) (bytes 8192 "log"))))))))))))))
+
+(fn edits (export)
+  (contract
+    (in (p $history_project) (other $history_project) (start (array u8 8192)) (s1 (array u8 8192))
+        (s2 (array u8 8192)) (r1 (array u8 8192)))
+    (out bool) (require true) (ensure true))
+  (body
+    (let noop (call t_id)
+    (let edit (call t_id)
+    (let unchanged (bytes 8192 "\"status\":\"unchanged\"")
+    (let log (call history_cmd p (bytes 8192 "log"))
+    (and (call t_context (bytes 8192 "Unchanged checkpoint and replay after another edit"))
+    (and (call t_ok (call save p s1 r1 noop))
+    (and (call t_has (call t_out) unchanged)
+    (and (call expect_output (call history_cmd p (bytes 8192 "head")) r1)
+    (and (call t_ok (call save p s2 r1 edit))
+    (let r2 (call head_key p)
+    (and (call expect_output (call save p s1 r1 noop) (call unchanged_receipt noop r1 s1 r2))
+    (and (call t_reject (call save p s2 r1 noop))
+    (and (call expect_output (call history_cmd p (bytes 8192 "head")) r2)
+    (let middle (call t_get (call t_add2 log (bytes 8192 "--limit") (bytes 8192 "1")))
+    (let oldest
+      (call t_get (call t_add4 log (bytes 8192 "--before") r2 (bytes 8192 "--limit") (bytes 8192 "1")))
+    (and (call t_context (bytes 8192 "Restore after reading two pages"))
+    (let back (call t_id)
+    (let again (call t_id)
+    (and (call t_ok (call restore p r1 r2 back))
+    (let r3 (call head_key p)
+    (and (call different r3 r1)
+    (and (call t_ok (call restore p r1 r3 again))
+    (and (call t_has (call t_out) unchanged)
+    (and (call expect_output (call history_cmd p (bytes 8192 "head")) r3)
+    (and (call resolve_pairs p s1 s2 r1 r2 r3)
+    (and (call t_context (bytes 8192 "Event and revision cursors after a restore"))
+    (and (call receipt_pages p other start noop edit back again r2)
+    (and (call revision_pages p r1 r2 r3 oldest middle)
+      (call offline_history p r2)))))))))))))))))))))))))))))))
+
+(fn history_checks (export)
+  (contract
+    (in (p $history_project) (other $history_project) (s1 (array u8 8192)) (s2 (array u8 8192)))
+    (out bool) (require true) (ensure true))
+  (body
+    (and (call t_context (bytes 8192 "First checkpoint, binary note and mismatched retries"))
+    (and (call t_bytes (bytes 8192 "note") (bytes 8192 "\x00\xffintent\r\n") (u32 10))
+    (let note (call t_get (call t_cmd2 (call t_ac) (bytes 8192 "key") (bytes 8192 "note")))
+    (and (call bad_requests p s1 note)
+    (let start (call t_id)
+    (and (call t_ok (call noted (call start_request p s1 start)))
+    (and (call t_copy (call t_out) (bytes 8192 "receipt"))
+    (let r1 (call head_key p)
+    (and (call retry_fields p other s1 s2 r1 start note)
+    (and (call t_context (bytes 8192 "Foreign revisions and invalid page options"))
+    (and (call foreign_revisions p other s1 r1 start)
+    (and (call bad_page_options p r1 start)
+      (call edits p other start s1 s2 r1)))))))))))))))
+
+(fn after_line (export)
+  (contract
+    (in (text (array u8 8192)))
+    (out (array u8 8192)) (require true) (ensure true))
+  (body
+    (let pos (call cli_find text (bytes 8192 "\n"))
+    (let found (call t_check (gt (call cli_len text) pos) (bytes 8192 "Missing line break."))
+    (let start (add pos (u32 1))
+      (call cli_slice text start (sub (call cli_len text) start)))))))
+
+(fn first_line (export)
+  (contract
+    (in (text (array u8 8192)))
+    (out (array u8 8192)) (require true) (ensure true))
+  (body
+    (call cli_slice text (u32 0) (add (call cli_find text (bytes 8192 "\n")) (u32 1)))))
+
+(fn save_code (export)
+  (contract
+    (in (text (array u8 8192)))
+    (out (array u8 8192)) (require true) (ensure true))
+  (body
+    (let wrote (call t_write (bytes 8192 "source/code") text)
+      (call t_get
+        (call t_cmd5 (call t_ac) (bytes 8192 "snapshot") (call history_db)
+          (bytes 8192 "source") (bytes 8192 "--source") (bytes 8192 "code"))))))
+
+(fn replay_retired (export)
+  (contract
+    (in (p $history_project) (initial (array u8 8192)) (saved (array u8 8192)))
+    (out bool) (require true) (ensure true))
+  (body
+    (let catalog
+      (call t_cat3 (bytes 8192 "local store/objects/.checkpoints-") (field p project) (bytes 8192 "/catalog"))
+    (and (call t_context (bytes 8192 "An edit cannot replay a restore of a retired ID"))
+    (and (call t_copy catalog (bytes 8192 "good"))
+    (and (call t_ok (call t_cmd3 (call t_ac) (bytes 8192 "get") (call history_db) saved))
+    (let action (call t_cat3 (bytes 8192 "(restore ") initial (bytes 8192 ")"))
+    (let forged (call cli_replace (call t_read (call t_out)) action (bytes 8192 "(edit)"))
+    (and (call t_input (call t_cmd2 (call t_ac) (bytes 8192 "put") (call history_db)) forged (u32 0))
+    (let bad (call t_result)
+    (and (call different bad saved)
+    (let rows (call cli_replace (call after_line (call t_read catalog)) saved bad)
+    (and (call t_input (call t_cmd1 (call t_ac) (bytes 8192 "key")) rows (u32 0))
+    (and (call t_write (bytes 8192 "bad") (call cli_cat (call t_read (call t_out)) rows))
+    (and (call t_chmod (bytes 8192 "bad") (u32 256))
+    (and (call t_move (bytes 8192 "bad") catalog)
+    (and
+      (call t_reject (call cli_add (call history_cmd p (bytes 8192 "verify-history")) (bytes 8192 "--full")))
+    (and (call t_has (call t_err) (bytes 8192 "retired"))
+    (and (call t_reject (call history_cmd p (bytes 8192 "head")))
+    (and
+      (call t_reject
+        (call t_add4 (call history_cmd p (bytes 8192 "log")) (bytes 8192 "--before")
+          initial (bytes 8192 "--limit") (bytes 8192 "1")))
+    (and (call t_has (call t_err) (bytes 8192 "retired"))
+    (and (call t_move (bytes 8192 "good") catalog)
+      (call expect_output (call history_cmd p (bytes 8192 "head")) saved)))))))))))))))))))))))
+
+(fn retired_ids (export)
+  (contract
+    (in (p $history_project) (empty (array u8 8192)) (s2 (array u8 8192)))
+    (out bool) (require true) (ensure true))
+  (body
+    (and (call t_context (bytes 8192 "A retired definition remains reserved across unrelated edits"))
+    (let fixture (call t_read (call t_repo (bytes 8192 "tests/flip.apace")))
+    (let header (call first_line fixture)
+    (let definitions (call after_line fixture)
+    (let cell (call cli_cat header (call first_line (call after_line definitions)))
+    (let original (call save_code cell)
+    (let edited
+      (call save_code (call cli_replace cell (bytes 8192 "label cell") (bytes 8192 "label changed")))
+    (let cell_id (bytes 8192 "@67eedefd02e483f9819a7e5c7b0df020")
+    (let invert_id (bytes 8192 "@501851028d2e3ee2d23b7e5d3caa310f")
+    (let invert (call cli_replace (call first_line definitions) cell_id (bytes 8192 "u8"))
+    (let function (call save_code (call cli_cat header (call cli_replace invert invert_id cell_id)))
+    (and (call t_ok (call save p original (bytes 8192 "none") (call t_id)))
+    (let initial (call head_key p)
+    (and (call t_reject (call save p function initial (call t_id)))
+    (and (call t_has (call t_err) (bytes 8192 "kind changed"))
+    (and (call t_ok (call save p original initial (call t_id)))
+    (and (call t_ok (call save p edited initial (call t_id)))
+    (and (call t_ok (call save p empty (call head_key p) (call t_id)))
+    (and (call t_ok (call save p s2 (call head_key p) (call t_id)))
+    (let last (call head_key p)
+    (and (call t_reject (call save p edited last (call t_id)))
+    (and (call t_has (call t_err) (bytes 8192 "retired"))
+    (and (call t_ok (call restore p initial last (call t_id)))
+    (let saved (call head_key p)
+    (and (call expect_output (call cli_add (call history_cmd p (bytes 8192 "resolve")) saved) original)
+      (call replay_retired p initial saved))))))))))))))))))))))))))))
+
+(fn launch_writer (export)
+  (contract
+    (in (cmd (pair (array u8 8192) u32)) (name (array u8 8192)))
+    (out u32) (require true) (ensure true))
+  (body
+    (let err (call cli_cat (bytes 8192 "error-") name)
+    (let cleared (and (call t_clear name) (call t_clear err))
+    (let output (call io_open (call io_cwd) name (u32 2))
+    (let error (call io_open (call io_cwd) err (u32 2))
+    (let pid (call io_spawn (first cmd) (second cmd) (u32 0) output error)
+    (let out_closed (call io_close output)
+    (let err_closed (call io_close error)
+      (if (and out_closed err_closed) pid
+        (let waited (call io_wait pid) (u32 4294967295))))))))))))
+
+(fn writers (export)
+  (contract
+    (in (left (pair (array u8 8192) u32)) (right (pair (array u8 8192) u32)) (conflict bool))
+    (out bool) (require true) (ensure true))
+  (body
+    (let a (call launch_writer left (bytes 8192 "a"))
+    (let b (call launch_writer right (bytes 8192 "b"))
+    (let one (call io_wait a)
+    (let two (call io_wait b)
+    (let expected (if conflict (u32 1) (u32 0))
+    (and
+      (call t_check (and (le one expected) (le two expected)) (bytes 8192 "Writer failed unexpectedly."))
+    (and
+      (call t_check (eq (add one two) expected) (bytes 8192 "Unexpected number of successful publications."))
+      (if conflict
+        (call t_has (if (eq one (u32 1)) (bytes 8192 "error-a") (bytes 8192 "error-b"))
+          (bytes 8192 "stale parent")) true))))))))))
+
+(fn log_length (export)
+  (contract
+    (in (p $history_project) (count u32))
+    (out bool) (require true) (ensure true))
+  (body
+    (and (call t_ok (call history_cmd p (bytes 8192 "log")))
+    (let text (call t_read (call t_out))
+    (let actual
+      (loop (n (u32 0)) (i (range (call cli_len text)))
+        (next (if (eq (at text i) 10) (add n (u32 1)) n))
+        (finish n))
+      (call t_check (eq actual count) (bytes 8192 "Unexpected log length.")))))))
+
+(fn concurrent (export)
+  (contract
+    (in (p $history_project) (empty (array u8 8192)) (s1 (array u8 8192)) (s2 (array u8 8192)))
+    (out bool) (require true) (ensure true))
+  (body
+    (and (call t_context (bytes 8192 "Competing writers on one parent"))
+    (and (call t_ok (call save p empty (bytes 8192 "none") (call t_id)))
+    (let base (call head_key p)
+    (and (call writers (call save p s1 base (call t_id)) (call save p s2 base (call t_id)) true)
+    (and (call log_length p (u32 2))
+    (and (call t_context (bytes 8192 "Identical concurrent publications return the same receipt"))
+    (let request (call save p empty (call head_key p) (call t_id))
+    (and (call writers request request false)
+    (and (call t_same (bytes 8192 "a") (bytes 8192 "b"))
+    (and (call log_length p (u32 3))
+    (and (call t_context (bytes 8192 "Concurrent unchanged saves keep both event bindings"))
+    (let head (call head_key p)
+    (let e1 (call t_id)
+    (let e2 (call t_id)
+    (and (call writers (call save p empty head e1) (call save p empty head e2) false)
+    (and (call t_ok (call cli_add (call history_cmd p (bytes 8192 "receipt")) e1))
+    (and (call t_same (bytes 8192 "a") (call t_out))
+    (and (call t_ok (call cli_add (call history_cmd p (bytes 8192 "receipt")) e2))
+    (and (call t_same (bytes 8192 "b") (call t_out))
+      (call expect_output (call history_cmd p (bytes 8192 "head")) head))))))))))))))))))))))
+
+(fn suite (export)
+  (contract
+    (in)
+    (out bool) (require true) (ensure true))
+  (body
+    (and (call io_chdir (call t_path (bytes 8192 "")))
+    (and (call t_mkdir (call history_db))
+    (and (call t_mkdir (bytes 8192 "source"))
+    (let author (call t_id)
+    (let p (call new_project author)
+    (let other (call new_project author)
+    (and (call different (field p project) (field other project))
+    (and (call valid_id author)
+    (and (call initial_state p)
+    (let snapshot
+      (call t_cmd3 (call t_ac) (bytes 8192 "snapshot") (call history_db) (bytes 8192 "source"))
+    (let file (call t_add2 snapshot (bytes 8192 "--file") (bytes 8192 "a"))
+    (let empty (call t_get snapshot)
+    (and (call t_write (bytes 8192 "source/a") (bytes 8192 "one\n"))
+    (let s1 (call t_get file)
+    (and (call t_write (bytes 8192 "source/a") (bytes 8192 "two\n"))
+    (and (call t_chmod (bytes 8192 "source/a") (u32 448))
+    (let s2 (call t_get file)
+    (and (call history_checks p other s1 s2)
+    (and (call retired_ids (call new_project author) empty s2)
+      (call concurrent (call new_project author) empty s1 s2))))))))))))))))))))))

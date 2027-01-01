@@ -1,0 +1,342 @@
+(apace 0)
+
+(type fixture
+  (shape (record (ac (array u8 8192)) (project (array u8 8192)) (author (array u8 8192))
+                 (original (array u8 8192)) (edited (array u8 8192)) (journal u32))))
+
+(type prefix
+  (shape (record (head (array u8 8192)) (initial (array u8 8192)) (last (array u8 8192))
+                 (events u32) (revisions u32))))
+
+(fn parse_count (export)
+  (contract (in (s (array u8 8192))) (out u32) (require true) (ensure true))
+  (body
+    (let n (call cli_len s)
+      (if (or (gt n (u32 10)) (eq (at s 0) 48)) (u32 0)
+        (loop (value (u32 0)) (i (range n))
+          (let c (at s i)
+            (if (or (gt 48 c) (gt c 57)) (stop (u32 0))
+              (let digit (convert u32 (sub c 48))
+                (if (gt value (div (sub (u32 4294967295) digit) (u32 10))) (stop (u32 0))
+                  (next (add (mul value (u32 10)) digit))))))
+          (finish value))))))
+
+(fn event_id (export)
+  (contract (in (number u32)) (out (array u8 8192)) (require true) (ensure true))
+  (body
+    (let digits (call cli_num number)
+    (let n (call cli_len digits)
+    (let base (bytes 8192 "@00000000000000000000000000000000")
+      (copy base (sub (u32 33) n) (view digits 0 n)))))))
+
+(fn stats (export)
+  (contract (in (state $prefix)) (out (array u8 8192)) (require true) (ensure true))
+  (body
+    (let start (call t_cat3 (bytes 8192 "{\"head\":\"") (field state head) (bytes 8192 "\",\"events\":"))
+    (let events (call cli_num (field state events))
+    (let counts (call t_cat3 events (bytes 8192 ",\"revisions\":") (call cli_num (field state revisions)))
+    (let rest (call t_cat3 (bytes 8192 ",\"reused\":0,\"replayed\":") events (bytes 8192 "}\n"))
+      (call t_cat3 start counts rest)))))))
+
+(fn receipt_prefix (export)
+  (contract
+    (in (event (array u8 8192)) (unchanged bool) (head (array u8 8192)) (snapshot (array u8 8192)))
+    (out (array u8 8192)) (require true) (ensure true))
+  (body
+    (let start (call t_cat3 (bytes 8192 "{\"event\":\"") event (bytes 8192 "\",\"status\":\""))
+    (let status (if unchanged (bytes 8192 "unchanged") (bytes 8192 "committed"))
+    (let revision (call t_cat3 status (bytes 8192 "\",\"revision\":\"") head)
+    (let tail (call t_cat3 (bytes 8192 "\",\"snapshot\":\"") snapshot (bytes 8192 "\",\"head\":\""))
+      (call t_cat3 start revision tail)))))))
+
+(fn journal_seek (export)
+  (contract (in (fd u32) (row u32)) (out bool) (require true) (ensure true))
+  (body
+    (call io_seek fd (mul (rem row (u32 8388608)) (u32 512)) (div row (u32 8388608)))))
+
+(fn record_reply (export)
+  (contract (in (fd u32) (row u32) (text (array u8 8192))) (out bool) (require true) (ensure true))
+  (body
+    (call t_check
+      (and (gt (u32 512) (call cli_len text))
+      (and (call journal_seek fd row) (call io_write fd text (u32 512))))
+      (bytes 8192 "Unable to record the acknowledged receipt."))))
+
+(fn expected_receipts (export)
+  (contract (in (journal u32) (state $prefix) (fd u32)) (out bool) (require true) (ensure true))
+  (body
+    (let n (field state events)
+    (let suffix (call cli_cat (field state head) (bytes 8192 "\"}"))
+      (and (call cli_print fd (bytes 8192 "["))
+        (loop (ok true) (i (range n))
+          (let index (sub (sub n (u32 1)) i)
+            (if (not (call journal_seek journal index)) (stop false)
+              (let row (call io_read journal (u32 512))
+              (let end (if (eq index (u32 0)) (bytes 8192 "]\n") (bytes 8192 ",\n"))
+                (if (and (eq (second row) (u32 512))
+                         (call cli_print fd (call t_cat3 (first row) suffix end)))
+                  (next ok) (stop false))))))
+          (finish ok)))))))
+
+(fn check_prefix (export)
+  (contract
+    (in (f $fixture) (db (array u8 8192)) (current $prefix) (previous $prefix))
+    (out bool) (require true) (ensure true))
+  (body
+    (let ac (field f ac)
+    (let project (field f project)
+    (let checked (call t_ok (call t_cmd4 ac (bytes 8192 "verify-history") db project (bytes 8192 "--full")))
+    (let state (if (call cli_eq (call t_read (call t_out)) (call stats current)) current previous)
+    (let exact (call t_is (call t_out) (call stats state))
+    (let expected (bytes 8192 "expected")
+    (let cleared (call t_clear expected)
+    (let fd (call io_open (call io_cwd) expected (u32 2))
+    (let written (call expected_receipts (field f journal) state fd)
+      (and (call t_check (and (call io_close fd) written) expected)
+      (and (call t_ok (call t_cmd3 ac (bytes 8192 "receipts") db project))
+           (call t_same expected (call t_out)))))))))))))))
+
+(fn spawn_to (export)
+  (contract (in (cmd (pair (array u8 8192) u32)) (file (array u8 8192))) (out u32)
+    (require true) (ensure true))
+  (body
+    (let fd (call io_open (call io_cwd) file (u32 2))
+    (let pid (call io_spawn (first cmd) (second cmd) (call io_closed) fd (u32 2))
+    (let closed (call io_close fd)
+      pid)))))
+
+(fn completed (export)
+  (contract (in (pid u32)) (out bool) (require true) (ensure true))
+  (body (or (eq pid (u32 0)) (eq (call io_wait pid) (u32 0)))))
+
+(fn copy_due (export)
+  (contract (in (n u32)) (out bool) (require true) (ensure true))
+  (body
+    (or (eq (rem n (u32 503)) (u32 31))
+        (and (gt n (u32 1)) (eq (rem n (u32 2048)) (u32 1))))))
+
+(fn concurrent_save (export)
+  (contract
+    (in (f $fixture) (cmd (pair (array u8 8192) u32)) (n u32) (racing (array u8 8192)))
+    (out bool) (require true) (ensure true))
+  (body
+    (let ac (field f ac)
+    (let db (bytes 8192 "db")
+    (let duplicate (bytes 8192 "duplicate")
+    (let during (bytes 8192 "during")
+    (let response (bytes 8192 "response")
+    (let copy (call t_cmd3 ac (bytes 8192 "compact") db racing)
+    (let reader (call t_cmd3 ac (bytes 8192 "head") db (field f project))
+    (let fresh (and (call t_clear response) (and (call t_clear during) (call t_clear duplicate)))
+    (let copier (if (eq (at racing 0) 0) (u32 0)
+                    (call io_spawn (first copy) (second copy) (call io_closed) (u32 1) (u32 2)))
+    (let retry (if (eq (rem n (u32 11)) (u32 0)) (call spawn_to cmd duplicate) (u32 0))
+    (let reading (if (eq (rem n (u32 7)) (u32 0)) (call spawn_to reader during) (u32 0))
+    (let status (call cli_run cmd (bytes 8192 "/dev/null") response (bytes 8192 "-"))
+    (let retried (call completed retry)
+    (let seen (call completed reading)
+    (let copied (call completed copier)
+      (and (call t_status cmd status (u32 0))
+      (and (call t_check (and retried (and seen copied)) (bytes 8192 "Concurrent command failed."))
+           (or (eq retry (u32 0)) (call t_same response duplicate)))))))))))))))))))))
+
+(fn request (export)
+  (contract
+    (in (f $fixture) (parent (array u8 8192)) (event (array u8 8192)) (target (array u8 8192)) (restore bool))
+    (out (pair (array u8 8192) u32)) (require true) (ensure true))
+  (body
+    (let action (if restore (bytes 8192 "restore") (bytes 8192 "checkpoint"))
+    (let cmd (call t_cmd6 (field f ac) action (bytes 8192 "db") (field f project)
+                          target (bytes 8192 "--parent") parent)
+      (call t_add4 cmd (bytes 8192 "--author") (field f author) (bytes 8192 "--event") event)))))
+
+(fn select_snapshot (export)
+  (contract (in (f $fixture) (n u32) (last (array u8 8192))) (out (array u8 8192))
+    (require true) (ensure true))
+  (body
+    (if (eq (rem n (u32 17)) (u32 0)) (field f original)
+    (if (eq (rem n (u32 3)) (u32 0)) last
+    (if (call cli_eq last (field f original)) (field f edited) (field f original))))))
+
+(fn revision_key (export)
+  (contract (in (key (array u8 8192))) (out bool) (require true) (ensure true))
+  (body
+    (let n (call cli_find key (bytes 8192 " h"))
+      (and (le n (u32 8))
+      (and (eq (call cli_len key) (add n (u32 66)))
+      (and (gt (call parse_count (call cli_slice key (u32 0) n)) (u32 0))
+        (loop (ok true) (i (range (u32 64)))
+          (let c (at key (add (add n (u32 2)) i))
+            (if (or (and (le 48 c) (le c 57)) (and (le 97 c) (le c 102)))
+              (next ok) (stop false)))
+          (finish ok))))))))
+
+(fn reply_head (export)
+  (contract (in (response (array u8 8192))) (out (array u8 8192)) (require true) (ensure true))
+  (body
+    (let text (call t_read response)
+    (let marker (bytes 8192 "\"head\":\"")
+    (let pos (call cli_find text marker)
+    (let n (call cli_len text)
+    (let valid (call t_check (gt n pos) (bytes 8192 "No head in save result."))
+    (let start (add pos (call cli_len marker))
+    (let width (call t_check (gt n (add start (u32 3))) (bytes 8192 "Missing revision key."))
+    (let key (call cli_slice text start (sub (sub n (u32 3)) start))
+    (let checked (call t_check (call revision_key key) (bytes 8192 "Invalid revision key."))
+      key)))))))))))
+
+(fn verify_races (export)
+  (contract
+    (in (f $fixture) (next_state $prefix) (previous $prefix)
+        (cmd (pair (array u8 8192) u32)) (racing (array u8 8192)))
+    (out bool) (require true) (ensure true))
+  (body
+    (let n (field next_state events)
+      (and
+        (or (not (eq (rem n (u32 7)) (u32 0)))
+          (let path (bytes 8192 "during")
+          (let seen (call t_trim (call t_read path))
+          (let head (if (call cli_eq seen (field next_state head)) (field next_state head) (field previous head))
+            (call t_is path (call cli_cat head (bytes 8192 "\n")))))))
+      (and
+        (or (eq (at racing 0) 0)
+          (and (call check_prefix f racing next_state previous)
+               (call cli_cleanup (call cli_dir racing))))
+        (or (not (eq (rem n (u32 41)) (u32 0)))
+          (and (call t_reject (call t_add2 cmd (bytes 8192 "--note") (bytes 8192 "initial")))
+               (call t_has (call t_err) (bytes 8192 "different request")))))))))
+
+(fn acknowledge (export)
+  (contract
+    (in (f $fixture) (old $prefix) (event (array u8 8192)) (snapshot (array u8 8192)))
+    (out $prefix) (require true) (ensure true))
+  (body
+    (let n (add (field old events) (u32 1))
+    (let response (bytes 8192 "response")
+    (let head (call reply_head response)
+    (let unchanged (call cli_eq snapshot (field old last))
+    (let outcome (call t_check (eq unchanged (call cli_eq head (field old head))) (bytes 8192 "Unexpected head change."))
+    (let row (call receipt_prefix event unchanged head snapshot)
+    (let matched (call t_is response (call t_cat3 row head (bytes 8192 "\"}\n")))
+    (let recorded (call record_reply (field f journal) (field old events) row)
+      (make $prefix
+        (head head) (initial (if (eq n (u32 1)) head (field old initial))) (last snapshot)
+        (events n) (revisions (add (field old revisions) (if unchanged (u32 0) (u32 1)))))))))))))))
+
+(fn racing_copy (export)
+  (contract (in (n u32)) (out (array u8 8192)) (require true) (ensure true))
+  (body
+    (if (not (call copy_due n)) (bytes 8192 "")
+      (let dir (call cli_temp (call t_path (bytes 8192 "")))
+      (let ready (call t_check (eq (at dir 0) 47) (bytes 8192 "Failed to prepare a concurrent copy."))
+        (call cli_join dir (bytes 8192 "racing")))))))
+
+(fn write_note (export)
+  (contract (in (n u32)) (out (array u8 8192)) (require true) (ensure true))
+  (body
+    (let note (bytes 8192 "note")
+    (let text (call cli_cat (bytes 8192 "note ") (call cli_num n))
+    (let width (call cli_len text)
+    (let saved (call t_bytes note (put text (add width (u32 1)) 255) (add width (u32 2)))
+    (let initial (or (gt n (u32 1)) (call t_copy note (bytes 8192 "initial")))
+      note)))))))
+
+(fn save_next (export)
+  (contract (in (f $fixture) (old $prefix)) (out $prefix) (require true) (ensure true))
+  (body
+    (let n (add (field old events) (u32 1))
+    (let event (call event_id n)
+    (let context (call t_context (call cli_cat (bytes 8192 "Saving event ") (call cli_num n)))
+    (let note (call write_note n)
+    (let snapshot (call select_snapshot f n (field old last))
+    (let restore (eq (rem n (u32 17)) (u32 0))
+    (let target (if restore (field old initial) snapshot)
+    (let cmd (call request f (field old head) event target restore)
+    (let racing (call racing_copy n)
+    (let submitted (call concurrent_save f (call t_add2 cmd (bytes 8192 "--note") note) n racing)
+    (let state (call acknowledge f old event snapshot)
+    (let verified (call t_check (call verify_races f state old cmd racing) event)
+      state))))))))))))))
+
+(fn late_retry (export)
+  (contract (in (f $fixture) (packed (array u8 8192))) (out bool) (require true) (ensure true))
+  (body
+    (let event (call event_id (u32 1))
+    (let ac (field f ac)
+    (let project (field f project)
+    (let checkpoint (call t_save ac packed project (field f original) (bytes 8192 "none") (field f author) event)
+    (let late (bytes 8192 "late")
+      (and (call t_ok (call t_add2 checkpoint (bytes 8192 "--note") (bytes 8192 "initial")))
+      (and (call t_copy (call t_out) late)
+      (and (call t_ok (call t_cmd4 ac (bytes 8192 "receipt") (bytes 8192 "db") project event))
+           (call t_same late (call t_out))))))))))))
+
+(fn check_copies (export)
+  (contract (in (f $fixture) (state $prefix)) (out bool) (require true) (ensure true))
+  (body
+    (let db (bytes 8192 "db")
+    (let packed (bytes 8192 "packed")
+    (let ac (field f ac)
+    (let inventory (bytes 8192 "inventory")
+    (let counts (bytes 8192 "counts")
+    (let verify (call t_cmd4 ac (bytes 8192 "verify-store") packed (bytes 8192 "--expect") inventory)
+      (and (call check_prefix f db state state)
+      (and (call t_ok (call t_cmd3 ac (bytes 8192 "verify-store") db (bytes 8192 "--manifest")))
+      (and (call t_copy (call t_out) inventory)
+      (and (call t_ok (call t_cmd3 ac (bytes 8192 "compact") db packed))
+      (and (call t_ok verify)
+      (and (call t_copy (call t_out) counts)
+      (and (call check_prefix f packed state state)
+      (and (call late_retry f packed)
+      (and (call t_ok verify)
+           (call t_same counts (call t_out)))))))))))))))))))
+
+(fn run_saves (export)
+  (contract (in (f $fixture) (total u32)) (out bool) (require true) (ensure true))
+  (body
+    (let empty (bytes 8192 "none")
+    (let start (make $prefix (head empty) (initial empty) (last empty) (events (u32 0)) (revisions (u32 0)))
+    (let final
+      (loop (state start) (i (range total))
+        (let saved (call save_next f state)
+        (let n (field saved events)
+        (let progress (or (not (eq (rem n (u32 256)) (u32 0)))
+                          (call cli_print (u32 1) (call t_cat3 (bytes 8192 "Checked ") (call cli_num n) (bytes 8192 " saves.\n"))))
+          (next saved))))
+        (finish state))
+      (and (call check_copies f final)
+        (call cli_print (u32 1)
+          (call cli_cat
+            (call t_cat3 (bytes 8192 "Verified ") (call cli_num total) (bytes 8192 " events, "))
+            (call cli_cat (call cli_num (field final revisions))
+              (bytes 8192 " revisions and every receipt in both copies.\n"))))))))))
+
+(fn prepare (export)
+  (contract (in (ac (array u8 8192)) (total u32)) (out bool) (require true) (ensure true))
+  (body
+    (let project (call t_get (call t_cmd1 ac (bytes 8192 "id")))
+    (let author (call t_get (call t_cmd1 ac (bytes 8192 "id")))
+    (let file (bytes 8192 "tree/file")
+    (let snapshot (call t_cmd5 ac (bytes 8192 "snapshot") (bytes 8192 "db") (bytes 8192 "tree")
+                          (bytes 8192 "--file") (bytes 8192 "file"))
+    (let original (call t_bytes file (bytes 8192 "original\x00\xff") (u32 10))
+    (let a (call t_get snapshot)
+    (let edited (call t_bytes file (bytes 8192 "edited\x00\xff") (u32 8))
+    (let b (call t_get snapshot)
+    (let distinct (call t_check (not (call cli_eq a b)) (bytes 8192 "Expected different snapshots."))
+    (let journal (call io_open (call io_cwd) (bytes 8192 "journal") (u32 3))
+    (let fixture (make $fixture (ac ac) (project project) (author author) (original a) (edited b) (journal journal))
+    (let ok (call run_saves fixture total)
+      (and (call io_close journal) ok)))))))))))))))
+
+(fn suite (export)
+  (contract (in) (out bool) (require true) (ensure true))
+  (body
+    (let args (call io_argc)
+    (let total (if (eq args (u32 2)) (u32 64) (call parse_count (call cli_arg (u32 2))))
+      (if (or (gt args (u32 3)) (eq total (u32 0)))
+        (call t_usage (bytes 8192 "Usage: endurance NATIVE_ACCORD [EVENTS]"))
+        (and (call io_chdir (call t_path (bytes 8192 "")))
+        (and (call t_mkdir (bytes 8192 "db"))
+        (and (call t_mkdir (bytes 8192 "tree"))
+             (call prepare (call cli_arg (u32 1)) total)))))))))

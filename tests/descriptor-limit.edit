@@ -1,0 +1,4 @@
+(set io_open
+  (contract (in (dirfd u32) (name (array u8 8192)) (kind u32)) (out u32)
+    (require true)
+    (ensure (or (gt (u32 24) result) (eq result (u32 4294967295))))))

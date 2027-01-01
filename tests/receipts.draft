@@ -1,0 +1,72 @@
+(fn packed_event (export)
+  (contract (in (number u32)) (out (array u8 8192)) (require true) (ensure true))
+  (body
+    (let digits (call cli_num number)
+    (let n (call cli_len digits)
+    (let base (bytes 8192 "@00000000000000000000000000000000")
+      (copy base (sub (u32 33) n) (view digits 0 n)))))))
+
+(fn packed_row (export)
+  (contract (in (i u32)) (out (array u8 8192)) (require true) (ensure true))
+  (body (call cli_cat (bytes 8192 "row-") (call cli_num i))))
+
+(fn packed_hash_rows (export)
+  (contract
+    (in (template (array u8 8192)) (offset u32) (start u32) (count u32))
+    (out (array u8 8192)) (require (le count (u32 64))) (ensure true))
+  (body
+    (let hash
+      (if (call io_darwin)
+        (if (call cli_exists (bytes 8192 "/sbin/sha256sum"))
+          (call cli_cmd (bytes 8192 "/sbin/sha256sum"))
+          (call t_cmd2 (bytes 8192 "shasum") (bytes 8192 "-a") (bytes 8192 "256")))
+        (call cli_cmd (bytes 8192 "sha256sum")))
+    (let batch
+      (loop (cmd hash) (i (range count))
+        (let event (call packed_event (add start i))
+        (let file (call packed_row i)
+        (let made (call t_write file (copy template offset (view event 0 33)))
+          (next (call cli_add cmd file)))))
+        (finish cmd))
+      (call t_get batch)))))
+
+(fn packed_store_rows (export)
+  (contract
+    (in (hashes (array u8 8192)) (length u32) (count u32) (fd u32))
+    (out bool) (require (le count (u32 64))) (ensure true))
+  (body
+    (let prefix (call cli_cat (call cli_num length) (bytes 8192 " h"))
+    (let n (call cli_len hashes)
+      (loop (pos (u32 0)) (i (range count))
+        (let file (call packed_row i)
+        (let end (add pos (add (u32 66) (call cli_len file)))
+        (let valid (call t_check
+          (and (le end n) (call cli_match_bytes hashes (add pos (u32 66)) file (call cli_len file)))
+          (bytes 8192 "Expected one SHA-256 digest per receipt."))
+        (let key (call cli_cat prefix (call cli_slice hashes pos (u32 64)))
+        (let target (call cli_join (bytes 8192 "db/objects") key)
+          (if (and (call t_move file target)
+              (and (call t_chmod target (u32 256))
+                   (call cli_print fd (call cli_cat key (bytes 8192 "\n")))))
+            (next (add end (u32 1))) (stop false)))))))
+        (finish (eq pos (add n (u32 1)))))))))
+
+(fn packed_receipts (export)
+  (contract
+    (in (template (array u8 8192)) (start u32) (last u32) (keys (array u8 8192)))
+    (out bool) (require (le start last)) (ensure true))
+  (body
+    (let pos (call cli_find template (bytes 8192 "(event @"))
+    (let found (call t_check (gt (call cli_len template) pos) (bytes 8192 "Missing event in receipt."))
+    (let cleared (call t_clear keys)
+    (let fd (call io_open (call io_cwd) keys (u32 2))
+    (let opened (call t_check (not (eq fd (u32 4294967295))) keys)
+    (let saved
+      (loop (first_id start) (i (range (add (u32 1) (div (sub last start) (u32 64)))))
+        (let left (add (sub last first_id) (u32 1))
+        (let count (if (gt left (u32 64)) (u32 64) left)
+        (let hashes (call packed_hash_rows template (add pos (u32 7)) first_id count)
+          (if (call packed_store_rows hashes (call cli_len template) count fd)
+            (next (add first_id count)) (stop false)))))
+        (finish true))
+      (call t_check (and (call io_close fd) saved) keys)))))))))

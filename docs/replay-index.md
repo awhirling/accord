@@ -40,7 +40,7 @@ Use the [event helpers](../src/event-layout.apace) for decisions. In particular,
 | 752–826 | Restore target snapshot |
 | 827 onward | Pairs of previous ID status and requested kind, up to 1,024 pairs |
 
-The [packet tests](../tests/decisions.sh) supply these bytes independently of the layout helpers. They cover all eleven worker decisions, including a retry differing only in the final request byte. The worker uses literal array capacities and several literal contract bounds. Check the worker signature, packet bounds and row access contracts together when changing a layout.
+The [packet tests](../tests/stream.draft) supply these bytes independently of the layout helpers. They cover all eleven worker decisions, including a retry differing only in the final request byte. The worker uses literal array capacities and several literal contract bounds. Check the worker signature, packet bounds and row access contracts together when changing a layout.
 
 ## Private file layout
 
@@ -87,4 +87,4 @@ A triple holds the object locator followed by the previous event and revision bu
 
 Before expanding the events, [`inc_prepare`](../src/resume-loose.apace) accounts for loose pages already seen and allows at most one distinct event per packed object. If even this lower bound exceeds 32,768 loose references, it disables recording. Dependencies read later can also exhaust the budget. In that case `inc_track` marks the count invalid so a partial index cannot be saved. Verification continues in both cases.
 
-[Page tests](../tests/index-pages.edit) exercise every checksum depth. [Read budgets](../tests/pack-reads.sh) check actual bytes and recovery after damage. [Replay tests](../tests/resume.sh) instrument event expansion independently of the public counters. [Packed history tests](../tests/packed-history.sh) cover sealed pages, loose objects and retries across compaction.
+[Page tests](../tests/index-pages.edit) exercise every checksum depth. [Read budgets](../tests/pack-reads.draft) check actual bytes and recovery after damage. [Replay tests](../tests/resume.draft) instrument event expansion independently of the public counters. [Packed history tests](../tests/packed-history.draft) cover sealed pages, loose objects and retries across compaction.

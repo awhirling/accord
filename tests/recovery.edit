@@ -1,0 +1,9 @@
+(add (fn recovery_stop (export)
+  (contract (in (point u8)) (out bool) (require true) (ensure true))
+  (body
+    (let arg (call io_arg (sub (call io_argc) (u32 1)))
+    (let digit (add 48 point)
+      (if (eq digit (at (first arg) (sub (second arg) (u32 1))))
+        (and (call io_write (u32 2) (put (fill u8 8192 0) 0 digit) (u32 1))
+             (eq (convert u8 (u32 256)) 0))
+        true))))))

@@ -22,7 +22,7 @@ The two functions have eight part references and share one contract. We need sev
 | 17–20 | Snapshots `S0`, `S1`, `S2` and `Sp` |
 | 21–24 | Checkpoints `R0` through `R3` |
 
-The raw guide, probe, source layout and checkpoint notes are separate byte strings. The [fixture driver](fixtures/repository/check.sh) constructs them directly. The project ID ends in `01`. The authors end in `02` and `03`, and the fresh event IDs end in `10` through `13`. All preceding digits are zero for this example.
+The raw guide, probe, source layout and checkpoint notes are separate byte strings. The [fixture driver](fixtures/repository/check.draft) constructs them directly. The project ID ends in `01`. The authors end in `02` and `03`, and the fresh event IDs end in `10` through `13`. All preceding digits are zero for this example.
 
 ## Four checkpoints
 
@@ -53,8 +53,8 @@ The existing authoring tool correctly rejects a task issued against the 681-byte
 
 After [building Accord](../readme.md#build), run from the repository root.
 
-```sh
-sh docs/fixtures/repository/check.sh
+```text
+.build/build --test repository
 ```
 
 The driver reconstructs both programs from parts, rebuilds every reference in a temporary object store and checks the two final keys. In a second empty store it captures S0, S1, S2 and Sp with [the snapshot commands](snapshots.md), checks their exact keys and deletes the working files. It recovers each tree and compares both the original bytes and the canonical program. It checks the [comparison reports](snapshots.md#comparison) for the body edit, probe change, restore and alternative layout. A deliberately mismatched G1 and Fp must fail before checkout or comparison.
@@ -65,7 +65,7 @@ To also reproduce edit A under an issued task and check the stale focus, set `AP
 
 ## Recovery scenarios
 
-The record fixture checks the encoding. The table gives expected outcomes for this project. The [history](../tests/history.sh) and [interruption](../tests/recovery.sh) suites use smaller, disposable local projects to test concurrent changes, offline recovery and process interruption. Accepted history remains a design.
+The record fixture checks the encoding. The table gives expected outcomes for this project. The [history](../tests/history.draft) and [interruption](../tests/recovery.draft) suites use smaller, disposable local projects to test concurrent changes, offline recovery and process interruption. Accepted history remains a design.
 
 | Exercise | Required observation |
 |---|---|

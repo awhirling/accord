@@ -66,7 +66,7 @@ Publication here covers one object. The [checkpoint catalog](checkpoints.md#stor
 
 `accord compact STORE DEST` requires a new destination outside the source tree. The [builder](../src/compact.apace) locks the source object directory while taking an inventory and copying the published catalogs. Checkpoint publication and individual object links use the same lock. Writers can continue after capture. A later write belongs to the source alone. For an exact cutover, stop writers before capture and confirm the copied heads before switching paths.
 
-Accord includes every object, even without a published reference. Objects above 1 MiB stay loose and retain their stored encoding. Accord copies every large object before checking those copies, so a base may come after an object that uses it. The [writer](../src/pack-write.apace) considers recent objects before older ones. A packed record can be a whole object or a delta against another entry in the same pack. At most two delta steps are allowed, each saving at least 16 bytes. A lookup reconstructs at most three objects of up to 1 MiB each. The [reader](../src/pack-read.apace) verifies every intermediate key and length. The [build](../tools/short.awk) specializes the same readers for small records.
+Accord includes every object, even without a published reference. Objects above 1 MiB stay loose and retain their stored encoding. Accord copies every large object before checking those copies, so a base may come after an object that uses it. The [writer](../src/pack-write.apace) considers recent objects before older ones. A packed record can be a whole object or a delta against another entry in the same pack. At most two delta steps are allowed, each saving at least 16 bytes. A lookup reconstructs at most three objects of up to 1 MiB each. The [reader](../src/pack-read.apace) verifies every intermediate key and length. The [build](../tools/short.draft) specializes the same readers for small records.
 
 When choosing a base for an ordinary object, the writer groups candidates by a sample 24 bytes into the object. Files with a common header can then keep separate bases. For objects shorter than 32 bytes or an empty slot, the writer uses the beginning of the object instead. The two tables together use 1.25 MiB of temporary memory. Checkpoint events require a base from the same project. The order of the source objects can affect the size of the copy.
 
@@ -95,13 +95,11 @@ Accord checks the pack layout, verifies every captured object's length and key, 
 
 ### Compare a backup with the original
 
-Stop writers for an exact comparison. Save the inventory outside both directories. Check that each command succeeds before using its output.
+Stop writers for an exact comparison. Save the inventory in a private directory outside both stores. Check that each command succeeds before using its output.
 
-```sh
-set -eu
-umask 077
-./accord verify-store "$store" --manifest > inventory
-./accord compact "$store" ./backup
+```text
+./accord verify-store STORE --manifest > inventory
+./accord compact STORE ./backup
 ./accord verify-store ./backup --expect inventory
 ```
 
@@ -111,8 +109,8 @@ If a comparison fails at a line, the diagnostic gives its number, starting at 1 
 
 The first line is `accord-inventory 1`. Next comes one object key per line in digest order, breaking ties by numeric length. Finally each project has a line containing its ID, a space and the checksum key from the first line of its active catalog, in project ID order. The last line is `end`. Each line ends with LF. Run `diff` on two successful inventories to see the exact changes.
 
-The same object and project limits apply as for compaction. The audit keeps the inventory and active catalog pages in memory. In the default mode it releases the object inventory before replay, then processes one history at a time. For `--manifest` and `--expect`, the [inventory writer](../src/manifest.apace) keeps only the verified keys during replay. It puts up to six keys into each 512-byte record, remembers where the large objects begin and merges the two sorted sections when replay succeeds. It can reuse the start of the table because it always reads a group before writing its keys. Both modes wait for all histories to pass before printing anything. The [audit tests](../tests/audit.sh) cover damage to unreferenced objects, delta bases, packed entries and old revisions.
+The same object and project limits apply as for compaction. The audit keeps the inventory and active catalog pages in memory. In the default mode it releases the object inventory before replay, then processes one history at a time. For `--manifest` and `--expect`, the [inventory writer](../src/manifest.apace) keeps only the verified keys during replay. It puts up to six keys into each 512-byte record, remembers where the large objects begin and merges the two sorted sections when replay succeeds. It can reuse the start of the table because it always reads a group before writing its keys. Both modes wait for all histories to pass before printing anything. The [audit tests](../tests/audit.draft) cover damage to unreferenced objects, delta bases, packed entries and old revisions.
 
 ## Checks
 
-Run `./tests/run.sh` from the checkout. For larger binary edits, also run [`./tests/wide.sh .build/accord`](../tests/wide.sh) and [`./tests/sparse.sh .build/accord`](../tests/sparse.sh). The [suite](../tests/run.sh) checks digest vectors against `sha256sum` or `shasum`, binary round trips, competing writers, damaged objects, invalid names, size limits and an interrupted staging write. The [planner fixture](repository-examples.md#replay-the-records) exercises the same store with known keys for parts, definitions, file maps, snapshots and revisions.
+Run `.build/build --test` from the checkout. For larger binary edits, also run [`.build/build --test wide`](../tests/wide.draft) and [`.build/build --test sparse`](../tests/sparse.draft). The [suite](../tools/tests.draft) checks digest vectors against `sha256sum` or `shasum`, binary round trips, competing writers, damaged objects, invalid names, size limits and an interrupted staging write. The [planner fixture](repository-examples.md#replay-the-records) exercises the same store with known keys for parts, definitions, file maps, snapshots and revisions.

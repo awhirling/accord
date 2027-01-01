@@ -35,13 +35,11 @@ A checkout never runs the recovered files, selects a history head or grants an a
 
 ## Replace one file
 
-Use `replace` to prepare a candidate from an existing snapshot. It prints the new snapshot key and leaves the working tree and project history alone. For example, to change a guide in the snapshot from the [getting started example](../readme.md#save-and-recover-a-project), run the following.
+Use `replace` to prepare a candidate from an existing snapshot. It prints the new snapshot key and leaves the working tree and project history alone. For example, edit the copy of the guide recovered in the [getting started example](../readme.md#save-and-recover-a-project). Use the key printed by `replace` for `CANDIDATE`.
 
-```sh
-./accord read "$store" "$snapshot" readme.md > "$store/draft"
-printf '\nNew section\n' >> "$store/draft"
-candidate=$(./accord replace "$store" "$snapshot" readme.md "$store/draft")
-./accord diff "$store" "$snapshot" "$candidate"
+```text
+./accord replace STORE 'SNAPSHOT' readme.md STORE/recovered/readme.md
+./accord diff STORE 'SNAPSHOT' 'CANDIDATE'
 ```
 
 The path must match an existing file exactly. Supply a regular file, omit the last argument or use `-` to read standard input. Accord keeps the path, role and executable mode from the snapshot. The replacement file's name and permissions have no effect. Identical bytes give the original snapshot key.
@@ -50,13 +48,12 @@ Accord checks the original snapshot before reading the replacement. It checks th
 
 ## Apply a program across source files
 
-An Apace tool can work with one complete program even when the project splits it across files. Export the program with `accord program` and prepare a draft with the same definition IDs and kinds. To put the edited parts back into their original files, run the following with `apace-author` on your path.
+An Apace tool can work with one complete program even when the project splits it across files. Export the program with `accord program` and prepare a draft with the same definition IDs and kinds. To put the edited parts back into their original files, run the following with `apace-author` on your path. Use the key printed by `apply-program` for `CANDIDATE`.
 
-```sh
-set -eu
-apace-author canon draft.apace > "$store/edited"
-candidate=$(./accord apply-program "$store" "$snapshot" "$store/edited")
-./accord diff "$store" "$snapshot" "$candidate"
+```text
+apace-author canon draft.apace > STORE/edited
+./accord apply-program STORE 'SNAPSHOT' STORE/edited
+./accord diff STORE 'SNAPSHOT' 'CANDIDATE'
 ```
 
 `apply-program` accepts canonical input from a file or standard input. Use `-` or omit the final argument for standard input. Each changed label, export, contract, body or record shape replaces just that part, in canonical form. All text outside those parts stays byte-for-byte the same, including spacing, quoted bytes, definition order and source file boundaries. Ordinary files keep their bytes and modes. An unchanged program returns the original key.
@@ -102,7 +99,7 @@ Comparison describes direct changes. It grants no write permission and does not 
 | Combined path bytes, ordinary file keys and original source bytes | 2,076,668 bytes |
 | Graph reader | 262,132 tokens counting atoms, parentheses and separators between source files, 256 nested lists, 128 bytes per atom and 256 bindings per body |
 
-All limits apply together. A project of small files with long names can fill its file map before reaching the file count limit. The [large file test](../tests/assets.sh) checks the exact file and project limits and rejects a stored map that exceeds the total.
+All limits apply together. A project of small files with long names can fill its file map before reaching the file count limit. The [large file test](../tests/assets.draft) checks the exact file and project limits and rejects a stored map that exceeds the total.
 
 ## Implementation
 
@@ -110,4 +107,4 @@ All limits apply together. A project of small files with long names can fill its
 - [Construction](../src/construct.apace) turns graph parts and file entries into records. [Recovery](../src/recover.apace) follows their keys, reassembles the program and checks the recovered project.
 - [Comparison](../src/diff.apace) prepares verified indexes, [compare.apace](../compare.apace) merges them and [reporting](../src/diff-report.apace) emits text or JSON.
 
-The [planner fixtures](repository-examples.md#replay-the-records) check the published keys and expected changes. The [byte literal tests](../tests/bytes.sh) cover layout changes, exact recovery and invalid input. The [snapshot](../tests/snapshots.sh) and [comparison](../tests/comparison.sh) tests also split a [record and two functions](../tests/flip.apace) across files, adapted from [Apace's authoring example](https://github.com/awhirling/apace/blob/main/apps/author/tests/flip.draft).
+The [planner fixtures](repository-examples.md#replay-the-records) check the published keys and expected changes. The [byte literal tests](../tests/bytes.draft) cover layout changes, exact recovery and invalid input. The [snapshot](../tests/snapshots.draft) and [comparison](../tests/comparison.draft) tests also split a [record and two functions](../tests/flip.apace) across files, adapted from [Apace's authoring example](https://github.com/awhirling/apace/blob/main/apps/author/tests/flip.draft).

@@ -1,0 +1,165 @@
+(apace 0)
+
+(fn fail (export)
+  (contract (in (msg (array u8 8192))) (out bool) (require true) (ensure (not result)))
+  (body (let shown (call cli_print (u32 2) (call cli_cat msg (bytes 8192 "\n"))) false)))
+
+(fn root (export)
+  (contract (in) (out (array u8 8192)) (require true) (ensure true))
+  (body (call cli_dir (call cli_dir (call cli_exe)))))
+
+(fn repo (export)
+  (contract (in (name (array u8 8192))) (out (array u8 8192)) (require true) (ensure true))
+  (body (call cli_join (call root) name)))
+
+(fn absolute (export)
+  (contract (in (name (array u8 8192))) (out (array u8 8192)) (require true) (ensure true))
+  (body (if (or (eq (at name 0) 47) (eq (at name 0) 0)) name
+    (call cli_join (first (call io_getcwd)) name))))
+
+(fn work (export)
+  (contract (in (name (array u8 8192))) (out (array u8 8192)) (require true) (ensure true))
+  (body (call cli_join (call cli_env (bytes 8192 "ACCORD_BUILD_WORK")) name)))
+
+(fn target (export)
+  (contract (in (name (array u8 8192))) (out (array u8 8192)) (require true) (ensure true))
+  (body (call cli_join (call cli_env (bytes 8192 "ACCORD_PROCESS")) name)))
+
+(fn add_args (export)
+  (contract (in (cmd (pair (array u8 8192) u32)) (a (array u8 8192)) (b (array u8 8192)))
+    (out (pair (array u8 8192) u32)) (require true) (ensure true))
+  (body (call cli_add (call cli_add cmd a) b)))
+
+(fn invoke (export)
+  (contract (in (cmd (pair (array u8 8192) u32)) (src (array u8 8192)) (dst (array u8 8192)))
+    (out bool) (require true) (ensure true))
+  (body
+    (or (eq (call cli_run cmd src dst (bytes 8192 "-")) (u32 0))
+        (call fail (call cli_cat (bytes 8192 "Failed to run ") (first cmd))))))
+
+(fn execute (export)
+  (contract (in (cmd (pair (array u8 8192) u32))) (out bool) (require true) (ensure true))
+  (body (call invoke cmd (bytes 8192 "/dev/null") (bytes 8192 "-"))))
+
+(fn author (export)
+  (contract (in (action (array u8 8192))) (out (pair (array u8 8192) u32)) (require true) (ensure true))
+  (body (call cli_add (call cli_cmd (call target (bytes 8192 "lib/apace-author"))) action)))
+
+(fn process_tool (export)
+  (contract (in) (out (pair (array u8 8192) u32)) (require true) (ensure true))
+  (body (call cli_cmd (call target (bytes 8192 "apace-process")))))
+
+(fn compile_draft (export)
+  (contract (in (src (array u8 8192)) (dst (array u8 8192))) (out bool) (require true) (ensure true))
+  (body
+    (let program (call cli_cat dst (bytes 8192 ".apace"))
+      (and (call invoke (call add_args (call process_tool) (bytes 8192 "--init") src)
+             (bytes 8192 "/dev/null") program)
+           (call execute (call add_args (call process_tool) program dst))))))
+
+(fn read_block (export)
+  (contract (in (path (array u8 8192))) (out (array u8 8192)) (require true) (ensure true))
+  (body
+    (let fd (call io_open (call io_cwd) path (u32 0))
+    (let data (call io_read fd (u32 8192))
+      (if (and (call io_close fd) (le (second data) (u32 8191))) (first data) (fill u8 8192 0))))))
+
+(fn installed (export)
+  (contract (in) (out (array u8 8192)) (require true) (ensure true))
+  (body
+    (let path (call work (bytes 8192 "link"))
+    (let link (call cli_add (call cli_cmd (bytes 8192 "readlink")) (call repo (bytes 8192 ".build/accord")))
+    (let discard (bytes 8192 "/dev/null")
+    (let blank (fill u8 8192 0)
+      (if (not (eq (call cli_run link discard path discard) (u32 0))) blank
+        (let text (call read_block path)
+        (let name (call cli_slice text (u32 0) (u32 23))
+          (if (and (call cli_match_bytes name (u32 0) (bytes 8192 ".apace.") (u32 7))
+              (and (not (call cli_contains name (bytes 8192 "/")))
+                   (call cli_eq text (call cli_join name (bytes 8192 "app/accord\n")))))
+            (call cli_join (call cli_join (call repo (bytes 8192 ".build")) name) (bytes 8192 "target"))
+            blank))))))))))
+
+(fn executable (export)
+  (contract (in (path (array u8 8192))) (out bool) (require true) (ensure true))
+  (body
+    (let info (call io_lookup (call io_cwd) path)
+      (and (field info valid)
+        (and (eq (band (field info mode) (u32 61440)) (u32 32768))
+             (gt (band (field info mode) (u32 73)) (u32 0)))))))
+
+(fn check_tools (export)
+  (contract (in (dir (array u8 8192))) (out bool) (require true) (ensure true))
+  (body
+    (or (and (eq (at dir 0) 47)
+          (and (call executable (call cli_join dir (bytes 8192 "apace-process")))
+               (call executable (call cli_join dir (bytes 8192 "c")))))
+        (call fail (bytes 8192 "Build Accord with --tools DIRECTORY or --process DIRECTORY first.")))))
+
+(fn select_tools (export)
+  (contract (in (dir (array u8 8192))) (out bool) (require true) (ensure true))
+  (body
+    (and (call check_tools dir)
+    (and (call io_setenv (bytes 8192 "ACCORD_PROCESS") dir)
+         (call io_setenv (bytes 8192 "APACE_AUTHOR_BUILD") (call cli_join dir (bytes 8192 "lib")))))))
+
+(fn publish (export)
+  (contract (in (release (array u8 8192))) (out bool) (require true) (ensure true))
+  (body
+    (let dir (call repo (bytes 8192 ".build"))
+    (let start (add (call cli_len dir) (u32 1))
+    (let name (call cli_slice release start (sub (call cli_len release) start))
+    (let exe (call cli_join name (bytes 8192 "app/accord"))
+    (let link (call cli_join release (bytes 8192 "current"))
+      (and (call execute (call add_args (pair (bytes 8192 "/bin/ln\x00-s") (u32 2)) exe link))
+           (call io_move (call io_cwd) link (call io_cwd) (call cli_join dir (bytes 8192 "accord")) (u32 1))))))))))
+
+(fn install (export)
+  (contract (in (tools (array u8 8192))) (out bool) (require true) (ensure true))
+  (body
+    (let release (call cli_temp (call repo (bytes 8192 ".build")))
+      (if (eq (at release 0) 0) (call fail (bytes 8192 "Cannot create a private build directory."))
+        (let tool_dir (call cli_join release (bytes 8192 "target"))
+        (let ok
+          (and (call execute (call add_args (pair (bytes 8192 "/bin/cp\x00-R") (u32 2)) tools tool_dir))
+          (and (call select_tools tool_dir)
+          (and (call compile_app (call cli_join release (bytes 8192 "app")))
+               (call publish release))))
+          (if ok (call cli_print (u32 1) (bytes 8192 "Built Accord.\n"))
+            (let removed (call cli_cleanup release)
+              (call fail (bytes 8192 "Build failed. The previous installation is unchanged."))))))))))
+
+(fn dispatch (export)
+  (contract (in (action (array u8 8192)) (argc u32)) (out bool) (require true) (ensure true))
+  (body
+    (let kit (call cli_eq action (bytes 8192 "--tools"))
+    (let direct (call cli_eq action (bytes 8192 "--process"))
+    (let dir (call absolute (call cli_arg (u32 2)))
+      (if (and (or kit direct) (and (eq argc (u32 3)) (gt (at dir 0) 0)))
+        (let tools (if kit (call cli_join dir (bytes 8192 "lib/process")) dir)
+          (and (call check_tools tools) (call install tools)))
+      (if (eq argc (u32 1))
+        (let tools (call installed) (and (call check_tools tools) (call install tools)))
+      (if (call cli_eq action (bytes 8192 "--test"))
+        (and (call select_tools (call installed)) (call run_tests))
+      (if (call cli_eq action (bytes 8192 "--author"))
+        (and (call select_tools (call installed)) (call edit_source))
+      (if (and (eq argc (u32 3)) (and (gt (at dir 0) 0) (call cli_eq action (bytes 8192 "--compile"))))
+        (and (call select_tools (call installed)) (call compile_app dir))
+      (if (and (eq argc (u32 2))
+            (or (call cli_eq action (bytes 8192 "--source")) (call cli_eq action (bytes 8192 "--readable"))))
+        (and (call select_tools (call installed)) (call emit_source (call cli_eq action (bytes 8192 "--readable"))))
+        (call fail (bytes 8192 "Usage: .build/build [--tools DIRECTORY | --process DIRECTORY | --source | --readable | --compile DIRECTORY | --author COMMAND ... | --test [SUITE [ARGS ...]]]")))))))))))))
+
+(fn main (export run)
+  (contract (in (input (array u8 0)) (used u32)) (out (pair u8 (pair (array u8 0) u32)))
+    (require true) (ensure true))
+  (body
+    (let dir (call cli_temp (bytes 8192 ""))
+    (let ok
+      (and (eq (at dir 0) 47)
+      (and (call io_setenv (bytes 8192 "LC_ALL") (bytes 8192 "C"))
+      (and (call io_setenv (bytes 8192 "ACCORD_BUILD_WORK") dir)
+           (call dispatch (call cli_arg (u32 1)) (call io_argc)))))
+    (let clean (and (eq (at dir 0) 47) (call cli_cleanup dir))
+      (pair (if (and ok clean) 0 1) (pair input (u32 0))))))))

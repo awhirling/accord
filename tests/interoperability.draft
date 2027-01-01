@@ -1,0 +1,400 @@
+(apace 0)
+
+(type fixture
+  (shape (record (project (array u8 8192)) (author (array u8 8192))
+                 (original (array u8 8192)) (edited (array u8 8192)))))
+
+(fn db (export)
+  (contract (in) (out (array u8 8192)) (require true) (ensure true))
+  (body (bytes 8192 "shared store")))
+
+(fn fresh (export)
+  (contract (in (cli (array u8 8192))) (out (array u8 8192)) (require true) (ensure true))
+  (body (call t_get (call t_cmd1 cli (bytes 8192 "id")))))
+
+(fn prepare (export)
+  (contract (in) (out bool) (require true) (ensure true))
+  (body
+    (and (call t_mkdir (call db))
+    (and (call t_mkdir (bytes 8192 "mirror"))
+    (and (call t_mkdir (bytes 8192 "tree"))
+    (and (call t_write (bytes 8192 "tree/code")
+           (bytes 8192 "(apace 0)\n(type @123456789abcdef0123456789abcdef0 (label sample) (shape (record (byte u8))))\n"))
+    (and (call t_bytes (bytes 8192 "tree/asset") (bytes 8192 "asset\x00\xff\n") (u32 8))
+    (and (call t_chmod (bytes 8192 "tree/asset") (u32 448))
+    (and (call t_write (bytes 8192 "tree/plain") (bytes 8192 "next\n"))
+    (and (call t_fill (bytes 8192 "note") 0 (u32 8192))
+    (and (call t_append (bytes 8192 "note") (bytes 8192 "\xffintent\r\n"))
+    (and (call t_write (bytes 8192 "empty") (bytes 8192 ""))
+         (call t_bytes (bytes 8192 "same") (bytes 8192 "unchanged\x00") (u32 10))))))))))))))
+
+(fn capture (export)
+  (contract (in (cli (array u8 8192)) (directory (array u8 8192)) (original bool))
+    (out (array u8 8192)) (require true) (ensure true))
+  (body
+    (let cmd (call t_cmd3 cli (bytes 8192 "snapshot") directory (bytes 8192 "tree"))
+      (call t_get
+        (if original
+          (call t_add4 cmd (bytes 8192 "--source") (bytes 8192 "code") (bytes 8192 "--file") (bytes 8192 "asset"))
+          (call t_add2 cmd (bytes 8192 "--file") (bytes 8192 "plain")))))))
+
+(fn snapshots (export)
+  (contract (in (left (array u8 8192)) (right (array u8 8192))) (out $fixture) (require true) (ensure true))
+  (body
+    (let mirror (bytes 8192 "mirror")
+    (let original (call capture left (call db) true)
+    (let edited (call capture right (call db) false)
+    (let agree (call t_check
+      (and (call cli_eq original (call capture right mirror true))
+           (call cli_eq edited (call capture left mirror false)))
+      (bytes 8192 "The two installations saved different snapshot keys."))
+      (make $fixture (project (call fresh left)) (author (call fresh right))
+                     (original original) (edited edited))))))))
+
+(fn catalog (export)
+  (contract (in (f $fixture) (directory (array u8 8192))) (out (array u8 8192)) (require true) (ensure true))
+  (body
+    (call cli_join directory (call t_cat3 (bytes 8192 "objects/.checkpoints-") (field f project) (bytes 8192 "/catalog")))))
+
+(fn read_project (export)
+  (contract (in (f $fixture) (cli (array u8 8192)) (action (array u8 8192)))
+    (out (pair (array u8 8192) u32)) (require true) (ensure true))
+  (body (call t_cmd3 cli action (call db) (field f project))))
+
+(fn head (export)
+  (contract (in (f $fixture) (cli (array u8 8192))) (out (array u8 8192)) (require true) (ensure true))
+  (body (call t_get (call read_project f cli (bytes 8192 "head")))))
+
+(fn resolve (export)
+  (contract (in (f $fixture) (cli (array u8 8192)) (tip (array u8 8192)) (snap (array u8 8192)))
+    (out bool) (require true) (ensure true))
+  (body
+    (let actual (call t_get (call cli_add (call read_project f cli (bytes 8192 "resolve")) tip))
+      (call t_check (call cli_eq actual snap) (bytes 8192 "The tip resolved to the wrong snapshot.")))))
+
+(fn receipt (export)
+  (contract (in (f $fixture) (cli (array u8 8192)) (event (array u8 8192)))
+    (out (pair (array u8 8192) u32)) (require true) (ensure true))
+  (body (call cli_add (call read_project f cli (bytes 8192 "receipt")) event)))
+
+(fn request (export)
+  (contract
+    (in (f $fixture) (cli (array u8 8192)) (directory (array u8 8192)) (action (array u8 8192))
+        (target (array u8 8192)) (parent (array u8 8192)) (event (array u8 8192)) (note (array u8 8192)))
+    (out (pair (array u8 8192) u32)) (require true) (ensure true))
+  (body
+    (let cmd (call t_cmd6 cli action directory (field f project) target (bytes 8192 "--parent") parent)
+    (let args (call t_add4 cmd (bytes 8192 "--event") event (bytes 8192 "--author") (field f author))
+      (call t_add2 args (bytes 8192 "--note") note)))))
+
+(fn publish (export)
+  (contract
+    (in (f $fixture) (writer (array u8 8192)) (peer (array u8 8192)) (action (array u8 8192))
+        (target (array u8 8192)) (parent (array u8 8192)) (event (array u8 8192)) (note (array u8 8192)))
+    (out bool) (require true) (ensure true))
+  (body
+    (let mirror (bytes 8192 "mirror")
+    (let response (bytes 8192 "response")
+    (let retry (call request f peer (call db) action target parent event (bytes 8192 "-"))
+      (and (call t_ok (call request f writer (call db) action target parent event note))
+      (and (call t_move (call t_out) response)
+      (and (call t_ok (call request f peer mirror action target parent event note))
+      (and (call t_same response (call t_out))
+      (and (call t_file retry note (u32 0))
+      (and (call t_same response (call t_out))
+      (and (call t_ok (call receipt f peer event))
+      (and (call t_same response (call t_out))
+           (call t_same (call catalog f (call db)) (call catalog f mirror)))))))))))))))
+
+(fn unchanged (export)
+  (contract (in (f $fixture) (base (array u8 8192)) (tip (array u8 8192)) (event (array u8 8192)))
+    (out (array u8 8192)) (require true) (ensure true))
+  (body
+    (let start (call t_cat3 (bytes 8192 "{\"event\":\"") event (bytes 8192 "\",\"status\":\"unchanged\",\"revision\":\""))
+    (let version (call t_cat3 base (bytes 8192 "\",\"snapshot\":\"") (field f original))
+    (let end (call t_cat3 (bytes 8192 "\",\"head\":\"") tip (bytes 8192 "\"}\n"))
+      (call t_cat3 start version end))))))
+
+(fn report (export)
+  (contract (in (tip (array u8 8192)) (warm bool) (final bool))
+    (out (array u8 8192)) (require true) (ensure true))
+  (body
+    (call t_cat3 (bytes 8192 "{\"head\":\"") tip
+      (if final (bytes 8192 "\",\"events\":8,\"revisions\":5,\"reused\":0,\"replayed\":8}\n")
+      (if warm (bytes 8192 "\",\"events\":4,\"revisions\":3,\"reused\":4,\"replayed\":0}\n")
+               (bytes 8192 "\",\"events\":4,\"revisions\":3,\"reused\":0,\"replayed\":4}\n"))))))
+
+(fn check_history (export)
+  (contract (in (f $fixture) (cli (array u8 8192)) (base (array u8 8192)) (tip (array u8 8192))
+                (noop (array u8 8192))) (out bool) (require true) (ensure true))
+  (body
+    (let retry (call t_save cli (call db) (field f project) (field f original) base (field f author) noop)
+    (let verify (call read_project f cli (bytes 8192 "verify-history"))
+    (let full (call report tip false false)
+      (and (call t_check (call cli_eq (call head f cli) tip) (bytes 8192 "Head changed after restore."))
+      (and (call resolve f cli tip (field f original))
+      (and (call t_ok (call t_add2 retry (bytes 8192 "--note") (bytes 8192 "same")))
+      (and (call t_is (call t_out) (call unchanged f base tip noop))
+      (and (call t_reject retry)
+      (and (call t_has (call t_err) (bytes 8192 "different request"))
+      (and (call t_ok (call cli_add verify (bytes 8192 "--full")))
+      (and (call t_is (call t_out) full)
+      (and (call t_ok verify)
+        (if (call cli_eq (call t_read (call t_out)) full)
+          (and (call t_is (call t_out) full)
+               (call cli_print (u32 1) (call t_cat3 (bytes 8192 "Full replay for ") cli (bytes 8192 ".\n"))))
+          (call t_is (call t_out) (call report tip true false)))))))))))))))))
+
+(fn reject_retired (export)
+  (contract (in (f $fixture) (cli (array u8 8192)) (edit (array u8 8192))) (out bool) (require true) (ensure true))
+  (body
+    (let cmd (call t_save cli (call db) (field f project) (field f original) edit (field f author) (call fresh cli))
+      (and (call t_reject cmd) (call t_has (call t_err) (bytes 8192 "retired"))))))
+
+(fn compare_restored (export)
+  (contract
+    (in (f $fixture) (left (array u8 8192)) (right (array u8 8192))
+        (base (array u8 8192)) (edit (array u8 8192)) (noop (array u8 8192)))
+    (out bool) (require true) (ensure true))
+  (body
+    (let tip (call head f left)
+      (and (call t_check (not (or (call cli_eq tip base) (call cli_eq tip edit)))
+             (bytes 8192 "Restore should create a new revision."))
+      (and (call check_history f left base tip noop)
+      (and (call check_history f right base tip noop)
+      (and (call t_ok (call read_project f left (bytes 8192 "log")))
+      (and (call t_move (call t_out) (bytes 8192 "log"))
+      (and (call t_ok (call read_project f right (bytes 8192 "log")))
+      (and (call t_same (bytes 8192 "log") (call t_out))
+           (call t_same (call catalog f (call db)) (call catalog f (bytes 8192 "mirror")))))))))))))
+
+(fn mirrored_history (export)
+  (contract (in (f $fixture) (left (array u8 8192)) (right (array u8 8192))
+                (base (array u8 8192)) (noop (array u8 8192))) (out bool) (require true) (ensure true))
+  (body
+    (let save (bytes 8192 "checkpoint")
+    (let empty (bytes 8192 "empty")
+      (and (call publish f right left save (field f original) base noop (bytes 8192 "same"))
+      (and (call t_check (call cli_eq base (call head f left)) (bytes 8192 "Unchanged request moved the head."))
+      (and (call publish f left right save (field f edited) base (call fresh left) empty)
+        (let edit (call head f right)
+          (and (call reject_retired f left edit)
+          (and (call reject_retired f right edit)
+          (and (call publish f right left (bytes 8192 "restore") base edit (call fresh right) empty)
+            (call compare_restored f left right base edit noop))))))))))))
+
+(fn next_line (export)
+  (contract (in (text (array u8 8192))) (out (array u8 8192)) (require true) (ensure true))
+  (body
+    (let end (call cli_find text (bytes 8192 "\n"))
+    (let n (call cli_len text)
+    (let found (call t_check (gt n end) (bytes 8192 "Missing catalog row."))
+    (let start (add end (u32 1))
+      (call cli_slice text start (sub n start))))))))
+
+(fn replace_receipt (export)
+  (contract
+    (in (f $fixture) (left (array u8 8192)) (right (array u8 8192))
+        (noop (array u8 8192)) (replacement (array u8 8192)))
+    (out bool) (require true) (ensure true))
+  (body
+    (let path (call catalog f (call db))
+    (let payload (call next_line (call t_read path))
+    (let row (call next_line (call next_line payload))
+    (let old (call cli_slice row (u32 0) (call cli_find row (bytes 8192 "\n")))
+    (let read (call t_ok (call t_cmd3 left (bytes 8192 "get") (call db) old))
+    (let note (call cli_replace (call t_read (call t_out)) noop replacement)
+    (let written (call t_write (bytes 8192 "replaced") note)
+    (let updated (call t_get (call t_cmd3 right (bytes 8192 "put") (call db) (bytes 8192 "replaced")))
+    (let rows (call cli_replace payload old updated)
+    (let staged (call t_write (bytes 8192 "payload") rows)
+    (let digest (call t_get (call t_cmd2 left (bytes 8192 "key") (bytes 8192 "payload")))
+    (let next_path (bytes 8192 "new-catalog")
+      (and (call t_write next_path (call t_cat3 digest (bytes 8192 "\n") rows))
+      (and (call t_chmod next_path (u32 256))
+           (call t_move next_path path)))))))))))))))))
+
+(fn check_replacement (export)
+  (contract
+    (in (f $fixture) (cli (array u8 8192)) (base (array u8 8192)) (tip (array u8 8192))
+        (noop (array u8 8192)) (replacement (array u8 8192)))
+    (out bool) (require true) (ensure true))
+  (body
+    (and (call t_ok (call read_project f cli (bytes 8192 "verify-history")))
+    (and (call t_is (call t_out) (call report tip false false))
+    (and (call t_reject (call receipt f cli noop))
+    (and (call t_ok (call receipt f cli replacement))
+         (call t_is (call t_out) (call unchanged f base tip replacement))))))))
+
+(fn check_damaged (export)
+  (contract (in (f $fixture) (cli (array u8 8192)) (tip (array u8 8192)) (note (array u8 8192)))
+    (out bool) (require true) (ensure true))
+  (body
+    (let save (call t_save cli (call db) (field f project) (field f edited) tip (field f author) (call fresh cli))
+      (and (call t_reject (call read_project f cli (bytes 8192 "log")))
+      (and (call t_has (call t_err) note)
+      (and (call t_reject save)
+           (call t_same (call catalog f (call db)) (bytes 8192 "good"))))))))
+
+(fn cache_invalidation (export)
+  (contract
+    (in (f $fixture) (left (array u8 8192)) (right (array u8 8192))
+        (base (array u8 8192)) (tip (array u8 8192)) (noop (array u8 8192)))
+    (out bool) (require true) (ensure true))
+  (body
+    (let replacement (call fresh left)
+    (let note (call t_get (call t_cmd2 left (bytes 8192 "key") (bytes 8192 "same")))
+    (let object (call t_cat3 (call db) (bytes 8192 "/objects/") note)
+      (and (call replace_receipt f left right noop replacement)
+      (and (call check_replacement f left base tip noop replacement)
+      (and (call check_replacement f right base tip noop replacement)
+      (and (call t_copy (call catalog f (call db)) (bytes 8192 "good"))
+      (and (call t_move object (bytes 8192 "saved"))
+      (and (call t_write object (bytes 8192 "unchanged\x01"))
+      (and (call t_chmod object (u32 256))
+      (and (call check_damaged f left tip note)
+      (and (call check_damaged f right tip note)
+           (call t_move (bytes 8192 "saved") object)))))))))))))))
+
+(fn launch (export)
+  (contract (in (cmd (pair (array u8 8192) u32)) (input (array u8 8192)) (response (array u8 8192)))
+    (out (pair u32 bool)) (require true) (ensure true))
+  (body
+    (let error (call cli_cat response (bytes 8192 ".err"))
+    (let src (call io_open (call io_cwd) input (u32 0))
+    (let dst (call io_open (call io_cwd) response (u32 2))
+    (let err (call io_open (call io_cwd) error (u32 2))
+    (let pid (call io_spawn (first cmd) (second cmd) src dst err)
+    (let read_done (call io_close src)
+    (let wrote (call io_close dst)
+    (let logged (call io_close err)
+      (pair pid (and read_done (and wrote logged)))))))))))))
+
+(fn race (export)
+  (contract
+    (in (a (pair (array u8 8192) u32)) (b (pair (array u8 8192) u32))
+        (input (array u8 8192)) (competing bool))
+    (out bool) (require true) (ensure true))
+  (body
+    (let left (call launch a input (bytes 8192 "a"))
+    (let right (call launch b input (bytes 8192 "b"))
+    (let one (call io_wait (first left))
+    (let two (call io_wait (first right))
+    (let closed (call t_check (and (second left) (second right)) (bytes 8192 "Could not close race files."))
+    (let won (eq one (u32 0))
+    (let expected (if competing (u32 1) (u32 0))
+    (let primary (call t_status a one (if won (u32 0) expected))
+    (let secondary (call t_status b two (if won expected (u32 0)))
+    (let loser (if won (bytes 8192 "b") (bytes 8192 "a"))
+    (let checked (or (not competing)
+      (and (call t_is loser (bytes 8192 ""))
+           (call t_has (call cli_cat loser (bytes 8192 ".err")) (bytes 8192 "stale parent"))))
+      won)))))))))))))
+
+(fn clear_race (export)
+  (contract (in) (out bool) (require true) (ensure true))
+  (body
+    (and (call t_clear (bytes 8192 "a"))
+    (and (call t_clear (bytes 8192 "b"))
+    (and (call t_clear (bytes 8192 "a.err"))
+         (call t_clear (bytes 8192 "b.err")))))))
+
+(fn check_winner (export)
+  (contract
+    (in (f $fixture) (cli (array u8 8192)) (tip (array u8 8192))
+        (chosen (array u8 8192)) (event (array u8 8192)) (response (array u8 8192)))
+    (out bool) (require true) (ensure true))
+  (body
+    (and (call resolve f cli tip chosen)
+    (and (call t_ok (call receipt f cli event))
+         (call t_same response (call t_out))))))
+
+(fn race_unchanged (export)
+  (contract
+    (in (f $fixture) (left (array u8 8192)) (right (array u8 8192))
+        (tip (array u8 8192)) (chosen (array u8 8192)))
+    (out bool) (require true) (ensure true))
+  (body
+    (let one (call fresh left)
+    (let two (call fresh right)
+    (let a (call t_save left (call db) (field f project) chosen tip (field f author) one)
+    (let b (call t_save right (call db) (field f project) chosen tip (field f author) two)
+      (and (call race a b (bytes 8192 "empty") false)
+      (and (call t_ok (call receipt f right one))
+      (and (call t_same (bytes 8192 "a") (call t_out))
+      (and (call t_ok (call receipt f left two))
+      (and (call t_same (bytes 8192 "b") (call t_out))
+           (call clear_race))))))))))))
+
+(fn check_restore (export)
+  (contract (in (f $fixture) (cli (array u8 8192)) (tip (array u8 8192)) (event (array u8 8192)))
+    (out bool) (require true) (ensure true))
+  (body
+    (let verify (call read_project f cli (bytes 8192 "verify-history"))
+      (and (call check_winner f cli tip (field f original) event (bytes 8192 "a"))
+      (and (call t_ok (call cli_add verify (bytes 8192 "--full")))
+           (call t_is (call t_out) (call report tip false true)))))))
+
+(fn race_restore (export)
+  (contract
+    (in (f $fixture) (left (array u8 8192)) (right (array u8 8192))
+        (base (array u8 8192)) (tip (array u8 8192)))
+    (out bool) (require true) (ensure true))
+  (body
+    (let event (call fresh right)
+    (let action (bytes 8192 "restore")
+    (let a (call request f left (call db) action base tip event (bytes 8192 "-"))
+    (let b (call request f right (call db) action base tip event (bytes 8192 "-"))
+      (and (call race a b (bytes 8192 "note") false)
+      (and (call t_same (bytes 8192 "a") (bytes 8192 "b"))
+        (let restored (call head f right)
+          (and (call check_restore f left restored event)
+               (call check_restore f right restored event)))))))))))
+
+(fn competing_writers (export)
+  (contract
+    (in (f $fixture) (left (array u8 8192)) (right (array u8 8192))
+        (base (array u8 8192)) (tip (array u8 8192)))
+    (out bool) (require true) (ensure true))
+  (body
+    (let alternate (call t_get (call t_cmd3 left (bytes 8192 "snapshot") (call db) (bytes 8192 "tree")))
+    (let one (call fresh left)
+    (let two (call fresh right)
+    (let a (call t_save left (call db) (field f project) (field f edited) tip (field f author) one)
+    (let b (call t_save right (call db) (field f project) alternate tip (field f author) two)
+    (let won (call race a b (bytes 8192 "empty") true)
+    (let chosen (if won (field f edited) alternate)
+    (let event (if won one two)
+    (let response (if won (bytes 8192 "a") (bytes 8192 "b"))
+    (let updated (call head f left)
+      (and (call check_winner f left updated chosen event response)
+      (and (call check_winner f right updated chosen event response)
+      (and (call clear_race)
+      (and (call race_unchanged f left right updated chosen)
+           (call race_restore f left right base updated)))))))))))))))))
+
+(fn exercise (export)
+  (contract (in (left (array u8 8192)) (right (array u8 8192))) (out bool) (require true) (ensure true))
+  (body
+    (let f (call snapshots left right)
+    (let begin (call publish f left right (bytes 8192 "checkpoint") (field f original)
+                 (bytes 8192 "none") (call fresh left) (bytes 8192 "note"))
+    (let base (call head f right)
+    (let noop (call fresh right)
+      (and begin
+      (and (call mirrored_history f left right base noop)
+      (and (call cli_print (u32 1) (bytes 8192 "Independent catalogs, cross-installation writes, receipts, retired IDs and restore passed.\n"))
+        (let tip (call head f left)
+          (and (call cache_invalidation f left right base tip noop)
+          (and (call cli_print (u32 1) (bytes 8192 "Same-head catalog replacement and damaged note rejection passed.\n"))
+          (and (call competing_writers f left right base tip)
+               (call cli_print (u32 1) (bytes 8192 "Competing writers, unchanged events and simultaneous restores passed.\n")))))))))))))))
+
+(fn suite (export)
+  (contract (in) (out bool) (require true) (ensure true))
+  (body
+    (if (not (eq (call io_argc) (u32 3)))
+      (call t_usage (bytes 8192 "Expected two Accord executables."))
+      (and (call io_chdir (call t_path (bytes 8192 "")))
+      (and (call prepare)
+           (call exercise (call cli_arg (u32 1)) (call cli_arg (u32 2))))))))
